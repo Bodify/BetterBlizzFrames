@@ -3,6 +3,7 @@ local LSM = LibStub("LibSharedMedia-3.0")
 local DEFAULT_ABSORB_ICON = 1723997
 
 local PLAYER_MIRROR = { sideY = 0, sideTestY = 0, topY = 0, flipTextX = 0, textX = 0, textTestX = 0, noIconTextX = 0 }
+local PLAYER_DEFAULT_FRAMES = { x = 1, outerX = 0.5, y = -2, classicX = 1, classicY = 2 }
 local PLAYER_TWEAK = { sideY = -1.5, sideTestY = -0.5, topY = -0.5, flipTextX = 3, textX = 1, textTestX = 3, noIconTextX = -3 }
 
 local function AnchorAbsorb(frame, anchor, reverseAnchor, xPos, yPos, showIcon, flipIconText, testMode)
@@ -22,6 +23,15 @@ local function AnchorAbsorb(frame, anchor, reverseAnchor, xPos, yPos, showIcon, 
         local tweak = BBF.PlayerMirrorsTarget() and PLAYER_MIRROR or PLAYER_TWEAK
         x = -x
         y = y + (side and (testMode and tweak.sideTestY or tweak.sideY) or tweak.topY)
+        if tweak == PLAYER_MIRROR and not BBF.HasNoPortrait("player") then
+            if anchor == "RIGHT" then x = x + PLAYER_DEFAULT_FRAMES.outerX end
+            x = x + PLAYER_DEFAULT_FRAMES.x
+            y = y + PLAYER_DEFAULT_FRAMES.y
+            if BetterBlizzFramesDB.classicFrames then
+                x = x + PLAYER_DEFAULT_FRAMES.classicX
+                y = y + PLAYER_DEFAULT_FRAMES.classicY
+            end
+        end
         if side then
             frame.absorbIcon:SetPoint(anchor, frame, reverseAnchor, x, y)
         else

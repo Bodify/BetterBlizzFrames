@@ -1418,8 +1418,8 @@ local function ApplyNameBg(frame, unit)
             frame.bbfNameBgShiftX, frame.bbfNameBgShiftY = nil, nil
         else
             rep:SetSize(136.5, 19)
-            rep:SetPoint("TOPRIGHT", main, "TOPRIGHT", -82, -25.5)
-            name:SetPoint("TOPLEFT", rep, "TOPRIGHT", -126, -4.5)
+            rep:SetPoint("TOPRIGHT", main, "TOPRIGHT", -81.5, -25.5)
+            name:SetPoint("TOPLEFT", rep, "TOPRIGHT", -126.5, -4.5)
             frame.bbfNameBgShiftX, frame.bbfNameBgShiftY = 0, -1.5
         end
     end

@@ -742,10 +742,68 @@ function BBF.CheckSweepyBoopClassColorConflict()
     C_Timer.After(5, CheckSweepyBoopClassColor)
 end
 
+local leatrixClassColor = {
+    { key = "ClassColPlayer", default = "On",
+        apply = function(db) db.playerReputationColor = true db.playerReputationClassColor = true end },
+    { key = "ClassColTarget", default = "On",
+        apply = function(db) db.classColorTargetReputationTexture = true db.classColorFocusReputationTexture = true end },
+    { key = "ClassColPlayerBorder", default = "On", mainline = true,
+        apply = function(db) db.classColorFrameTexture = true end },
+    { key = "ClassColTargetBorder", default = "On", mainline = true,
+        apply = function(db) db.classColorFrameTexture = true end },
+}
+
+local function LeatrixOn(key, default)
+    return (LeaPlusDB[key] or default) == "On"
+end
+
+local function ActiveLeatrixClassColor()
+    local list = {}
+    for _, entry in ipairs(leatrixClassColor) do
+        if (BBF.isMainline or not entry.mainline) and LeatrixOn(entry.key, entry.default) then
+            list[#list + 1] = entry
+        end
+    end
+    return list
+end
+
+local function SwapLeatrixClassColor()
+    local db = BetterBlizzFramesDB
+    for _, entry in ipairs(ActiveLeatrixClassColor()) do
+        entry.apply(db)
+    end
+    local playerHealth = LeatrixOn("ClassColPlayerHealth", "Off")
+    if not db.classColorFrames and (playerHealth or LeatrixOn("ClassColTargetHealth", "Off")) then
+        db.classColorFrames = true
+        db.classColorFramesSkipPlayer = not playerHealth
+    end
+    local logout = CreateFrame("Frame")
+    logout:RegisterEvent("PLAYER_LOGOUT")
+    logout:SetScript("OnEvent", function()
+        LeaPlusDB["ClassColFrames"] = "Off"
+    end)
+    ReloadUI()
+end
+
+BBF.popupBuilders["BBF_LEATRIX_CLASSCOLOR_CONFLICT"] = function()
+    return {
+        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\n" .. L["Popup_Leatrix_Plus_Class_Color_Conflict"],
+        button1 = YES,
+        button2 = NO,
+        OnAccept = SwapLeatrixClassColor,
+        OnCancel = function()
+            BetterBlizzFramesDB.leatrixClassColorKept = true
+        end,
+        timeout = 0,
+        whileDead = true,
+    }
+end
+
 function BBF.CheckLeatrixClassColorConflict()
+    if BetterBlizzFramesDB.leatrixClassColorKept then return end
     if not C_AddOns.IsAddOnLoaded("Leatrix_Plus") then return end
-    if type(LeaPlusDB) == "table" and LeaPlusDB["ClassColFrames"] == "On" then
-        BBF.Print(L["Print_Leatrix_Plus_Class_Color_Conflict"])
+    if LeaPlusDB and LeaPlusDB["ClassColFrames"] == "On" then
+        BBF.ShowPopup("BBF_LEATRIX_CLASSCOLOR_CONFLICT")
     end
 end
 

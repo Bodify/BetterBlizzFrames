@@ -154,7 +154,7 @@ local H = {}
 H.offensivePurges = {
     { spell = 370,    types = { "Magic" } },
     { spell = 378773, types = { "Magic" } },
-    { spell = 528,    types = { "Magic" } },
+    { spell = 527,    types = { "Magic" } },
     { spell = 30449,  types = { "Magic" } },
     { spell = 278326, types = { "Magic" } },
     { spell = 19505,  types = { "Magic" }, pet = true },
@@ -831,7 +831,7 @@ local function ApplyDispelRegistrations(button, style)
     local signature = string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s",
         tostring(borderStyle), tostring(ownBorderOn), tostring(purgeMode),
         tostring(style.purgeGlowAlways), tostring(style.purgeFriendly),
-        tostring(style.purgeEnrage) .. tostring(style.canSoothe),
+        tostring(style.purgeEnrage) .. tostring(style.ownPurgeKey),
         pc and string.format("%.3f,%.3f,%.3f,%.3f", pc[1], pc[2], pc[3], pc[4] or 1) or "false",
         tostring(style.darkColor), tostring(ownBorderHarmful))
     if button.bbfDispelSignature == signature then return end
@@ -877,13 +877,13 @@ local function ApplyDispelRegistrations(button, style)
             local asset = { asset = purgeMode == "glow" and PURGE_GLOW_ATLAS or STEALABLE_TEXTURE }
             local assetMap = UniformDispelMap(asset)
             if not style.canSoothe then assetMap.Enrage = nil end
-
-            local stealableFilter
             if not style.purgeGlowAlways and not style.purgeFriendly then
-                stealableFilter = Enum.CustomAuraButtonDispelTypeStealableFilter.Stealable
+                for key in pairs(assetMap) do
+                    if not style.ownPurgeTypes[key] then assetMap[key] = nil end
+                end
             end
 
-            local showWithoutDispelType = (stealableFilter ~= nil) or style.purgeEnrage
+            local showWithoutDispelType = style.purgeEnrage
 
             local colorMap
             local purgeAlpha = 1
@@ -899,7 +899,6 @@ local function ApplyDispelRegistrations(button, style)
                 showWhenHarmful = false,
                 showWhenHelpful = true,
                 showWithoutDispelType = showWithoutDispelType and true or false,
-                stealableFilter = stealableFilter,
                 customDispelAssetMap = assetMap,
                 customDispelColorMap = colorMap,
             })
@@ -1473,18 +1472,16 @@ local function BuildCandidateFilters(harmful, tier, cfg, canFilterIDs, mine)
     end
 
     if tier == "purge" then
-        if S.purgeGlowAlways then
-            filters.includeDispelTypes = PURGE_DISPEL_TYPES
-        else
-            filters.isStealable = true
-        end
+        filters.includeDispelTypes = S.purgeGlowAlways and PURGE_DISPEL_TYPES or S.ownPurgeTypes
     elseif tier == "purgeenrage" then
         filters.excludeDispelTypes = PURGE_DISPEL_TYPES
         filters.isStealable = true
     elseif cfg.purgeFirst and (tier == "mine" or tier == "others") then
-        filters.isStealable = false
         if S.purgeGlowAlways then
+            filters.isStealable = false
             filters.excludeDispelTypes = PURGE_DISPEL_TYPES
+        else
+            filters.excludeDispelTypes = S.ownPurgeTypes
         end
     end
 
@@ -1672,6 +1669,8 @@ local function BuildStyle(tier, sizes, isPlayer, cfg, into)
     t.purgeEnrage = tier == "purgeenrage"
     t.purgeGlowAlways = S.purgeGlowAlways
     t.canSoothe = S.canSoothe
+    t.ownPurgeTypes = S.ownPurgeTypes
+    t.ownPurgeKey = H.ownPurgeSignature
     t.purgeFriendly = cfg.purgeFriendly
     t.purgeColor = S.purgeColor
     t.recolorPurge = S.recolorPurge
@@ -3623,7 +3622,7 @@ local function ActiveTier(entry, harmful, isPlayer)
         if S.purgeGlowAlways then
             claimed = PURGE_DISPEL_TYPES[entry.dispel]
         else
-            claimed = entry.stealable
+            claimed = S.ownPurgeTypes[entry.dispel]
         end
         if claimed then tier = "purge" end
     end
@@ -3841,7 +3840,7 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
     if style.purgeGlowAlways or style.purgeFriendly then
         purgeable = PURGE_DISPEL_TYPES[entry.dispel] and true or false
     else
-        purgeable = entry.stealable and true or false
+        purgeable = style.ownPurgeTypes[entry.dispel] and true or false
     end
     if entry.dispel == "Enrage" and not style.canSoothe then purgeable = false end
     if purgeMode and not harmful and purgeable then

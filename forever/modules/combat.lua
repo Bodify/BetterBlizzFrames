@@ -1,6 +1,6 @@
-local PLAYER_MIRROR = { x = 0, y = 0, innerX = 0, innerY = 0 }
-local PLAYER_NO_PORTRAIT = { x = 0, y = 0, innerX = 0.5, innerY = 0 }
-local PLAYER_TWEAK = { x = -3, y = 0, innerX = 0.5, innerY = -0.5 }
+local PLAYER_MIRROR = { x = 0, y = -1, outerX = 1.5, innerX = 0, innerY = -1, classicY = 1 }
+local PLAYER_NO_PORTRAIT = { x = 0, y = 0, outerX = 0, innerX = 0.5, innerY = 0 }
+local PLAYER_TWEAK = { x = -3, y = 0, outerX = -3, innerX = 0.5, innerY = -0.5 }
 
 function BBF.PlayerMirrorsTarget()
     return not BBF.RetailTexturesOn("player")
@@ -92,8 +92,11 @@ function BBF.CombatIndicator(unitFrame, unit)
 
     if unitFrame == PlayerFrame then
         local tweak = BBF.HasNoPortrait("player") and PLAYER_NO_PORTRAIT or BBF.PlayerMirrorsTarget() and PLAYER_MIRROR or PLAYER_TWEAK
-        xPos = -xPos + (inner and tweak.innerX or tweak.x)
+        xPos = -xPos + (inner and tweak.innerX or mainAnchor == "RIGHT" and tweak.outerX or tweak.x)
         yPos = yPos + (inner and tweak.innerY or tweak.y)
+        if tweak == PLAYER_MIRROR and BetterBlizzFramesDB.classicFrames then
+            yPos = yPos + tweak.classicY
+        end
         if mainAnchor == "TOP" or mainAnchor == "BOTTOM" then
             unitFrame.combatIndicator:SetPoint(reverseAnchor, unitFrame, mainAnchor, xPos, yPos)
         else
