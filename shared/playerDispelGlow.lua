@@ -8,35 +8,31 @@ local DISPEL_TYPES = {
 local MINE_FILTER = "HARMFUL|RAID"
 local ANY_FILTER = "HARMFUL|DISPELLABLE"
 
-local auraContainer
-local glows = {}
+local containers = {}
+local active
 local enabled
+local pending
+local hooked
 
-local function CopyArt(tex)
+local function ReadArt()
     local flash = PlayerFrame.PlayerFrameContainer.FrameFlash
-    local atlas = flash:GetAtlas()
-    if atlas then
-        tex:SetAtlas(atlas)
-    else
-        tex:SetTexture(flash:GetTexture())
-    end
-    tex:SetTexCoord(flash:GetTexCoord())
-    tex:SetBlendMode(flash:GetBlendMode())
     local layer, sub = flash:GetDrawLayer()
-    tex:SetDrawLayer(layer, math.min(sub + 1, 7))
+    local art = {
+        atlas = flash:GetAtlas(),
+        file = flash:GetTexture(),
+        coords = { flash:GetTexCoord() },
+        blend = flash:GetBlendMode(),
+        layer = layer,
+        sub = math.min(sub + 1, 7),
+    }
+    local key = table.concat({ tostring(art.atlas or art.file), art.blend, layer, art.sub, unpack(art.coords) }, "|")
+    return key, art
 end
 
-local function SyncArt()
-    if not enabled then return end
-    for _, tex in ipairs(glows) do
-        CopyArt(tex)
-    end
-end
-
-local function InitGlow(auraFrame, info)
+local function InitGlow(auraFrame, info, art)
     local container = PlayerFrame.PlayerFrameContainer
     auraFrame:SetSize(1, 1)
-    auraFrame:SetPoint("CENTER", auraContainer, "CENTER")
+    auraFrame:SetPoint("CENTER", container, "CENTER")
     auraFrame:SetCancelAuraButtons(nil)
     auraFrame:SetHideTooltipInCombat(true)
     if not InCombatLockdown() then
@@ -52,13 +48,19 @@ local function InitGlow(auraFrame, info)
     tex:SetTexelSnappingBias(0)
     tex:SetSnapToPixelGrid(false)
     tex:SetVertexColor(AuraUtil.GetAuraBorderColor(info.name):GetRGBA())
-    CopyArt(tex)
-    glows[#glows + 1] = tex
+    if art.atlas then
+        tex:SetAtlas(art.atlas)
+    else
+        tex:SetTexture(art.file)
+    end
+    tex:SetTexCoord(unpack(art.coords))
+    tex:SetBlendMode(art.blend)
+    tex:SetDrawLayer(art.layer, art.sub)
 end
 
-local function CreateGlowContainer()
+local function CreateGlowContainer(art)
     local container = PlayerFrame.PlayerFrameContainer
-    auraContainer = CreateFrame("AuraContainer", nil, container, "CustomAuraContainerTemplate")
+    local auraContainer = CreateFrame("AuraContainer", nil, container, "CustomAuraContainerTemplate")
     auraContainer:SetSize(1, 1)
     auraContainer:SetPoint("CENTER", container, "CENTER")
     auraContainer:SetEnabled(false)
@@ -69,36 +71,60 @@ local function CreateGlowContainer()
         auraContainer:AddAuraSlot(info.name, MINE_FILTER, {
             candidateFilters = { includeDispelTypes = { [info.name] = true } },
             initializeFrame = function(auraFrame)
-                InitGlow(auraFrame, info)
+                InitGlow(auraFrame, info, art)
             end,
         })
     end
-    for _, method in ipairs({ "SetAtlas", "SetTexture", "SetTexCoord", "SetBlendMode", "SetDrawLayer" }) do
-        hooksecurefunc(container.FrameFlash, method, SyncArt)
+    return auraContainer
+end
+
+local function Deactivate()
+    if not active then return end
+    active:SetEnabled(false)
+    active:Hide()
+    active = nil
+end
+
+local function Activate()
+    local db = BetterBlizzFramesDB
+    local key, art = ReadArt()
+    if active ~= containers[key] then
+        Deactivate()
     end
+    containers[key] = containers[key] or CreateGlowContainer(art)
+    active = containers[key]
+    for _, info in ipairs(DISPEL_TYPES) do
+        local picked = db[info.key]
+        active:SetAuraSlotEnabled(info.name, picked or db.playerDispelGlowMine or false)
+        active:SetAuraSlotFilterString(info.name, picked and ANY_FILTER or MINE_FILTER)
+    end
+    active:SetUnit("player")
+    active:SetEnabled(true)
+    active:Show()
+end
+
+local function ArtChanged()
+    if not enabled or pending then return end
+    pending = true
+    C_Timer.After(0, function()
+        pending = nil
+        if enabled then Activate() end
+    end)
 end
 
 function BBF.PlayerDispelGlowCaller()
-    local db = BetterBlizzFramesDB
-    if not db.playerDispelGlow then
-        if auraContainer then
-            enabled = nil
-            auraContainer:SetEnabled(false)
-            auraContainer:Hide()
-        end
+    if not BetterBlizzFramesDB.playerDispelGlow then
+        enabled = nil
+        Deactivate()
         return
     end
-    if not auraContainer then
-        CreateGlowContainer()
-    end
-    for _, info in ipairs(DISPEL_TYPES) do
-        local picked = db[info.key]
-        auraContainer:SetAuraSlotEnabled(info.name, picked or db.playerDispelGlowMine or false)
-        auraContainer:SetAuraSlotFilterString(info.name, picked and ANY_FILTER or MINE_FILTER)
+    if not hooked then
+        hooked = true
+        local flash = PlayerFrame.PlayerFrameContainer.FrameFlash
+        for _, method in ipairs({ "SetAtlas", "SetTexture", "SetTexCoord", "SetBlendMode", "SetDrawLayer" }) do
+            hooksecurefunc(flash, method, ArtChanged)
+        end
     end
     enabled = true
-    auraContainer:SetUnit("player")
-    auraContainer:SetEnabled(true)
-    auraContainer:Show()
-    SyncArt()
+    Activate()
 end

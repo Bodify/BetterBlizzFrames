@@ -1888,7 +1888,7 @@ local function AdjustAlternateBars()
     GetFrameColor()
     hooksecurefunc(PlayerFrame.PlayerFrameContainer.FrameTexture, "SetVertexColor", GetFrameColor)
 
-    if BetterBlizzFramesDB.hideUnitFramePlayerSecondResource then
+    if BBF.HidePlayerSecondResource() then
         if AlternatePowerBar then
             AlternatePowerBar:SetAlpha(0)
         end

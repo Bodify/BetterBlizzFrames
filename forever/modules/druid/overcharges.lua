@@ -106,6 +106,11 @@ local function SetAltBarLook(bar, token)
         bar:SetStatusBarDesaturated(r and true or false)
         bar:SetStatusBarColor(r or 1, g or 1, b or 1, a or 1)
     end
+    local fill = bar:GetStatusBarTexture()
+    if bar.ManaBarMask and fill.bbfMask ~= bar.ManaBarMask then
+        fill:AddMaskTexture(bar.ManaBarMask)
+        fill.bbfMask = bar.ManaBarMask
+    end
 end
 
 local function UpdateAltManaBar(cf)
@@ -139,8 +144,13 @@ local function UpdateAltManaBar(cf)
 
         bar:Show()
         if not cf then
+            local altTex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
+            local switched = not altTex:IsShown()
             PlayerFrame.PlayerFrameContainer.FrameTexture:Hide()
-            PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:Show()
+            altTex:Show()
+            if switched then
+                BBF.UpdateRetailPlayerMasks()
+            end
         end
         if BBF.HasNoPortrait("player") and PlayerFrame.noPortraitMode then
             if BBF.BigPlayerHealthbar() then
@@ -157,6 +167,7 @@ local function UpdateAltManaBar(cf)
             if not cf and not AlternatePowerBar:IsShown() then
                 PlayerFrame.PlayerFrameContainer.FrameTexture:Show()
                 PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:Hide()
+                BBF.UpdateRetailPlayerMasks()
             end
             if BBF.HasNoPortrait("player") and PlayerFrame.noPortraitMode then
                 if PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:IsShown() then
@@ -540,10 +551,13 @@ function BBF.CreateAltManaBar()
         return
     end
     if not ((db.createAltManaBarDruid and not db.createAltManaBarDruidManaOnly) or db.createAltEnergyBarDruid) then return end
-    if BBF.HasNoPortrait("player") and (db.hideUnitFramePlayerMana or db.hideUnitFramePlayerSecondResource) then return end
+    if BBF.HasNoPortrait("player") and (db.hideUnitFramePlayerMana or BBF.HidePlayerSecondResource()) then return end
     if BBF.IsMiniFrame(PlayerFrame) then return end
     local cf = db.classicFrames
     local noPortrait = BBF.HasNoPortrait("player")
+    local portraitArt = not cf and not db.noPortrait and not BBF.SymmetricPlayerOn()
+    local foreverArt = portraitArt and not BBF.RetailTexturesOn("player")
+    local retailArt = portraitArt and BBF.RetailTexturesOn("player")
 
     local bar = CreateFrame("StatusBar", "AltManaBarBBF", PlayerFrame)
     if cf then
@@ -554,7 +568,17 @@ function BBF.CreateAltManaBar()
         bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 85, 17.5)
     else
         bar:SetSize(124, 10)
-        bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 85, 18)
+        bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", foreverArt and 87 or 85, 18)
+    end
+    if foreverArt then
+        bar.ManaBarMask = bar:CreateMaskTexture()
+        bar.ManaBarMask:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask")
+        bar.ManaBarMask:SetSize(129, 16)
+        bar.ManaBarMask:SetPoint("TOPLEFT", bar, "TOPLEFT", -2.5, 3)
+    elseif retailArt then
+        bar.ManaBarMask = bar:CreateMaskTexture()
+        bar.bbfRetailMask = true
+        BBF.MaskRetailAltManaBar(bar)
     end
     SetAltBarLook(bar, "MANA")
     bar:SetMinMaxValues(0, 100)
@@ -595,8 +619,9 @@ function BBF.CreateAltManaBar()
     local display = GetCVar("statusTextDisplay")
 
     -- Center text like ManaBarText
-    local xtraOffset = noPortrait and 0 or cf and -1 or -0.5
-    local extraXOffset = noPortrait and 0.5 or 0
+    local xtraOffset = noPortrait and 0 or cf and -1 or retailArt and -1 or -0.5
+    local wideHealth = retailArt and BBF.BigPlayerHealthbar() and not BBF.BigHealthbarReduced(PlayerFrame) and BBF.PlayerManaHiddenArt()
+    local extraXOffset = noPortrait and 0.5 or wideHealth and -3 or retailArt and -1.5 or 0
     bar.TextString = bar.overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
     local f,s,o = AlternatePowerBar.TextString:GetFont()
     bar.TextString:SetFont(f,s,o)
@@ -613,12 +638,12 @@ function BBF.CreateAltManaBar()
         bar.LeftText = bar.overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
         local f,s,o = AlternatePowerBar.LeftText:GetFont()
         bar.LeftText:SetFont(f,s,o)
-        bar.LeftText:SetPoint("LEFT",bar,"LEFT",noPortrait and 2 or cf and 0 or 2,xtraOffset)
+        bar.LeftText:SetPoint("LEFT",bar,"LEFT",noPortrait and 2 or cf and 0 or retailArt and 1.5 or 2,xtraOffset)
 
         bar.RightText = bar.overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
         local f,s,o = AlternatePowerBar.RightText:GetFont()
         bar.RightText:SetFont(f,s,o)
-        bar.RightText:SetPoint("RIGHT",bar,"RIGHT",0,xtraOffset)
+        bar.RightText:SetPoint("RIGHT",bar,"RIGHT",foreverArt and -2 or 0,xtraOffset)
 
         C_Timer.After(0.5, function()
             local f, s, o = AlternatePowerBar.LeftText:GetFont()

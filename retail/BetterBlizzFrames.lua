@@ -284,6 +284,7 @@ local defaultSettings = {
     colorTooltipsShowToT = true,
     colorTooltipsHidePlayerTag = true,
     lowerToTStrata = false,
+    showTradeSkillCasts = true,
     flipPortraits = false,
     showPartyLevel = false,
     targetToTNameUnder = false,
@@ -5005,7 +5006,7 @@ function BBF.SymmetricPlayerFrame()
 
     local playerThreat = PlayerFrame.threatIndicator
     local function UsesAltThreat()
-        return playerAltTex:IsShown() and not BetterBlizzFramesDB.hideUnitFramePlayerSecondResource
+        return playerAltTex:IsShown() and not BBF.HidePlayerSecondResource()
     end
     local function ApplyThreatLayout(self)
         if BBF.MirrorPlayerTargetArt() then
@@ -5990,6 +5991,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.ShowPlayerCastBarIcon()
             BBF.CombatIndicator(PlayerFrame, "player")
             BBF.QuestIndicatorCaller()
+            BBF.TradeSkillCastsCaller()
             if BetterBlizzFramesDB.hideArenaFrames then
                 BBF.HideArenaFrames()
             end

@@ -158,6 +158,7 @@ local defaultSettings = {
     colorTooltipsShowToT = true,
     colorTooltipsHidePlayerTag = true,
     lowerToTStrata = false,
+    showTradeSkillCasts = true,
     flipPortraits = false,
     smoothManabars = true,
 
@@ -3144,6 +3145,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.HookCastbars()
             BBF.CombatIndicator(PlayerFrame, "player")
             BBF.QuestIndicatorCaller()
+            BBF.TradeSkillCastsCaller()
             if BetterBlizzFramesDB.hideArenaFrames then
                 BBF.HideArenaFrames()
             end

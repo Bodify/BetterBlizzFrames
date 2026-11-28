@@ -1,3 +1,26 @@
+# BetterBlizzFrames 2.2.4b
+## All versions
+### New
+- New "Show Tradeskill Casts" setting in Misc. Shows crafting and gathering casts on Target and Focus castbars. On by default.
+## Retail & Forever
+### New
+- New "Hide Rep Bar" setting next to Hide Honor Bar. Still shows when opening the Character Panel.
+- Hide PlayerFrame 2nd Bar: Right-click for class specific options.
+### Tweak
+- Leatrix Plus's "Class colored frames" setting can cause some conflicts and glitches with BBF and BBF has equivalent settings so this now shows a popup mentioning to swap over to BBF's settings instead to avoid glitches.
+### Bugfix
+- Fix an error in player dispel.
+## Retail
+### Tweak
+- Update Hansol profile (www.twitch.tv/hansol). Thank you for sharing!
+## Forever
+### Tweak
+- PlayerFrame texture with an extra bar (like the Druid manabar in Cat/Bear) has got some tweaks now that I finally have a lvl 10 druid to test with.
+- A few more minor pixel tweaks here and there.
+### Bugfix
+- Fix purge glow not showing on some auras even if you had a purge.
+
+
 # BetterBlizzFrames 2.2.4
 ## All versions
 ### New

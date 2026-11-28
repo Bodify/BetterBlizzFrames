@@ -779,7 +779,7 @@ function BBF.CreateAltManaBar()
         end, "PLAYER_SPECIALIZATION_CHANGED")
         return
     end
-    if BBF.HasNoPortrait("player") and (BetterBlizzFramesDB.hideUnitFramePlayerMana or BetterBlizzFramesDB.hideUnitFramePlayerSecondResource) then return end
+    if BBF.HasNoPortrait("player") and (BetterBlizzFramesDB.hideUnitFramePlayerMana or BBF.HidePlayerSecondResource()) then return end
     local db = BetterBlizzFramesDB
     if BBF.IsMiniFrame(PlayerFrame) then return end
     local cf = db.classicFrames

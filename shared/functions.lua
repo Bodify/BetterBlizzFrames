@@ -26,6 +26,22 @@ function BBF.ShowPopup(name, ...)
 	return StaticPopup_Show(name, ...)
 end
 
+BBF.SECOND_RESOURCE_IGNORE = {
+    DRUID = "hideSecondResourceNoDruid",
+    PRIEST = "hideSecondResourceNoPriest",
+    SHAMAN = "hideSecondResourceNoShaman",
+    MONK = "hideSecondResourceNoMonk",
+    EVOKER = "hideSecondResourceNoEvoker",
+    DEMONHUNTER = "hideSecondResourceNoDemonHunter",
+}
+
+function BBF.HidePlayerSecondResource()
+    local db = BetterBlizzFramesDB
+    if not db.hideUnitFramePlayerSecondResource then return false end
+    local key = BBF.SECOND_RESOURCE_IGNORE[UnitClassBase("player")]
+    return not (key and db[key])
+end
+
 function BBF.BBCCHandlesLoC()
 	return C_AddOns.IsAddOnLoaded("BetterBlizzCC")
 end

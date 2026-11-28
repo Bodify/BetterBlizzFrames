@@ -190,19 +190,19 @@ function BBF.SetMirrorPlayerAltFrameTexture()
     local art = MirrorTargetArt()
     local path = BLIZZ_TEX .. "UI-HUD-UnitFrame-Target-PortraitOn" .. (db.hideUnitFrameShadow and "-NoShadow" or "")
     altTex:ClearAllPoints()
-    if art and not db.hideUnitFramePlayerSecondResource and ArtSuffix():find("BigHealthbar", 1, true) then
+    if art and not BBF.HidePlayerSecondResource() and ArtSuffix():find("BigHealthbar", 1, true) then
         altTex:SetTexture(RETAIL_TEX .. MirrorArtName() .. "-Alt.png")
         altTex:SetTexCoord(0, 1, 0, 1)
         altTex:SetAllPoints(PlayerFrame.PlayerFrameContainer.FrameTexture)
         return
     end
-    if art and not db.hideUnitFramePlayerSecondResource then
+    if art and not BBF.HidePlayerSecondResource() then
         path = path .. "-Alt-NoMana.png"
         art = nil
     else
         path = path .. "-Alt.png"
     end
-    if db.hideUnitFramePlayerSecondResource or art then
+    if BBF.HidePlayerSecondResource() or art then
         if art then
             altTex:SetTexture(art)
         elseif db.hideUnitFrameShadow then
@@ -227,7 +227,7 @@ function BBF.UpdatePlayerAltFrameArt()
     if not CustomPlayerArt() then
         if altTex.bbfBigArt then
             altTex.bbfBigArt = nil
-            altTex:SetAtlas(db.hideUnitFramePlayerSecondResource and "UI-HUD-UnitFrame-Player-PortraitOn" or "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource")
+            altTex:SetAtlas(BBF.HidePlayerSecondResource() and "UI-HUD-UnitFrame-Player-PortraitOn" or "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource")
         end
         if db.hideUnitFrameShadow then
             BBF.UpdateNoShadowPlayerAltFrameTexture()
@@ -235,7 +235,7 @@ function BBF.UpdatePlayerAltFrameArt()
         return
     end
     altTex.bbfBigArt = true
-    if db.hideUnitFramePlayerSecondResource then
+    if BBF.HidePlayerSecondResource() then
         altTex:SetTexture(BBF.GetPlayerFrameArtTexture())
     else
         altTex:SetTexture(RETAIL_TEX .. "Player-ClassResource" .. ShadowSuffix() .. ArtSuffix() .. ".png")
@@ -250,7 +250,7 @@ function BBF.UpdateNoShadowPlayerAltFrameTexture()
         return
     end
     local altTex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
-    if db.hideUnitFramePlayerSecondResource then
+    if BBF.HidePlayerSecondResource() then
         altTex:SetTexture(BBF.GetNoShadowPlayerFrameTexture())
     else
         altTex:SetTexture(BLIZZ_TEX .. "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource-NoShadow.png")
@@ -305,7 +305,7 @@ function BBF.UpdatePlayerFrameFlash()
     if db.symmetricPlayerFrame or db.classicFrames then return end
     if BBF.HasNoPortrait("player") or UNIT_FRAME_SHOW_HEALTH_ONLY then return end
     if PlayerFrame.state ~= "player" then return end
-    local showAltBar = PlayerFrame_GetAlternatePowerBar() and not db.hideUnitFramePlayerSecondResource
+    local showAltBar = PlayerFrame_GetAlternatePowerBar() and not BBF.HidePlayerSecondResource()
     if showAltBar then
         flash:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-ClassResource-InCombat", TextureKitConstants.UseAtlasSize)
         flash:SetPoint("CENTER", container, "CENTER", -2, 0.5)
@@ -321,7 +321,7 @@ end
 local function PlayerMaskArt()
     local container = PlayerFrame.PlayerFrameContainer
     local db = BetterBlizzFramesDB
-    if PlayerFrame_GetAlternatePowerBar() and not db.hideUnitFramePlayerSecondResource then
+    if PlayerFrame_GetAlternatePowerBar() and not BBF.HidePlayerSecondResource() then
         return "Player-ClassResource" .. ShadowSuffix() .. ArtSuffix(), container.AlternatePowerFrameTexture
     end
     return "Player" .. ShadowSuffix() .. ArtSuffix(), container.FrameTexture
@@ -541,7 +541,7 @@ local function SyncAltPowerBar()
     else
         bar:RegisterEvent("UNIT_DISPLAYPOWER")
     end
-    if not bar:IsBarEnabled() or BetterBlizzFramesDB.hideUnitFramePlayerSecondResource then return end
+    if not bar:IsBarEnabled() or BBF.HidePlayerSecondResource() then return end
     local shown = GetUnitSecondaryPowerInfo("player") ~= nil
     bar:SetAlpha(shown and 1 or 0)
     if bar.BBFPixelBorder then
@@ -626,7 +626,7 @@ end
 function BBF.UpdatePlayerSecondResource()
     local db = BetterBlizzFramesDB
     if db.classicFrames or BBF.HasNoPortrait("player") then return end
-    local hide = db.hideUnitFramePlayerSecondResource
+    local hide = BBF.HidePlayerSecondResource()
     if hide and not BBF.secondResourceHooked then
         BBF.secondResourceHooked = true
         hooksecurefunc("PlayerFrame_ToPlayerArt", BBF.UpdatePlayerSecondResource)

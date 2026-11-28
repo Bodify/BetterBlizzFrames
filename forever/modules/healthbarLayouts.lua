@@ -33,7 +33,7 @@ local targetLayouts = {
     },
     defaultBig = {
         point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 22, width = 129.5, height = 78 },
+        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 129.5, height = 79 },
         texts = {
             HealthBarText = { "CENTER", 1, -1.5 },
             LeftText = { "LEFT", 3, -1.5 },
@@ -44,7 +44,7 @@ local targetLayouts = {
     },
     defaultBigInside = {
         point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 22, width = 129.5, height = 78 },
+        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 129.5, height = 79 },
         texts = {
             HealthBarText = { "CENTER", 1, -10 },
             LeftText = { "LEFT", 3, -10 },

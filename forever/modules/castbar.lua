@@ -2681,6 +2681,7 @@ local UnitCastTest = {
         channel = { spell = 47540, name = "Penance", icon = "Interface\\Icons\\Spell_Holy_Penance", atlas = "UI-CastingBar-Filling-Channel" },
     },
     defaults = { cast = { 1, 0.7, 0, 1 }, channel = { 0, 1, 0, 1 }, nonInt = { 0.7, 0.7, 0.7, 1 } },
+    cycle = { "cast", "channel", "nonInt" },
     duration = 2,
     steps = 50,
 }
@@ -2786,6 +2787,7 @@ function UnitCastTest.Clear(bar)
     if bar.bbfTestTimer then bar.bbfTestTimer:Hide() end
     if bar.bbfTargetText then bar.bbfTargetText:SetText("") end
     bar.bbfTestKind = nil
+    bar.bbfTestCycle = nil
     if not BarHasCast(bar) then
         BBF.UpdateNonInterruptibleTexture(bar)
         bar:Hide()
@@ -2799,8 +2801,8 @@ function UnitCastTest.Tick()
         if UnitCastTest.Active(entry, bar) then
             local value = (bar.bbfTestValue or 100) + (bar.bbfTestKind == "channel" and -step or step)
             if not bar.bbfTestKind or value >= 100 or value <= 0 then
-                local roll = math.random()
-                local kind = roll <= 0.25 and "nonInt" or roll <= 0.5 and "channel" or "cast"
+                bar.bbfTestCycle = (bar.bbfTestCycle or 0) % #UnitCastTest.cycle + 1
+                local kind = UnitCastTest.cycle[bar.bbfTestCycle]
                 bar.bbfTestKind = kind
                 value = kind == "channel" and 100 or 0
                 UnitCastTest.StartCast(bar, kind)

@@ -303,6 +303,7 @@ local defaultSettings = {
     colorTooltipsShowToT = true,
     colorTooltipsHidePlayerTag = true,
     lowerToTStrata = false,
+    showTradeSkillCasts = true,
     calmerCombatGlow = false,
     calmerCombatGlowAlpha = 0.65,
     flipPortraits = false,
@@ -4952,6 +4953,14 @@ function BBF.ForeverFixes()
     TargetFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetJustifyH("CENTER")
     FocusFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetJustifyH("CENTER")
     if db.classicFrames or BBF.ClassicStyleAddon() then return end
+    if not BBF.HasNoPortrait("party") then
+        for i = 1, 4 do
+            local member = PartyFrame["MemberFrame" .. i]
+            member.PortraitMask:ClearAllPoints()
+            member.PortraitMask:SetPoint("TOPLEFT", member.Portrait, "TOPLEFT", 2, -1)
+            member.PortraitMask:SetPoint("BOTTOMRIGHT", member.Portrait, "BOTTOMRIGHT", 2, -1)
+        end
+    end
     if not db.useMiniPlayerFrame and not BBF.HasNoPortrait("player") then
         local playerMain = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain
         NudgeLevelText(PlayerLevelText, playerMain.LevelBackgroundCircle, "player")
@@ -5458,6 +5467,11 @@ function BBF.FixStupidBlizzPTRShit()
         local memberFrame = PartyFrame["MemberFrame" .. i]
         if memberFrame and memberFrame.Portrait then
             memberFrame.Portrait:SetHeight(38)
+            if not BBF.HasNoPortrait("party") then
+                memberFrame.PortraitMask:ClearAllPoints()
+                memberFrame.PortraitMask:SetPoint("TOPLEFT", memberFrame.Portrait, "TOPLEFT", 2, -1)
+                memberFrame.PortraitMask:SetPoint("BOTTOMRIGHT", memberFrame.Portrait, "BOTTOMRIGHT", 2, -1)
+            end
         end
     end
 
@@ -5976,6 +5990,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.ShowPlayerCastBarIcon()
             BBF.CombatIndicator(PlayerFrame, "player")
             BBF.QuestIndicatorCaller()
+            BBF.TradeSkillCastsCaller()
             if BetterBlizzFramesDB.hideArenaFrames then
                 BBF.HideArenaFrames()
             end

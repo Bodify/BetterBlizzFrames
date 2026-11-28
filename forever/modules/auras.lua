@@ -876,8 +876,12 @@ local function ApplyDispelRegistrations(button, style)
 
             local asset = { asset = purgeMode == "glow" and PURGE_GLOW_ATLAS or STEALABLE_TEXTURE }
             local assetMap = UniformDispelMap(asset)
-            if not style.canSoothe then assetMap.Enrage = nil end
-            if not style.purgeGlowAlways and not style.purgeFriendly then
+            if style.isPlayer then
+                assetMap = { Magic = asset }
+            elseif not style.canSoothe then
+                assetMap.Enrage = nil
+            end
+            if not style.isPlayer and not style.purgeGlowAlways and not style.purgeFriendly then
                 for key in pairs(assetMap) do
                     if not style.ownPurgeTypes[key] then assetMap[key] = nil end
                 end
@@ -3837,7 +3841,9 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
     local purge = button.bbfPurgeGlow
     local purgeMode = GetPurgeMode(style)
     local purgeable
-    if style.purgeGlowAlways or style.purgeFriendly then
+    if style.isPlayer then
+        purgeable = entry.dispel == "Magic"
+    elseif style.purgeGlowAlways or style.purgeFriendly then
         purgeable = PURGE_DISPEL_TYPES[entry.dispel] and true or false
     else
         purgeable = style.ownPurgeTypes[entry.dispel] and true or false

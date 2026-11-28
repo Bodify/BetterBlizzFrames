@@ -5488,7 +5488,7 @@ end
 function BBF.OpenPlayerDispelGlowWindow(anchor)
     local f = BBF.PlayerDispelGlowWindow
     if not f then
-        f = CreateSettingsPopup("BBFPlayerDispelGlowWindow", L["Dispel_Glow"], 200, 70)
+        f = CreateSettingsPopup("BBFPlayerDispelGlowWindow", L["Dispel_Glow"], 200, 100)
 
         local types = CreateMultiSelectDropdown(L["Dispel_Glow_Types"], f, {
             { key = "playerDispelGlowMine", label = L["Dispellable_By_Me"] },
@@ -5498,7 +5498,7 @@ function BBF.OpenPlayerDispelGlowWindow(anchor)
             { key = "playerDispelGlowPoison", label = L["Dispel_Poison"] },
             { key = "playerDispelGlowBleed", label = L["Dispel_Bleed"] },
         }, 150, BBF.PlayerDispelGlowCaller)
-        types:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -32)
+        types:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -38)
         CreateTooltipTwo(types, L["Dispel_Glow_Types"], L["Tooltip_Dispel_Glow_Types"])
 
         function f.Sync()
@@ -14295,6 +14295,10 @@ local function guiMisc()
     hideHonorBar:SetPoint("LEFT", hideExpBar.text, "RIGHT", 0, 0)
     CreateTooltipTwo(hideHonorBar, L["Hide_Honor_Bar"], L["Tooltip_Hide_Honor_Bar_Desc"])
 
+    local hideRepBar = CreateCheckbox("hideRepBar", L["Hide_Rep_Bar"], contentFrame, nil, UpdateStatusTrackingBarsOption)
+    hideRepBar:SetPoint("LEFT", hideHonorBar.text, "RIGHT", 0, 0)
+    CreateTooltipTwo(hideRepBar, L["Hide_Rep_Bar"], L["Tooltip_Hide_Rep_Bar_Desc"])
+
     local hideAllAbsorbGlow = CreateCheckbox("hideAllAbsorbGlow", L["Hide_All_Absorb_Glow"], contentFrame)
     hideAllAbsorbGlow:SetPoint("TOPLEFT", hideExpBar, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hideAllAbsorbGlow, L["Hide_All_Absorb_Glow"], L["Tooltip_Hide_All_Absorb_Glow_Desc"])
@@ -14318,14 +14322,78 @@ local function guiMisc()
     hideAllManabarText:SetPoint("LEFT", hideUnitFramePlayerMana.text, "RIGHT", 0, 0)
     CreateTooltipTwo(hideAllManabarText, L["Hide_All_Manabar_Text"], L["Tooltip_Hide_All_Manabar_Text_Desc"])
 
-    local hideUnitFramePlayerSecondResource = CreateCheckbox("hideUnitFramePlayerSecondResource", L["Hide_PlayerFrame_2nd_Bar"], contentFrame, nil, function()
+    local function UpdateSecondResource()
         BBF.UpdateNoPortraitManaVisibility()
         BBF.UpdatePlayerSecondResource()
         BBF.UpdateBigPlayerHealthbar()
         BBF.SetMirrorPlayerAltFrameTexture()
-    end)
+    end
+    local hideUnitFramePlayerSecondResource = CreateCheckbox("hideUnitFramePlayerSecondResource", L["Hide_PlayerFrame_2nd_Bar"], contentFrame, nil, UpdateSecondResource)
     hideUnitFramePlayerSecondResource:SetPoint("TOPLEFT", hideUnitFramePlayerMana, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hideUnitFramePlayerSecondResource, L["Hide_PlayerFrame_2nd_Bar"], L["Tooltip_Hide_2nd_Bar"])
+    local secondResourceClassFrame
+    hideUnitFramePlayerSecondResource:HookScript("OnMouseDown", function(_, button)
+        if button ~= "RightButton" then return end
+        if secondResourceClassFrame then
+            secondResourceClassFrame:SetShown(not secondResourceClassFrame:IsShown())
+            return
+        end
+        local classes = {
+                { "DRUID", 11 },
+                { "PRIEST", 5 },
+                { "SHAMAN", 7 },
+                { "MONK", 10 },
+                { "EVOKER", 13 },
+                { "DEMONHUNTER", 12 },
+        }
+        local frame = CreateFrame("Frame", "BBFSecondResourceClassFrame", UIParent, "DefaultPanelFlatTemplate")
+        secondResourceClassFrame = frame
+        frame:SetSize(185, 42 + #classes * 21)
+        frame:SetPoint("CENTER")
+        frame:SetFrameStrata("FULLSCREEN_DIALOG")
+        frame:SetFrameLevel(550)
+        frame:SetIgnoreParentAlpha(true)
+        frame:SetTitle(L["Class_Specific_Options"])
+        frame:EnableMouse(true)
+        frame:SetMovable(true)
+        frame:SetClampedToScreen(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+
+        local closeButton = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+        closeButton:SetFrameLevel((frame.TitleContainer or frame):GetFrameLevel() + 10)
+        closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+        closeButton:SetScript("OnClick", function() frame:Hide() end)
+
+        local bg = frame:CreateTexture(nil, "BACKGROUND")
+        bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -3)
+        bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+        bg:SetColorTexture(0.08, 0.08, 0.08, 1)
+
+        local previous
+        for i, info in ipairs(classes) do
+            local class, classID = info[1], info[2]
+            local var = BBF.SECOND_RESOURCE_IGNORE[class]
+            local box = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+            box:SetSize(24, 24)
+            box.Text:SetText(string.format(L["Ignore_Class"], GetClassInfo(classID)))
+            local color = RAID_CLASS_COLORS[class]
+            box.Text:SetTextColor(color.r, color.g, color.b)
+            if i == 1 then
+                box:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -30)
+            else
+                box:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 3)
+            end
+            box:SetChecked(BetterBlizzFramesDB[var])
+            box:SetScript("OnClick", function(self)
+                BetterBlizzFramesDB[var] = self:GetChecked() or nil
+                UpdateSecondResource()
+            end)
+            previous = box
+        end
+        frame:Show()
+    end)
 
     local hideUnitFrameTargetMana = CreateCheckbox("hideUnitFrameTargetMana", L["Hide_TargetFrame_Mana"], contentFrame, nil, function()
         BBF.UpdateNoPortraitManaVisibility()
@@ -14401,8 +14469,12 @@ local function guiMisc()
     lowerToTStrata:SetPoint("TOPLEFT", normalizeGameMenu, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(lowerToTStrata, L["Lower_ToT_Strata"], L["Tooltip_Lower_ToT_Strata_Desc"])
 
+    local showTradeSkillCasts = CreateCheckbox("showTradeSkillCasts", L["Show_Tradeskill_Casts"], contentFrame, nil, BBF.TradeSkillCastsCaller)
+    showTradeSkillCasts:SetPoint("TOPLEFT", lowerToTStrata, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(showTradeSkillCasts, L["Show_Tradeskill_Casts"], L["Tooltip_Show_Tradeskill_Casts_Desc"])
+
     local flipPortraits = CreateCheckbox("flipPortraits", L["Flip_Portraits"], contentFrame, nil, BBF.FlipPortraits)
-    flipPortraits:SetPoint("TOPLEFT", lowerToTStrata, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    flipPortraits:SetPoint("TOPLEFT", showTradeSkillCasts, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(flipPortraits, L["Flip_Portraits"], L["Tooltip_Flip_Portraits_Desc"])
 
     local showPartyLevel = CreateCheckbox("showPartyLevel", L["Show_Party_Level"], contentFrame, nil, BBF.UpdatePartyLevelRings)
@@ -15341,7 +15413,7 @@ function BBF.LoadGUI()
     BBF.ApplyGuiFont()
 
     if SettingsPanel:IsShown() then
-        HideUIPanel(SettingsPanel)
+        SettingsPanel:Hide()
     end
     Settings.OpenToCategory(BBF.category:GetID())
     Settings.OpenToCategory(BBF.guiCustomCodeCategoryID)

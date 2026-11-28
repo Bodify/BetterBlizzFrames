@@ -681,11 +681,11 @@ local function UpdateTextureVariables()
     end
     if BBF.BigPlayerHealthbar() then
         playerDefaultTex = unifiedTex
-        playerAltTex = db.hideUnitFramePlayerSecondResource and unifiedTex or "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Large-Alt-Unified.png"
-    elseif db.hideUnitFramePlayerMana and db.hideUnitFramePlayerSecondResource then
+        playerAltTex = BBF.HidePlayerSecondResource() and unifiedTex or "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Large-Alt-Unified.png"
+    elseif db.hideUnitFramePlayerMana and BBF.HidePlayerSecondResource() then
         playerAltTex = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Minus.png"
         playerDefaultTex = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Minus.png"
-    elseif db.hideUnitFramePlayerSecondResource then
+    elseif BBF.HidePlayerSecondResource() then
         playerAltTex = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Large.png"
         playerDefaultTex = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-Large.png"
     elseif db.hideUnitFramePlayerMana then
@@ -2576,7 +2576,7 @@ local function AdjustAlternateBars()
         if not bar then return end
 
         -- Check if only mana is hidden but not the alt bar itself
-        local shouldMoveUp = db.hideUnitFramePlayerMana and not db.hideUnitFramePlayerSecondResource and not BBF.BigPlayerHealthbar()
+        local shouldMoveUp = db.hideUnitFramePlayerMana and not BBF.HidePlayerSecondResource() and not BBF.BigPlayerHealthbar()
         local yOffset = shouldMoveUp and 11 or 0
 
         if db.noPortraitPixelBorder then
@@ -3066,7 +3066,7 @@ function BBF.UpdateNoPortraitManaVisibility()
         classPowerBar.FillOverlay:SetAlpha((db.hideUnitFramePlayerMana or BBF.BigPlayerHealthbar()) and 0 or 1)
     end
     if db.classicFrames then
-        if db.hideUnitFramePlayerSecondResource then
+        if BBF.HidePlayerSecondResource() then
             if AlternatePowerBar then
                 AlternatePowerBar:SetAlpha(0)
             end
@@ -3149,7 +3149,7 @@ function BBF.UpdateNoPortraitManaVisibility()
 
     -- Hide PlayerFrame Second Resource (AlternatePowerBar)
     if noPortraitPlayer then
-        if db.hideUnitFramePlayerSecondResource then
+        if BBF.HidePlayerSecondResource() then
             if AlternatePowerBar then
                 AlternatePowerBar:SetAlpha(0)
                 if AlternatePowerBar.BBFPixelBorder then

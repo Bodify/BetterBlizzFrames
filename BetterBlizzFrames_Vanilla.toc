@@ -14,6 +14,7 @@ embeds.xml
 
 shared\functions.lua
 shared\fontFallback.lua
+shared\tradeskillCasts.lua
 shared\lossOfControl.lua
 shared\races.lua
 shared\timerFormatter.lua

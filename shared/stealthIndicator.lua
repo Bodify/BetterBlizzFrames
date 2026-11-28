@@ -5,9 +5,9 @@ end
 
 local function GetStealthIndicatorHeight()
     local db = BetterBlizzFramesDB
-    if db.hideUnitFramePlayerMana and db.hideUnitFramePlayerSecondResource then
+    if db.hideUnitFramePlayerMana and BBF.HidePlayerSecondResource() then
         return 36.5  -- health only
-    elseif db.hideUnitFramePlayerSecondResource then
+    elseif BBF.HidePlayerSecondResource() then
         return 48  -- health + mana
     elseif db.hideUnitFramePlayerMana then
         local altBarShown = PlayerFrame and
@@ -36,9 +36,9 @@ local function CreateStealthIndicator()
         if BBF.ClassicStealthGlowOn and BBF.ClassicStealthGlowOn() then
             PlayerFrame.bbfStealthIndicatorFrame.Texture.bbfClassicGlow = true
             PlayerFrame.bbfStealthIndicatorFrame.Texture:SetVertexColor(0.212, 0.486, 1)
-            BBF.SetClassicStealthGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
+            BBF.SetClassicPlayerGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
             local function RefreshGlow()
-                BBF.SetClassicStealthGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
+                BBF.SetClassicPlayerGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
             end
             hooksecurefunc(PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture, "Show", RefreshGlow)
             hooksecurefunc(PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture, "Hide", RefreshGlow)
@@ -90,7 +90,7 @@ local function UpdateStealthIndicator()
     end
     if IsStealthed() then
         if PlayerFrame.bbfStealthIndicatorFrame.Texture.bbfClassicGlow then
-            BBF.SetClassicStealthGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
+            BBF.SetClassicPlayerGlow(PlayerFrame.bbfStealthIndicatorFrame.Texture)
         end
         PlayerFrame.bbfStealthIndicatorFrame.Texture:Show()
     else

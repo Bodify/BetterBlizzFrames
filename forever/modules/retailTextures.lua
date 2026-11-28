@@ -505,11 +505,29 @@ function BBF.RetailDefaultManaOn(tex)
     return DefaultManaSlot(tex, "mana") and true or false
 end
 
+local MANA_BLEED = {
+    ["base\\Target-MM"] = { 0, 1 },
+    ["base\\Target-MMF"] = { 1, 0 },
+}
+
+local function ManaBleed(tex, slot)
+    if slot ~= "mana" then return end
+    local info, flip = BBF.RetailSlotInfo(tex)
+    local path = info.masks[slot .. (flip and "F" or "")]
+    return path and MANA_BLEED[path:match("^retail:(.+)") or path]
+end
+
 function BBF.FitRetailSlot(region, tex, slot, bars)
     local x, y, w, h = SlotRect(tex, slot)
     if not x or not region then return false end
     local anchor, dx, dy = tex, 0, 0
     local custom = DefaultManaSlot(tex, slot)
+    local bleed = not custom and ManaBleed(tex, slot)
+    if bleed then
+        local tw = tex:GetWidth()
+        local sx = tw and tw > 0 and tw / BBF.RetailSlotInfo(tex).width or 1
+        x, w = x - bleed[1] * sx, w + (bleed[1] + bleed[2]) * sx
+    end
     if custom then
         anchor, x, y, w, h = tex:GetParent(), custom.x, custom.y, custom.w, custom.h
         if anchor == region then return false end
@@ -785,7 +803,7 @@ function BBF.PlaceSymmetricStatus()
 end
 
 local function UsesAltThreat()
-    return PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:IsShown() and not BetterBlizzFramesDB.hideUnitFramePlayerSecondResource
+    return PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:IsShown() and not BBF.HidePlayerSecondResource()
 end
 
 local function PlaceThreat(threat)

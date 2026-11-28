@@ -307,6 +307,7 @@ function BBF.UpdateStatusTrackingBars()
     local bars = StatusTrackingBarInfo.BarsEnum
     if db.hideExpBar then statusBarsHidden[bars.Experience] = true end
     if db.hideHonorBar then statusBarsHidden[bars.Honor] = true end
+    if db.hideRepBar then statusBarsHidden[bars.Reputation] = true end
     if not next(statusBarsHidden) then return end
     if not BBF.statusTrackingBarsHooked then
         for _, container in ipairs(StatusTrackingBarManager.barContainers) do
@@ -1180,7 +1181,7 @@ function BBF.HideFrames()
 
         BBF.UpdateStatusTrackingBars()
 
-        if BetterBlizzFramesDB.hideUnitFramePlayerSecondResource then
+        if BBF.HidePlayerSecondResource() then
             local playerTex = PlayerFrame.PlayerFrameContainer.FrameTexture
             local playerAltTex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
 

@@ -1392,9 +1392,9 @@ local function ApplyNameBg(frame, unit)
     rep.bbfNameBgRetail = retail
     rep.bbfNameBgTexture = texture
     if mode then
-        rep:SetSize(126, 22)
+        rep:SetSize(126, 23)
         rep:ClearAllPoints()
-        rep:SetPoint("TOPLEFT", frame, "TOPLEFT", 21, -22.5)
+        rep:SetPoint("TOPLEFT", frame, "TOPLEFT", 20.5, -22.5)
         if mode == "retail" then
             rep:SetAtlas(NAME_BG_HEALTH_ATLAS)
         else
@@ -1404,7 +1404,7 @@ local function ApplyNameBg(frame, unit)
         rep:SetDesaturated(mode == "retail" or NameBgClassColored(unit))
         SetNameBgMask(rep, main, mode ~= "retail")
         name:ClearAllPoints()
-        name:SetPoint("TOPLEFT", rep, "TOPRIGHT", -126 + NAME_BG_NAME_SHIFT_X, -4 + NAME_BG_NAME_SHIFT_Y)
+        name:SetPoint("TOPLEFT", rep, "TOPRIGHT", -125.5 + NAME_BG_NAME_SHIFT_X, -4 + NAME_BG_NAME_SHIFT_Y)
         frame.bbfNameBgShiftX, frame.bbfNameBgShiftY = NAME_BG_NAME_SHIFT_X, NAME_BG_NAME_SHIFT_Y
     else
         SetNameBgMask(rep, main, false)
