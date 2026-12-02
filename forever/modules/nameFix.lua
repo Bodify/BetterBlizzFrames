@@ -2278,6 +2278,8 @@ local function TargetFrameNameChanges(frame)
                     frame.bbfName.recolored = nil
                 end
             end
+        elseif showPlayerSecondName and UnitIsUnit(unit, "player") then
+            frame.bbfName:SetText(GetUnitName(unit))
         elseif removeRealmNames then
             frame.bbfName:SetText(GetNameWithoutRealm(frame))
         elseif showLastNameNpc and not UnitIsPlayer(frame.unit) then
@@ -2378,6 +2380,8 @@ local function FocusFrameNameChanges(frame)
                     frame.bbfName.recolored = nil
                 end
             end
+        elseif showPlayerSecondName and UnitIsUnit(unit, "player") then
+            frame.bbfName:SetText(GetUnitName(unit))
         elseif removeRealmNames then
             frame.bbfName:SetText(GetNameWithoutRealm(frame))
         elseif showLastNameNpc and not UnitIsPlayer(frame.unit) then
