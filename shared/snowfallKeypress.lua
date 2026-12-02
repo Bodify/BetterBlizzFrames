@@ -39,6 +39,7 @@ end
 
 local function FlashButton(button)
     if not keypressOn or not button or not button:IsVisible() then return end
+    keypressOverlay:ClearAllPoints()
     keypressOverlay:SetPoint("TOPLEFT", button, "TOPLEFT", -3, 3)
     keypressOverlay:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -3)
     keypressAnim:Stop()

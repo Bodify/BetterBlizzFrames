@@ -120,6 +120,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Modalità scura per i riquadri giocato
 L["Dark_Mode_Elite_Texture"] = "Modalità scura: texture élite"
 L["Dark_Mode_Minimap"] = "Modalità scura per la minimappa"
 L["Dark_Mode_Nameplate_Resource"] = "Modalità scura per la risorsa sulla targhetta (punti combo ecc.)\n\n(Se usi la stessa funzione in BBP,\nquella avrà la priorità)"
+L["Dark_Mode_Nameplate_Border"] = "Modalità scura per il bordo delle targhette.\n\nI colori del bordo di BBP hanno la priorità."
 L["Dark_Mode_Objectives"] = "Modalità scura: obiettivi"
 L["Dark_Mode_Tooltip"] = "Modalità scura: tooltip"
 L["Dark_Mode_Value"] = "Valore modalità scura"
@@ -719,6 +720,7 @@ L["Minimap"] = "Minimappa"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Risorsa sulla targhetta"
+L["Nameplate_Border"] = "Bordo targhetta"
 
 ---------------------------------------
 -- Import & Export
@@ -871,7 +873,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Nasconde il testo del CD sul nuovo ri
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "Questa impostazione verrà sovrascritta da OmniCC a meno che tu non crei una regola apposita."
 L["Tooltip_Hide_Chat_Background"] = "Nasconde lo sfondo e le schede della chat tranne al passaggio del mouse."
 L["Tooltip_Hide_Chat_Buttons"] = "Nasconde i pulsanti della chat. Restano visibili al passaggio del mouse."
-L["Tooltip_Hide_Combat_Icon"] = "Nasconde l'icona di combattimento nell'angolo in basso a destra del riquadro giocatore.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Nasconde l'icona di combattimento/attacco nell'angolo in basso a destra del ritratto del riquadro giocatore.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Nasconde il bordo spesso attorno a tutti i membri dei riquadri incursione.\n\nNota: richiede che \"Bordo\" sia attivo nelle impostazioni Blizzard dei riquadri incursione, altrimenti non fa nulla.\n\nCosì puoi tenere \"Bordo\" attivo nelle impostazioni Blizzard per un bordo sottile attorno a ogni membro del gruppo, rimuovendo però quello spesso che li circonda tutti."
 L["Tooltip_Hide_Corner_Icon"] = "Nasconde l'icona d'angolo sul riquadro giocatore.\n"
 L["Tooltip_Hide_Dragon"] = "Nasconde la texture del drago élite su bersaglio e focus"
@@ -1009,6 +1011,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Nasconde lo sfondo dei riqu
 L["Tooltip_New_Role_Icons_Desc"] = "Sostituisce le icone di ruolo del gruppo con quelle più moderne."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Attiva il bordo pixel sui riquadri gruppo e incursione, rimuove la texture di sfondo originale e la sostituisce con quella selezionata in Carattere e texture."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Bordo pixel sui riquadri incursione"
+L["Tip_FrameSort"] = "Suggerimento: se vuoi riordinare i membri del gruppo o aggiungere spazio tra loro, prendi l'addon FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Clic destro per attivare/disattivare lo sfondo pieno (non verrà mai sbiadito come prima)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Ingrandisce un po' le icone sulla barra delle azioni."
 
@@ -1174,8 +1177,9 @@ L["Hide_Leader_Icon"] = "Nascondi icona capogruppo"
 L["Hide_Max_Level_Text"] = "Nascondi testo livello massimo"
 L["Hide_Mana_Feedback"] = "Nascondi feedback mana"
 L["Hide_Names"] = "Nascondi nomi"
-L["Hide_Attack_Icon"] = "Nascondi icona attacco"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Nasconde l'icona delle spade di combattimento sul riquadro giocatore."
+L["Hide_Name"] = "Nascondi nome"
+L["Show_Second_Name"] = "Mostra secondo nome"
+L["Tooltip_Show_Second_Name"] = "Forza il secondo nome nonostante altre impostazioni di Blizzard o BBF."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Nascondi distintivo prestigio/onore e icona PvP"
 L["Hide_Prestige_Badge"] = "Nascondi distintivo prestigio"
 L["Hide_PvP_Icon"] = "Nascondi icona PvP"
@@ -1482,7 +1486,6 @@ L["Disable_Castbar_Movement"] = "Disattiva movimento barra di lancio"
 L["Disable_Castbar_Tweaks"] = "Disattiva ritocchi barra di lancio"
 L["Hide_All_Absorb_Glow"] = "Nascondi tutto il bagliore di assorbimento"
 L["Hide_Default_PartyFrames_Mana"] = "Nascondi mana riquadri gruppo predefiniti"
-L["Hide_Party_RaidFrame_Background"] = "Nascondi sfondo riquadri gruppo/incursione"
 L["New_Role_Icons"] = "Nuove icone di ruolo"
 L["Better_Target_Highlight"] = "Evidenziazione bersaglio migliorata"
 L["Tooltip_Better_Target_Highlight"] = "Migliora l'evidenziazione del bersaglio selezionato sui riquadri gruppo in stile incursione con una texture più visibile e personalizzabile.\n\n|cff32f795Clic destro per regolare colore e texture.|r"
@@ -1544,9 +1547,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "La coda per la spedizione si è attiva
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "Nascondi sfondo"
-L["Hide_Compact_Frame_Backgrounds"] = "Nascondi sfondi riquadri compatti"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Nasconde le texture di sfondo sui riquadri gruppo e incursione."
+L["Hide_Background_Texture"] = "Nascondi texture di sfondo"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "La texture di sfondo personalizzata è attiva. Maiusc-clic per disattivarla e usare questa opzione."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Nascondi texture di sfondo è attivo. Maiusc-clic per disattivarlo e usare questa opzione."
+L["Print_Raid_Bg_Conflict"] = "Riquadri gruppo/incursione: la texture di sfondo personalizzata è attiva, quindi Nascondi texture di sfondo viene ignorato."
 L["Custom_Color_Health_Mana"] = "Colore personalizzato salute/mana"
 L["Custom_Colors"] = "Colori personalizzati"
 L["Tooltip_Custom_Colors_Desc"] = "Attiva colori personalizzati per le barre della salute e del mana."

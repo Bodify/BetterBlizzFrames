@@ -132,8 +132,14 @@ local function ReactionColor(unit)
     return CustomReactionColor(kind) or reactionColors[kind]
 end
 
-local function LevelColor(level)
+local CreatureDifficulty = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer
+
+local function LevelColor(unit, level)
     if level <= 0 then return QuestDifficultyColors and QuestDifficultyColors.impossible end
+    if CreatureDifficulty then
+        local difficulty = Clean(CreatureDifficulty(unit))
+        if difficulty then return GetDifficultyColor(difficulty) end
+    end
     if GetCreatureDifficultyColor then return GetCreatureDifficultyColor(level) end
     return GetQuestDifficultyColor(level)
 end
@@ -142,7 +148,7 @@ local function ColorLevel(tooltip, unit, firstLine, numLines)
     if not Clean(UnitCanAttack("player", unit)) then return end
     local level = Clean(UnitEffectiveLevel and UnitEffectiveLevel(unit) or UnitLevel(unit))
     if not level then return end
-    local color = LevelColor(level)
+    local color = LevelColor(unit, level)
     if not color then return end
     local token = level > 0 and "%f[%d]" .. level .. "%f[%D]" or "%?%?"
     for i = firstLine, numLines do

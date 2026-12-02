@@ -121,6 +121,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "为玩家、目标、焦点和小队�
 L["Dark_Mode_Elite_Texture"] = "暗色模式精英材质"
 L["Dark_Mode_Minimap"] = "小地图暗色模式"
 L["Dark_Mode_Nameplate_Resource"] = "姓名板资源条暗色模式\n\n（如果你在 BBP 中也使用了相同功能\n则 BBP 的优先级更高）"
+L["Dark_Mode_Nameplate_Border"] = "姓名板边框暗色模式\n\nBBP 的边框颜色优先。"
 L["Dark_Mode_Objectives"] = "暗色模式任务追踪"
 L["Dark_Mode_Tooltip"] = "暗色模式鼠标提示"
 L["Dark_Mode_Value"] = "暗色模式数值"
@@ -720,6 +721,7 @@ L["Minimap"] = "小地图"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "姓名板资源"
+L["Nameplate_Border"] = "姓名板边框"
 
 ---------------------------------------
 -- Import & Export
@@ -872,7 +874,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "隐藏增益和减益冷却产生的�
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "除非你在 OmniCC 中为此创建规则，否则此设置会被 OmniCC 覆盖。"
 L["Tooltip_Hide_Chat_Background"] = "除鼠标悬停外隐藏聊天背景和标签。"
 L["Tooltip_Hide_Chat_Buttons"] = "隐藏聊天按钮。鼠标悬停时仍可显示。"
-L["Tooltip_Hide_Combat_Icon"] = "隐藏玩家框架右下角的战斗图标。\n"
+L["Tooltip_Hide_Combat_Icon"] = "隐藏玩家框架头像右下角的战斗/攻击图标。\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "隐藏所有团队框架成员周围的粗边框。\n\n注意：需要在暴雪团队框架设置中启用\"边框\"，否则无效。\n\n这允许你保持暴雪设置中的\"边框\"启用（每个队员有细边框），但移除包围所有人的粗边框。"
 L["Tooltip_Hide_Corner_Icon"] = "隐藏玩家框架上的角落图标。\n"
 L["Tooltip_Hide_Dragon"] = "隐藏目标和焦点上的精英龙纹材质"
@@ -1010,6 +1012,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "隐藏默认小队/团队�
 L["Tooltip_New_Role_Icons_Desc"] = "将小队角色图标替换为更现代的样式。"
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "在小队和团队框架上启用像素边框，同时移除原始背景材质并替换为在字体和材质中选择的材质。"
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "团队框架像素边框"
+L["Tip_FrameSort"] = "提示：如果想重新排列小队成员或在成员之间添加间距，请使用 FrameSort 插件！"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "右键点击切换纯色背景（永远不会像以前一样被淡出）"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "略微放大动作条图标。"
 
@@ -1175,8 +1178,9 @@ L["Hide_Leader_Icon"] = "隐藏队长图标"
 L["Hide_Max_Level_Text"] = "隐藏满级等级文本"
 L["Hide_Mana_Feedback"] = "隐藏法力反馈"
 L["Hide_Names"] = "隐藏名称"
-L["Hide_Attack_Icon"] = "隐藏攻击图标"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "隐藏玩家框架上的战斗双剑图标。"
+L["Hide_Name"] = "隐藏名称"
+L["Show_Second_Name"] = "显示第二名字"
+L["Tooltip_Show_Second_Name"] = "无视其他暴雪或BBF设置，强制显示第二名字。"
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "隐藏荣誉徽章和 PvP 图标"
 L["Hide_Prestige_Badge"] = "隐藏威望徽章"
 L["Hide_PvP_Icon"] = "隐藏 PvP 图标"
@@ -1483,7 +1487,6 @@ L["Disable_Castbar_Movement"] = "禁用施法条移动"
 L["Disable_Castbar_Tweaks"] = "禁用施法条调整"
 L["Hide_All_Absorb_Glow"] = "隐藏所有吸收发光"
 L["Hide_Default_PartyFrames_Mana"] = "隐藏默认小队框架法力值"
-L["Hide_Party_RaidFrame_Background"] = "隐藏小队/团队框架背景"
 L["New_Role_Icons"] = "新角色图标"
 L["Better_Target_Highlight"] = "更好的目标高亮"
 L["Tooltip_Better_Target_Highlight"] = "使用更醒目且可自定义的材质改进团队风格小队框架上的目标选中高亮。\n\n|cff32f795右键点击调整颜色和材质。|r"
@@ -1545,9 +1548,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "副本排队已弹出，但无法确�
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "隐藏背景"
-L["Hide_Compact_Frame_Backgrounds"] = "隐藏紧凑框架背景"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "隐藏小队和团队框架上的背景材质。"
+L["Hide_Background_Texture"] = "隐藏背景材质"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "自定义背景材质已开启。Shift-点击以关闭它并改用此项。"
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "隐藏背景材质已开启。Shift-点击以关闭它并改用此项。"
+L["Print_Raid_Bg_Conflict"] = "小队/团队框架：自定义背景材质已开启，因此忽略隐藏背景材质。"
 L["Custom_Color_Health_Mana"] = "自定义生命值/法力值颜色"
 L["Custom_Colors"] = "自定义颜色"
 L["Tooltip_Custom_Colors_Desc"] = "启用生命值条和法力值条的自定义颜色。"

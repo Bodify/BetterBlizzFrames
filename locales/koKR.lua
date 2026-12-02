@@ -121,6 +121,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "플레이어, 대상, 주시 대상, �
 L["Dark_Mode_Elite_Texture"] = "다크 모드 정예 텍스처"
 L["Dark_Mode_Minimap"] = "미니맵 다크 모드"
 L["Dark_Mode_Nameplate_Resource"] = "이름표 자원의 다크 모드 (연계 점수 등)\n\n(BBP에서 동일한 기능을 사용하는 경우\n해당 기능이 우선합니다)"
+L["Dark_Mode_Nameplate_Border"] = "이름표 테두리의 다크 모드\n\nBBP 테두리 색상이 우선합니다."
 L["Dark_Mode_Objectives"] = "다크 모드 목표"
 L["Dark_Mode_Tooltip"] = "다크 모드 툴팁"
 L["Dark_Mode_Value"] = "다크 모드 수치"
@@ -720,6 +721,7 @@ L["Minimap"] = "미니맵"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "이름표 자원"
+L["Nameplate_Border"] = "이름표 테두리"
 
 ---------------------------------------
 -- Import & Export
@@ -872,7 +874,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "버프 & 디버프 재사용 대기�
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "OmniCC에 대한 규칙을 만들지 않으면 이 설정이 덮어쓰기됩니다."
 L["Tooltip_Hide_Chat_Background"] = "마우스를 올리지 않으면 대화창 배경과 탭을 숨깁니다."
 L["Tooltip_Hide_Chat_Buttons"] = "대화 버튼을 숨깁니다. 마우스 오버 시 여전히 표시됩니다."
-L["Tooltip_Hide_Combat_Icon"] = "플레이어 프레임 오른쪽 아래 모서리의 전투 아이콘을 숨깁니다.\n"
+L["Tooltip_Hide_Combat_Icon"] = "플레이어 프레임 초상화 오른쪽 아래 모서리의 전투/공격 아이콘을 숨깁니다.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "모든 공격대 프레임 구성원 주변의 두꺼운 테두리를 숨깁니다.\n\n참고: 블리자드 공격대 프레임 설정에서 \"테두리\"가 활성화되어 있어야 작동하며, 그렇지 않으면 아무 효과가 없습니다.\n\n이 설정을 사용하면 블리자드 설정에서 \"테두리\"를 활성화하여 각 파티원 주변에 얇은 테두리를 유지하면서 모두를 둘러싼 두꺼운 테두리를 제거할 수 있습니다."
 L["Tooltip_Hide_Corner_Icon"] = "플레이어 프레임의 모서리 아이콘을 숨깁니다.\n"
 L["Tooltip_Hide_Dragon"] = "대상 및 주시 대상의 정예 용 텍스처를 숨깁니다"
@@ -1010,6 +1012,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "기본 파티/공격대 프
 L["Tooltip_New_Role_Icons_Desc"] = "파티 역할 아이콘을 더 현대적인 아이콘으로 교체합니다."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "파티 및 공격대 프레임에 픽셀 테두리를 활성화하고 원본 배경 텍스처를 제거한 후 글꼴 및 텍스처에서 선택한 텍스처로 교체합니다."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "공격대 프레임 픽셀 테두리"
+L["Tip_FrameSort"] = "팁: 파티원 순서를 바꾸거나 파티원 사이에 간격을 두고 싶다면 FrameSort 애드온을 사용하세요!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "우클릭으로 단색 배경 전환 (예전처럼 흐려지지 않음)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "행동 단축바의 아이콘을 약간 확대합니다."
 
@@ -1175,8 +1178,9 @@ L["Hide_Leader_Icon"] = "리더 아이콘 숨기기"
 L["Hide_Max_Level_Text"] = "최대 레벨 텍스트 숨기기"
 L["Hide_Mana_Feedback"] = "자원 피드백 숨기기"
 L["Hide_Names"] = "이름 숨기기"
-L["Hide_Attack_Icon"] = "공격 아이콘 숨기기"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "플레이어 프레임의 전투 칼 아이콘을 숨깁니다."
+L["Hide_Name"] = "이름 숨기기"
+L["Show_Second_Name"] = "두 번째 이름 표시"
+L["Tooltip_Show_Second_Name"] = "다른 블리자드 또는 BBF 설정과 관계없이 두 번째 이름을 표시합니다."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "명예 배지 & PvP 아이콘 숨기기"
 L["Hide_Prestige_Badge"] = "명예 등급 휘장 숨기기"
 L["Hide_PvP_Icon"] = "PvP 아이콘 숨기기"
@@ -1483,7 +1487,6 @@ L["Disable_Castbar_Movement"] = "시전바 이동 비활성화"
 L["Disable_Castbar_Tweaks"] = "시전바 조정 비활성화"
 L["Hide_All_Absorb_Glow"] = "모든 흡수 반짝임 숨기기"
 L["Hide_Default_PartyFrames_Mana"] = "기본 파티 프레임 자원 숨기기"
-L["Hide_Party_RaidFrame_Background"] = "파티/공격대 프레임 배경 숨기기"
 L["New_Role_Icons"] = "새 역할 아이콘"
 L["Better_Target_Highlight"] = "향상된 대상 강조"
 L["Tooltip_Better_Target_Highlight"] = "공격대 스타일 파티 프레임의 대상 선택 강조를 더 잘 보이고 사용자 설정 가능한 텍스처로 개선합니다.\n\n|cff32f795우클릭하여 색상과 텍스처를 조정합니다.|r"
@@ -1545,9 +1548,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "던전 대기열이 시작되었지만
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "배경 숨기기"
-L["Hide_Compact_Frame_Backgrounds"] = "간략 프레임 배경 숨기기"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "파티 및 공격대 프레임의 배경 텍스처를 숨깁니다."
+L["Hide_Background_Texture"] = "배경 텍스처 숨기기"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "사용자 지정 배경 텍스처가 켜져 있습니다. Shift-클릭으로 끄고 이 설정을 대신 사용합니다."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "배경 텍스처 숨기기가 켜져 있습니다. Shift-클릭으로 끄고 이 설정을 대신 사용합니다."
+L["Print_Raid_Bg_Conflict"] = "파티/공격대 프레임: 사용자 지정 배경 텍스처가 켜져 있어 배경 텍스처 숨기기가 무시됩니다."
 L["Custom_Color_Health_Mana"] = "체력/자원 사용자 색상"
 L["Custom_Colors"] = "사용자 색상"
 L["Tooltip_Custom_Colors_Desc"] = "체력 및 자원바에 사용자 색상을 활성화합니다."

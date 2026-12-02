@@ -520,11 +520,9 @@ end
 BBF.popupBuilders["BBF_COMBAT_WARNING"] = function()
     return {
         text = L["Popup_Combat_Warning"],
-        button1 = L["Yes"],
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        buttons = {
+            { text = L["Yes"] },
+        },
     }
 end
 
@@ -536,16 +534,16 @@ end
 
 BBF.popupBuilders["CONFIRM_RESET_BETTERBLIZZFRAMESDB"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames: \n\n" .. L["Popup_Confirm_Reset"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            ResetBBF()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        text = L["Popup_Confirm_Reset"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    ResetBBF()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
@@ -3335,13 +3333,13 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 BetterBlizzFramesDB.legacyComboScale = 1
                 BetterBlizzFramesDB.mopUpdates = true
                 if not (BetterBlizzFramesDB.skipUpdateMsg or BBF.skippedUpdateMsg) then
-                    StaticPopupDialogs["BBF_MOP_UPDATE"] = {
-                        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames: \n\n" .. L["Popup_Cata_Update_Text"],
-                        button1 = L["Yes"],
-                        timeout = 0,
-                        whileDead = true,
-                    }
-                    StaticPopup_Show("BBF_MOP_UPDATE")
+                    BBF.popupBuilders["BBF_MOP_UPDATE"] = function() return {
+                        text = L["Popup_Cata_Update_Text"],
+                        buttons = {
+                            { text = L["Yes"] },
+                        },
+                    } end
+                    BBF.ShowPopup("BBF_MOP_UPDATE")
                 end
             elseif not BetterBlizzFramesDB.hasSaved then
                 BetterBlizzFramesDB.mopUpdates = true

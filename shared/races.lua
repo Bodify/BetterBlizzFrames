@@ -245,11 +245,10 @@ end
 
 BBF.popupBuilders["BBF_RACIAL_INDICATOR_RACES"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\nRacial Indicator now supports every race, and all races have been turned on.\n\nChange them with \"Races Shown\" in Advanced Settings.",
-        button1 = "OK",
-        timeout = 0,
-        whileDead = true,
-        preferredIndex = 3,
+        text = "Racial Indicator now supports every race, and all races have been turned on.\n\nChange them with \"Races Shown\" in Advanced Settings.",
+        buttons = {
+            { text = "OK" },
+        },
     }
 end
 

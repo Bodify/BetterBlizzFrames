@@ -8,7 +8,6 @@ local pixelsOnFirstBox = -1
 local sliderUnderBoxX = 12
 local sliderUnderBoxY = -10
 local sliderUnderBox = "12, -10"
-local titleText = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames: \n\n"
 
 -- Font configuration for localization support
 -- Custom fonts (arialn.ttf, Expressway_Free.ttf) support Latin and Cyrillic only
@@ -746,91 +745,83 @@ end
 
 
 BBF.popupBuilders["BBF_KICK_POPUP_SOUND_ID"] = function()
+    local fileID = BetterBlizzFramesDB.kickPopupSoundFileID
     return {
         text = L["Popup_Kick_Sound_ID_Text"],
-        button1 = OKAY,
-        button2 = CANCEL,
-        hasEditBox = true,
-        OnShow = function(self)
-            local fileID = BetterBlizzFramesDB.kickPopupSoundFileID
-            if fileID and fileID ~= 0 then
-                self.editBox:SetText(tostring(fileID))
-            else
-                self.editBox:SetText("")
-            end
-            self.editBox:HighlightText()
-        end,
-        OnAccept = function(self)
-            local text = self.editBox:GetText():trim()
-            local id = tonumber(text)
-            if not id or id == 0 then
-                BetterBlizzFramesDB.kickPopupSoundFileID = nil
-                if BBF.UpdateKickSoundDropdownText then
-                    BBF.UpdateKickSoundDropdownText()
-                end
-            else
-                BetterBlizzFramesDB.kickPopupSoundFileID = id
-                if BBF.UpdateKickSoundDropdownText then
-                    BBF.UpdateKickSoundDropdownText()
-                end
-                local channel = BetterBlizzFramesDB.kickPopupSoundChannel or "Master"
-                PlaySound(id, channel)
-            end
-        end,
-        EditBoxOnEnterPressed = function(self)
-            local parent = self:GetParent()
-            StaticPopupDialogs["BBF_KICK_POPUP_SOUND_ID"].OnAccept(parent)
-            parent:Hide()
-        end,
-        EditBoxOnEscapePressed = function(self)
-            self:GetParent():Hide()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        editBox = { text = (fileID and fileID ~= 0) and tostring(fileID) or "" },
+        buttons = {
+            {
+                text = OKAY,
+                onClick = function(self)
+                    local text = self:GetEditBoxText():trim()
+                    local id = tonumber(text)
+                    if not id or id == 0 then
+                        BetterBlizzFramesDB.kickPopupSoundFileID = nil
+                        if BBF.UpdateKickSoundDropdownText then
+                            BBF.UpdateKickSoundDropdownText()
+                        end
+                    else
+                        BetterBlizzFramesDB.kickPopupSoundFileID = id
+                        if BBF.UpdateKickSoundDropdownText then
+                            BBF.UpdateKickSoundDropdownText()
+                        end
+                        local channel = BetterBlizzFramesDB.kickPopupSoundChannel or "Master"
+                        PlaySound(id, channel)
+                    end
+                end,
+            },
+            { text = CANCEL },
+        },
     }
 end
 
 BBF.popupBuilders["BBF_CONFIRM_RELOAD"] = function()
     return {
-        text = titleText..L["Popup_Reload_Required"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            BetterBlizzFramesDB.reopenOptions = true
-            ReloadUI()
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = L["Popup_Reload_Required"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    BetterBlizzFramesDB.reopenOptions = true
+                    ReloadUI()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
 BBF.popupBuilders["BBF_SMOOTH_MANA_FEEDBACK"] = function()
     return {
-        text = titleText..L["Popup_Smooth_Mana_Feedback"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            BetterBlizzFramesDB.hideManaFeedback = true
-            if BBF.hideManaFeedbackCheckbox then
-                BBF.hideManaFeedbackCheckbox:SetChecked(true)
-            end
-            BBF.HideFrames()
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = L["Popup_Smooth_Mana_Feedback"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    BetterBlizzFramesDB.hideManaFeedback = true
+                    if BBF.hideManaFeedbackCheckbox then
+                        BBF.hideManaFeedbackCheckbox:SetChecked(true)
+                    end
+                    BBF.HideFrames()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
 BBF.popupBuilders["BBF_TOT_MESSAGE"] = function()
     return {
-        text = titleText..L["Popup_ToT_Message"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            BBF.ShowPopup("BBF_CONFIRM_RELOAD")
-        end,
+        text = L["Popup_ToT_Message"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    BBF.ShowPopup("BBF_CONFIRM_RELOAD")
+                end,
+            },
+            { text = L["No"] },
+        },
         OnCancel = function()
             BetterBlizzFramesDB.targetToTXPos = 0
             BBF.targetToTXPos:SetValue(0)
@@ -839,71 +830,71 @@ BBF.popupBuilders["BBF_TOT_MESSAGE"] = function()
             BBF.MoveToTFrames()
             BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end,
-        timeout = 0,
-        whileDead = true,
     }
 end
 
-BBF.popupBuilders["BBF_CONFIRM_PROFILE"] = function()
+BBF.popupBuilders["BBF_CONFIRM_PROFILE"] = function(data)
     return {
-        text = "",
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function(self)
-            if self.data and self.data.func then
-                self.data.func()
-            end
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = data.text,
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function() data.func() end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
 BBF.popupBuilders["BBF_CONFIRM_PVP_WHITELIST"] = function()
     return {
-        text = titleText..L["Popup_PVP_Whitelist"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            local importString = "!BBFnQ1FSXr1DE2D8UElrxVetGmusWZDIEHiLtqPNJQao7S76FLw7elVoBiOwD5T7(2Dh8SZSm)y9TMC0MuQevkrjkfvrqhKFueuKOQb6PqnqsOrPbsqu26R6sc6sGyXDLRLlbzku(dk(((9nZB2NJND89x278((99EF)1NV)yMi)DPkqSjp65KJFpxjBkDsf6loszIfvjtz1I27KQRrmlrlST)w1cij7tTsvdtBIU92gnVHMH53mIuej71LTr0xe4GQvqzlenTgTHmyVUgX2wJ4FtPb75)QRUw)1DDx3G9CLU7EBW)ijh)p)1bMQUSK5Sm0CSHdKAs1vTR7YlUUl34bi3XH(yK6Byt1OMvnMaiTGskIPPk1eO3JkGEKtGwzPHxI7UxJQxsvVKsAthlsbo1bDJ84g4uo2R(Ia3ZoIPAfdZcQenqOQr9UyWI(I17T0LQa8cxWOjRdSSVnOBtnHZKtm84MsrIBzL4L6gtPrTSWlLrrLmK8MQfvZtxSlgWCIh8k97Tv4dEWRWoqD4aj2i)YTT9pboGt2RAnvDqHAtPf8UhWk87HKKC73txO8LupVkv3gVgdzysxGIeiR3Km1U4nUFtyBnQWPwYJ6EtM4QposChzCmRPwduABq3YwvpVT1IkBx9XLJS3Nc5(w3GEEIPoXw1q)UvgWHG6FD8C3SPLrE)DYxZ7Dxb2LL2LbSf5gRSHPULNGdpleNW27CmGJd3RHrfLTOQxWQL7pqPCSZVk0ppDztdDdqLzuL7sC(vj4Rg5d(uGSzgZWjFz8I)TiMviEucRfY1jYE3dQd6CE6GKG1LyIBusRYKkeFFlG6aCeJCSDIIusR8u9ce98(uFSDUqQt8OhepWLUrQDzQPLTHzfL(1iLUwxbGozPCVcqBJ)AUIn3Ri4rjTKmmRxMQMusb0tzSYuLTarp3TYiMg208OWWzDjzcrje9d3hdnbVmJtPvzXSSyPpCFbiVXt9PmriPUT6F)WKsQ5bOlkhccxwW0eBhFgZFoTbgxdAyagjPLfXrZMBk3XNfWHi197XoeuOsrjw2G3IDzvFbQ73ZLPb75)9V8fipa3Nz)7)eZn3Csj2(Uq3bFKOTysSl3k)mGy5ixylyu8MmZHg9rq0oUn8cBHFoF4N)xuy6Tt0zN9m3CFHeA5)(Ob6MBDmYX((YX(xEugebyMqtTAPY2liUhOro6n)SOeFtmZWAv6JyAxETke9ck9RA6JUDZpBa(un(ag07OgUETIiCOe24dclc4DpaW809QwSOdKeIzp5c)7EGqyuk3XMV35Xe8oJ(PNbwCNznulueeNwQGa6KB7DVu)meZ39sCTcimdsbfakn2OBTQgIRkh7NnccJUPQGtVl8ikZChPF2iIoExCB417g5lEXTfKx2TUbmhskndJcAow2T8Ecekh93JGDhoTrLCaPUbxTqQ(9gYXUWx1nkjNrfvxKfLHuRKRLmbmihtPt(LUfeP0PC026MH6VrITJjD1wkzMakCqhuiCNK26wqre)kVnUNk8WZR82bIH9iCpzx)2hjiTvUtWT4neteHlih)xvebrgMOrRzOr1fYVETcbq6JDeCNwJ7X9yhjOdt5Ym93iGLg3n0vyyiHrRnrkxwUJFm6FCyM9eWw9bUHNhWre7OdJ4eJcfpmb6lLsJmPFnhhD4q89J)rOoT6kgcu6utLwHe(rVTGDOTNBROmVCVfHF26diXwX6w2juV14wJZb9GhgchVWdJEYBauuG0NFCpwEHhw4giDxOwF67NQR0VrEhlLXO8SKWsIXohDi8QEN(6IHcdhyjYiX)v8DAjYEehzWE(LYYRNruS35G93InaPo6jzWDkUf0YoZ35Ga4ltJ934BYp3kwHle8bDTH(WSxyRjUZFPR8xxjlvLxmc80GCTw6pcTE3WOKsuoctgnXeFafbWx8x)vyi5uiDIs6Yyz6Cl9RlMAUT1ThrKr4Nclg5vpnE4lFaiFau5kuYwnvl1CQAnlehijmFVd(tybg9cx4YqEuOq76w2enFT0j7OdxT0mMMFpbTeWiyN7aDS6fCSeamGNgYb226278fN9kios)JdGH9ULZafTBYR)fwqWJkYfFgKSEjvQcEFdsyPeyY6fFMqo6iV1n5kRQuLC1Dnuty4FgWYHPOEQPzNjONusHA7YCR1tnDqw35IVo2QZfNHBJLZzHO23EAtv7145r)VT8LR452)vyOWBwZwTcb7MA(zDrceuarFVnl0jb(ta5jtvOkntOU9mEvfK47uLjVWcAAkJslQjwghSQyq6K7gX6YuXyCiM3WpZstyzGc5yNgtdwDzB0rttTyDeMldunTdxfcRlIqSeSNQzy9XGrgda9BwFHW9lPUSupRhOmvknh)yMEwFyOeXVo0XdXN6pScca6GW57Jh37gDFFUB8G9C5LTmVA9o1J9yhKz2ARef34XmDOwLnADgCGo5y)5FnkEO3VIV9TLCaud1zoi6dbvqcvFInApoxA7EqXOG1mfUXBwVSHwDH6BBHmUMPsmfcfBokPkMd3Z8o1rcrbgn2mOH8wa8c0GVrvNjjgRLfsa5TYpUYM(NBSyDAd7HS0k(CxxmEpJJraxS8(qbR4Zd7s8BZYqo9g8a4HKfQXMs0x8UPrELJvy1O6CekjpDck0HVFTBfwDt3WetHP(pCVQwaISvt3)PUCixTy76(erPGFkyFI(72iICNPmPGXek9scR6eGwzPBehhXHHoiGAqfqRGNh2vW6(XRqp8RG19hemt3VfquUuoMMgtWbK6(TcBB)r3fE5tAMNGZyWPzAhyLabYA3diRDeGQzFPk3(GqJu01WJ2J)4)dIysWprKcM2PzH3SkUKJEUxGz4tAHqw8v7JusZVZKZ9cbCxImk2Hu1BwCSc8HG8TaWiUBhqxR1ajgmn2Ga8hKMOZKc8kOMJd5BWm4ncUjq54R5PziFEZMzb9edRhwYJ4XrLo2Aoafte5lE8fkOjw(tIXZ9vJmpiLwn9LL)KaQ2qZhKBiU)QiQ59(FGe17cG2HfKJFM(Wfxf)EDM(eqYJSNtZWBnn0ZbWD8tzpHvzrhpXpm78vVUnx1cnS3vb4swAM2fd(GFke8fxhlZwit5i4uhPnhucqqyU)x2G1Ei8xM5Vr6wrPuxy1)x70(0ZBdoF8ARaAc5SI804CvZ5oaiUo7Pxxa276SXAS00AgKXzNddAzXN7w9pdA2)PD5La54NFdUbJibmihDU3erKCRZAIM5HGNly1LMjX8TdjeSdr(vFgtrc)9AphOmcNCq1OfDyylYrBSw8kU8(0nb))cqLiLGMKmj2))W5gzwoY2Fjm8zuqeR7omy)IB3(lfsK()(BaSn9WimLj0zBA)jBdRiiksDvlBZXU2pPMHFviDvtqFe7p9pH5Bsz4GyAPi8(IWfc5wC808aRgIJPbEUCStIfqFsOR08gLa34M4cWkIN8LMa3JVdFXlnraorRgHaMHnVjOpGIoc56w9qbGMgB2ddmSVm6gtuaQ1S1vyaeklDECEsnK5kMZh0KJoEj0RYTJMrGcb8o9JxkKGePupaElgel1rSG)upGi(ZB8GOMFi1IuL0g5n8vtWcHT3ZC9Z3b(6fbsYCYSE1qM2qJFUWtdzdJM)SOeoi00avyqRyP8)RRCLRxmVF(Zkh5z)EOOXkqSP6aFCihr8tDb8oZhnn8ZWiUDSzQd3xoOXIH9Q6NXv77nadU0KylmtZF9cSQU4QMjNU1hJ94SOpA(XrOWMD6zpEqhYmFP5RZ)sc68y7gNL6SBkNLkl)DM8eyl5E17ExHefTD0nz2KGIhs23lTiufYI)2GaUs8Xe8(8aE(IFmrmWFsmrZHHkElqzdp3xB0Easw0l(lyWjuBsfdZQLnSu9Nr2f)fbfGTRVmWqUrX5b53H0U(YTwiF)EqCYBsmJZ1wOX73ty(7RCwCdKNxklS5VjW6L0lXfVvoBy(uF4ZlAaHFkAavXQhnhqtTsvl)chvVlrSQpbL6QRCEVeK0G2IYQxRpnh9wxUmWSCS)WxJjfzmC0Y5ycC3lTIHUAEL0QM59lreiR5flXooAw289iQGxLJ3eD9X)2XrdrGJCOxhLjVcv4bPh61dY5E3sio0OK6OOmOrv)2Z3TuyQ05wPxn0ReRHuSg6SWP6xcD08y18tNeAUMTAteMb75SpXt8AWDyWE(Jp0dDqCxBI08wjof(U3A8iEs7PEQG8Ep3(rn0YNFn3J5yAlu09(dviw16Cx7Qh4aVMRrJvdV)KnCt0wFnUI6QKJ0dMxT6n4MsY9Lj18L(Y0Y9ulmdZEX3UvJDWjEVhmGCo1)ISS3PhK0rP3MJLbEEi7CSVX)ng4NudNz2yQvw8(nbosmekotNcGkyVszZMh2q1csJx)841F7CTB9ZVqIUTBhjzIf74VTBh8WAdj9h47W1wyAU357IxvVouDX3AzmhqSCSNBPOPAz9vbQld6fpTrLko6cLJ8ClnSJ7zUkMHiPL74Nk7wmbBVFMRgcM(RIDimlZQbLNLSqTMVVtynbyN4tItiFFzifPLCAwKa84WmY9YEBSDmai(QeaEhoJ(QKtJYH5bccH92gFcMkHvZVArvOW1bmHs)8FL8JpHaQN0zrqe3VFanxCHgIv7HeilLgFNp7lLrH6CXiCVoGHBJ9oC(2Uh6T1zyY7SJYqzG)IrD4ap0i5PvWeMPOK8GXK3Q(VbFBVnEiUA83KjOSxNM92SWOdLm2nFx5NEdIG9N6smuLmvvnvTXojyvANKwYp3iqstgs8g4aENDevOlyt3VgbJw)IYaQtS17gpGBSFtQ(KQlS5bKQTE3H4J11rzD73fldauarbyJiAybqJ6yvEba8)WZH5c8(AtAzidqMCK38NJipcP54(8V5ppK7Z94MOklPcQYYJEKMKfFGxaFYr6Qyqk7b84ND2Dvmmpelm790mtAVQZBoeWsHCPNQbdiVVkSVDhqZbQVTqjvB98obwE)7f18V)9Yu8n6QvxkPB4qz5VYgOeHMF(r4kHjmNcNRxJ167MDzb)YiNFs0pRFdtBV5uNYKYhqgSyi7B0VXfZY(4A8FlC3FZx9hSyiQPoXYVM1fLG9nua1U5b2aRfMS8tpdZWafk6)nZWLRF6zcJX)Zc4r2CilzkB44fpfYuwa2KB76rKLQRWF0TELe0VQTnviMSvyta)joc(AcNHL8fLxX8Vh5HddB9c)pSegoMefVQgwaGjqJCSPUJSyhLMKsgSHhWvktDhbGyfpHc6ruJdRLqzHeL4e7HHhCcg0F09nKA(Y5mm1B1G)sCC3pkkOnXCOzvH5sz7uGNN64pEiYPuUJNvSzOChVHFsTeV8ZZ8w4ZY0nQ2BxF5NpmT3F87Ya6H)ckXXalo05hOejA(U)7VpgkZM1PUEIJsTm0QTOOmiJ7e)GchREv60eW8SLYQ2unvl7)Vd!BBF"
-            local profileData, errorMessage = BBF.OldImportProfile(importString, "auraWhitelist")
-            if errorMessage then
-                BBF.Print(L["Print_Error_Importing_Whitelist"] .. " " .. tostring(errorMessage))
-                return
-            end
-            BBF.DeepMergeTables(BetterBlizzFramesDB.auraWhitelist, profileData)
-            if BBF.auraWhitelistRefresh then
-                BBF.auraWhitelistRefresh()
-            end
-            BBF.RefreshAllAuraFrames()
-            Settings.OpenToCategory(BBF.aurasCategoryID)
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = L["Popup_PVP_Whitelist"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    local importString = "!BBFnQ1FSXr1DE2D8UElrxVetGmusWZDIEHiLtqPNJQao7S76FLw7elVoBiOwD5T7(2Dh8SZSm)y9TMC0MuQevkrjkfvrqhKFueuKOQb6PqnqsOrPbsqu26R6sc6sGyXDLRLlbzku(dk(((9nZB2NJND89x278((99EF)1NV)yMi)DPkqSjp65KJFpxjBkDsf6loszIfvjtz1I27KQRrmlrlST)w1cij7tTsvdtBIU92gnVHMH53mIuej71LTr0xe4GQvqzlenTgTHmyVUgX2wJ4FtPb75)QRUw)1DDx3G9CLU7EBW)ijh)p)1bMQUSK5Sm0CSHdKAs1vTR7YlUUl34bi3XH(yK6Byt1OMvnMaiTGskIPPk1eO3JkGEKtGwzPHxI7UxJQxsvVKsAthlsbo1bDJ84g4uo2R(Ia3ZoIPAfdZcQenqOQr9UyWI(I17T0LQa8cxWOjRdSSVnOBtnHZKtm84MsrIBzL4L6gtPrTSWlLrrLmK8MQfvZtxSlgWCIh8k97Tv4dEWRWoqD4aj2i)YTT9pboGt2RAnvDqHAtPf8UhWk87HKKC73txO8LupVkv3gVgdzysxGIeiR3Km1U4nUFtyBnQWPwYJ6EtM4QposChzCmRPwduABq3YwvpVT1IkBx9XLJS3Nc5(w3GEEIPoXw1q)UvgWHG6FD8C3SPLrE)DYxZ7Dxb2LL2LbSf5gRSHPULNGdpleNW27CmGJd3RHrfLTOQxWQL7pqPCSZVk0ppDztdDdqLzuL7sC(vj4Rg5d(uGSzgZWjFz8I)TiMviEucRfY1jYE3dQd6CE6GKG1LyIBusRYKkeFFlG6aCeJCSDIIusR8u9ce98(uFSDUqQt8OhepWLUrQDzQPLTHzfL(1iLUwxbGozPCVcqBJ)AUIn3Ri4rjTKmmRxMQMusb0tzSYuLTarp3TYiMg208OWWzDjzcrje9d3hdnbVmJtPvzXSSyPpCFbiVXt9PmriPUT6F)WKsQ5bOlkhccxwW0eBhFgZFoTbgxdAyagjPLfXrZMBk3XNfWHi197XoeuOsrjw2G3IDzvFbQ73ZLPb75)9V8fipa3Nz)7)eZn3Csj2(Uq3bFKOTysSl3k)mGy5ixylyu8MmZHg9rq0oUn8cBHFoF4N)xuy6Tt0zN9m3CFHeA5)(Ob6MBDmYX((YX(xEugebyMqtTAPY2liUhOro6n)SOeFtmZWAv6JyAxETke9ck9RA6JUDZpBa(un(ag07OgUETIiCOe24dclc4DpaW809QwSOdKeIzp5c)7EGqyuk3XMV35Xe8oJ(PNbwCNznulueeNwQGa6KB7DVu)meZ39sCTcimdsbfakn2OBTQgIRkh7NnccJUPQGtVl8ikZChPF2iIoExCB417g5lEXTfKx2TUbmhskndJcAow2T8Ecekh93JGDhoTrLCaPUbxTqQ(9gYXUWx1nkjNrfvxKfLHuRKRLmbmihtPt(LUfeP0PC026MH6VrITJjD1wkzMakCqhuiCNK26wqre)kVnUNk8WZR82bIH9iCpzx)2hjiTvUtWT4neteHlih)xvebrgMOrRzOr1fYVETcbq6JDeCNwJ7X9yhjOdt5Ym93iGLg3n0vyyiHrRnrkxwUJFm6FCyM9eWw9bUHNhWre7OdJ4eJcfpmb6lLsJmPFnhhD4q89J)rOoT6kgcu6utLwHe(rVTGDOTNBROmVCVfHF26diXwX6w2juV14wJZb9GhgchVWdJEYBauuG0NFCpwEHhw4giDxOwF67NQR0VrEhlLXO8SKWsIXohDi8QEN(6IHcdhyjYiX)v8DAjYEehzWE(LYYRNruS35G93InaPo6jzWDkUf0YoZ35Ga4ltJ934BYp3kwHle8bDTH(WSxyRjUZFPR8xxjlvLxmc80GCTw6pcTE3WOKsuoctgnXeFafbWx8x)vyi5uiDIs6Yyz6Cl9RlMAUT1ThrKr4Nclg5vpnE4lFaiFau5kuYwnvl1CQAnlehijmFVd(tybg9cx4YqEuOq76w2enFT0j7OdxT0mMMFpbTeWiyN7aDS6fCSeamGNgYb226278fN9kios)JdGH9ULZafTBYR)fwqWJkYfFgKSEjvQcEFdsyPeyY6fFMqo6iV1n5kRQuLC1Dnuty4FgWYHPOEQPzNjONusHA7YCR1tnDqw35IVo2QZfNHBJLZzHO23EAtv7145r)VT8LR452)vyOWBwZwTcb7MA(zDrceuarFVnl0jb(ta5jtvOkntOU9mEvfK47uLjVWcAAkJslQjwghSQyq6K7gX6YuXyCiM3WpZstyzGc5yNgtdwDzB0rttTyDeMldunTdxfcRlIqSeSNQzy9XGrgda9BwFHW9lPUSupRhOmvknh)yMEwFyOeXVo0XdXN6pScca6GW57Jh37gDFFUB8G9C5LTmVA9o1J9yhKz2ARef34XmDOwLnADgCGo5y)5FnkEO3VIV9TLCaud1zoi6dbvqcvFInApoxA7EqXOG1mfUXBwVSHwDH6BBHmUMPsmfcfBokPkMd3Z8o1rcrbgn2mOH8wa8c0GVrvNjjgRLfsa5TYpUYM(NBSyDAd7HS0k(CxxmEpJJraxS8(qbR4Zd7s8BZYqo9g8a4HKfQXMs0x8UPrELJvy1O6CekjpDck0HVFTBfwDt3WetHP(pCVQwaISvt3)PUCixTy76(erPGFkyFI(72iICNPmPGXek9scR6eGwzPBehhXHHoiGAqfqRGNh2vW6(XRqp8RG19hemt3VfquUuoMMgtWbK6(TcBB)r3fE5tAMNGZyWPzAhyLabYA3diRDeGQzFPk3(GqJu01WJ2J)4)dIysWprKcM2PzH3SkUKJEUxGz4tAHqw8v7JusZVZKZ9cbCxImk2Hu1BwCSc8HG8TaWiUBhqxR1ajgmn2Ga8hKMOZKc8kOMJd5BWm4ncUjq54R5PziFEZMzb9edRhwYJ4XrLo2Aoafte5lE8fkOjw(tIXZ9vJmpiLwn9LL)KaQ2qZhKBiU)QiQ59(FGe17cG2HfKJFM(Wfxf)EDM(eqYJSNtZWBnn0ZbWD8tzpHvzrhpXpm78vVUnx1cnS3vb4swAM2fd(GFke8fxhlZwit5i4uhPnhucqqyU)x2G1Ei8xM5Vr6wrPuxy1)x70(0ZBdoF8ARaAc5SI804CvZ5oaiUo7Pxxa276SXAS00AgKXzNddAzXN7w9pdA2)PD5La54NFdUbJibmihDU3erKCRZAIM5HGNly1LMjX8TdjeSdr(vFgtrc)9AphOmcNCq1OfDyylYrBSw8kU8(0nb))cqLiLGMKmj2))W5gzwoY2Fjm8zuqeR7omy)IB3(lfsK()(BaSn9WimLj0zBA)jBdRiiksDvlBZXU2pPMHFviDvtqFe7p9pH5Bsz4GyAPi8(IWfc5wC808aRgIJPbEUCStIfqFsOR08gLa34M4cWkIN8LMa3JVdFXlnraorRgHaMHnVjOpGIoc56w9qbGMgB2ddmSVm6gtuaQ1S1vyaeklDECEsnK5kMZh0KJoEj0RYTJMrGcb8o9JxkKGePupaElgel1rSG)upGi(ZB8GOMFi1IuL0g5n8vtWcHT3ZC9Z3b(6fbsYCYSE1qM2qJFUWtdzdJM)SOeoi00avyqRyP8)RRCLRxmVF(Zkh5z)EOOXkqSP6aFCihr8tDb8oZhnn8ZWiUDSzQd3xoOXIH9Q6NXv77nadU0KylmtZF9cSQU4QMjNU1hJ94SOpA(XrOWMD6zpEqhYmFP5RZ)sc68y7gNL6SBkNLkl)DM8eyl5E17ExHefTD0nz2KGIhs23lTiufYI)2GaUs8Xe8(8aE(IFmrmWFsmrZHHkElqzdp3xB0Easw0l(lyWjuBsfdZQLnSu9Nr2f)fbfGTRVmWqUrX5b53H0U(YTwiF)EqCYBsmJZ1wOX73ty(7RCwCdKNxklS5VjW6L0lXfVvoBy(uF4ZlAaHFkAavXQhnhqtTsvl)chvVlrSQpbL6QRCEVeK0G2IYQxRpnh9wxUmWSCS)WxJjfzmC0Y5ycC3lTIHUAEL0QM59lreiR5flXooAw289iQGxLJ3eD9X)2XrdrGJCOxhLjVcv4bPh61dY5E3sio0OK6OOmOrv)2Z3TuyQ05wPxn0ReRHuSg6SWP6xcD08y18tNeAUMTAteMb75SpXt8AWDyWE(Jp0dDqCxBI08wjof(U3A8iEs7PEQG8Ep3(rn0YNFn3J5yAlu09(dviw16Cx7Qh4aVMRrJvdV)KnCt0wFnUI6QKJ0dMxT6n4MsY9Lj18L(Y0Y9ulmdZEX3UvJDWjEVhmGCo1)ISS3PhK0rP3MJLbEEi7CSVX)ng4NudNz2yQvw8(nbosmekotNcGkyVszZMh2q1csJx)841F7CTB9ZVqIUTBhjzIf74VTBh8WAdj9h47W1wyAU357IxvVouDX3AzmhqSCSNBPOPAz9vbQld6fpTrLko6cLJ8ClnSJ7zUkMHiPL74Nk7wmbBVFMRgcM(RIDimlZQbLNLSqTMVVtynbyN4tItiFFzifPLCAwKa84WmY9YEBSDmai(QeaEhoJ(QKtJYH5bccH92gFcMkHvZVArvOW1bmHs)8FL8JpHaQN0zrqe3VFanxCHgIv7HeilLgFNp7lLrH6CXiCVoGHBJ9oC(2Uh6T1zyY7SJYqzG)IrD4ap0i5PvWeMPOK8GXK3Q(VbFBVnEiUA83KjOSxNM92SWOdLm2nFx5NEdIG9N6smuLmvvnvTXojyvANKwYp3iqstgs8g4aENDevOlyt3VgbJw)IYaQtS17gpGBSFtQ(KQlS5bKQTE3H4J11rzD73fldauarbyJiAybqJ6yvEba8)WZH5c8(AtAzidqMCK38NJipcP54(8V5ppK7Z94MOklPcQYYJEKMKfFGxaFYr6Qyqk7b84ND2Dvmmpelm790mtAVQZBoeWsHCPNQbdiVVkSVDhqZbQVTqjvB98obwE)7f18V)9Yu8n6QvxkPB4qz5VYgOeHMF(r4kHjmNcNRxJ167MDzb)YiNFs0pRFdtBV5uNYKYhqgSyi7B0VXfZY(4A8FlC3FZx9hSyiQPoXYVM1fLG9nua1U5b2aRfMS8tpdZWafk6)nZWLRF6zcJX)Zc4r2CilzkB44fpfYuwa2KB76rKLQRWF0TELe0VQTnviMSvyta)joc(AcNHL8fLxX8Vh5HddB9c)pSegoMefVQgwaGjqJCSPUJSyhLMKsgSHhWvktDhbGyfpHc6ruJdRLqzHeL4e7HHhCcg0F09nKA(Y5mm1B1G)sCC3pkkOnXCOzvH5sz7uGNN64pEiYPuUJNvSzOChVHFsTeV8ZZ8w4ZY0nQ2BxF5NpmT3F87Ya6H)ckXXalo05hOejA(U)7VpgkZM1PUEIJsTm0QTOOmiJ7e)GchREv60eW8SLYQ2unvl7)Vd!BBF"
+                    local profileData, errorMessage = BBF.OldImportProfile(importString, "auraWhitelist")
+                    if errorMessage then
+                        BBF.Print(L["Print_Error_Importing_Whitelist"] .. " " .. tostring(errorMessage))
+                        return
+                    end
+                    BBF.DeepMergeTables(BetterBlizzFramesDB.auraWhitelist, profileData)
+                    if BBF.auraWhitelistRefresh then
+                        BBF.auraWhitelistRefresh()
+                    end
+                    BBF.RefreshAllAuraFrames()
+                    Settings.OpenToCategory(BBF.aurasCategoryID)
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
 BBF.popupBuilders["BBF_CONFIRM_PVP_BLACKLIST"] = function()
     return {
-        text = titleText..L["Popup_PVP_Blacklist"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            local importString = "!BBF11xcCsr5zE70901mQGkYvlhXsnFs2KqmMSgtWymZndmdmoZaeDxnwt31mt5uDvDQURzO5dJlKvZHBo2OzZQBmURzZL5NMOHiRAoeeJMSX1ErmIhOYGiO4ioaciQW3)NJQ6Eq)sYVFp60V175ZX)NJ33uZ52ywRIwFNK1Lo1TFJFQZ2jlrB0ZkN9MBPqbBVm2MngguO4AlmO)iD64zFv1FVF3ZfTdKYjYpTUSdk47z56Sk7SMRW2Q4G2bPnU3LYDfOLtSXU99lAUe7IJ4hmu5AVQ0gJ3G8RJ3a6HPSCNHTY4uSKPF)MTg4xOO0Mg1204X3MoCgyqUn1UUnZTb0Yjw7kSDDnB1ol)13DpYxF39GXVLvMXUqHQ77M1(U53Z47hKXMBZ9Q9W9IEi)P3tXaRI2d4KXSDV(dl447XtGh)XKjWJ)yOrNwJyjAB7zITaZwkzxGAsQ747lBQ3X3hnzgT4ANZ2ROLRztdA5xybMTyfuCqUH796LgU3RVCI91T1Q8dWm2AaQ5CpvxTYUgO0SUz8HoEdyUWWGaNmwE8So5Cxa3gqXosJHUUfSljRNJOR5JG1C5te)P6x7jq)fqqtBYpiVFGLl301KrA6AYGbAMTpGtG18ky2uqOTR5sOn)Cwb2YI7M1f3n)(U4QSJ)cDiD5l0bnyd6yUcRHL5170Y5Y)Y70s5e3E32fcZN31XgCx3OWKDJy6MkTXo1oyNDOt)0g7w)t7Ud6eAfofY6NJodPT)vy5kRLD2P(DDg)D7Cj6FAjr)PAp3JkNJN7rrxnRoTWbnwfT7vmGpRnB2kxEBp7aErVQ7GNXGYCgod4fnQDaoeFV0gROGSMwrbscPfVmw5le6cgOSMnBxahBLWO3Lol6kEIDYFv5pDYFvW02AyaZr(fcTjET6NZ9XNwZ5(kN472K)Qkz2QJCiySZlv7PlTsp910E6RH)0S5)0JEzYF6rVmIvTt)bcSGWmox7msCY471V0KVx)utwHdKN0fwZwJWm8g)1Lln5VUCmfBeRf)rILhR)EVj5i7M4JSeh8pXTfuCMVCFNS97hKJ7L)0FN0l)P)oA)PH8(y3Uu(Iq6QjFVVuOTW0K6WFhH76WFh0SPVIaR85Xo4YYJdgstZWG9NB3wUfPDB5wkNy0wdSTxfjySchVSSGJXRQt6xft6r7zqRSys3sU(cSur9t(BP7wFlmoNDdUe)N5kcCkuCGqRGS0Mqt(5YB5Hd3cd6KN)ONrxdpdwd7dQngaFtV2ESMeUbB9VxAWw)7PDZEYd1t9JJmZEYdnK8ax3KfTKGI(OxBii3NRT5YDkynGio3(6fX52xF5eb9myy)97kt5VJVWH9D8rNFgRWkOplVSMDcPp)amr6WEyBxSjKo1tFRYEZtFR0Ey32UOjUK2W2XgTtbh0EQdt8cIQuqXblofkyNbA8u9C1vBpQQhOm82B0pxFyBXrfhE4FKmcp8pIgHk6aAb9VRtFboHYHUHyDbus9vBd6h66uyWjOpn1o(bsFTJFaPpPvhYUsXslWSrxRmdz2L)izLbnX(fzyqlN4EAlqw8U2YMZgTLrAJ20irCk2bGrV3WI2U6oBQDO7l7G2xMwLrQLHDkKXMu2lSw)hkR1)bw4n57ML0P5jIlB7lkdZ2(IqKK4Vh0g6KLzq)YXZg7NxRKQdlxmf6AqlxlVvM24HurThIAWmBPqrBSTLvSgaliG7e7JYkDP6kLSK2l0bB2iggL13yJdOl1baR9YDwLdVs7XA4HzMWu7v3q3l2qVhYEGDriZkIH1v7x4CLt1Vq5eBULvM3VaMcTIj4qPnEmDc(y8kacnflAtCwkMasC)PzvRGq83qBuHIqvGn2K9S0DOFwEPt(z5PoPtlW21m458GL0ODyJRVK0MRVeyXBhBufDS4f(fEcYc)cpbAQ767NfCvGXKN6NOOnduAW7aBh20EcTXb8iSSZCAtKDMtB0QdNU2MDz7fn3s9BVtzN53ENq2tukucmJfI1gEbFBzIDbFBwjvwlOGAyi(w03ZUauyj23n((Jin77pcnt61jNnPedCCdO7tPtEo)rzMCo)rmtAeFoSpcLR6zyYpEtYp)XBcNH96x0MTIb1DcWGeB5zKnIT8mK9gy3FOC(WMeP)FeSlYcegFpDB87HTXn3MRTvoA7OBRsYSmZ1lmKzUEUpcWVxietrZfA7Mh7yGj4kvr8Re7hDAhKXHvtGn(r09Z219Z2rxm1UcidzWCxyHQ3wtE4VR0QddWHBgnkJtbSNnOVGHX41u2QxRF2Yi2M6lmWJMQTpGNtK(MAN9S5PlOW0rlEqrbSDM2yhoYxVdhWs0qMmUw5I1rL8W3OoYq)sFl3hS6IiWtRh0pnoOhTzBBSCH9Sbgq5tQ7KSKf(jzr6yDYmpWeXZ1NpNmApFosXwVJ4G9ClAM6va4cIXLzSELdy9ehWmBkOubWOItxacmxE)rSdOMYtXN)FtMIp))gDkaM9vcmxKk)gkuWk0va1oC9CJaL3Ie7uehrJJaUFRCzD4rDuD2nkn7o9MCHobbcBxHbKKmV23ZVqw775xqnQr6eL2Rj2lskmqgWtuhWtK4GRAa7YAEdfYnzDhrAY6oseeJ6MCwzBBYzb)YcjnFLmNae8B46Kj4nCDKUCWkKZxoHPUUkbTKZ5XugRhJmpdZchhU3jBRJeuNx(Vt67Rx7BIDE6hxF3JVRAzV2HNKU0MeT(RAPTymcZBewrJXu(jISXu(jmmdFXIVLj(NkoyjtGhOu9B71PoceOQVz7I2zIy7sD3)bzl(U)d0U3cTcGnnOKlJtEIfanP(LEE83U0Zd8Ylkm7arSdg)I1iRIFXAWcNDYI31jwgE2VOzjsblAwuxt4sSi3XG6LIb(UPn2VQED)q963TNs56ZXVGdVNvZf)B5FcuiP0ty2SWOsZ((cJ9ybY3nwaRBpe8RyQMfJm0DNrqVCj)qPnxYpKgBsPt)qAZUAfSh(MvbUBosbDbB7H05UX8LDEJ5t4jG(OGmweYxsLx9pY64DKhzDG1zXIMqZoTYmOSHL24F9Rld()6xNo26Aqhlgjkz9lMTj1oVxzJFN3lmn3JTnRVt49QztIGgOypVtlplanJpStnNxv(Q58QqlbWk6Tkz9(QJimbVkjepTEkgIDm(4Oha6ITTK24X)YY06X)Yy)(YXoAxHUIGMXHlkF(HlsEX4KfI0Wwf(MgUD5BA42XATRaNCwm7DMIHQluh9xltOJ(RjXeXxusPk(NC6hUHeZOnQCKckllBXU9LL5MB1YrSvyCRku2BLGYoJUjJE0Aa8nfNqVv7LCUY5ZLCUG3dURbLBDBBfZwN8V9)roC)B)FW8UHaYbtmm5aIolb23w3GmD26gqd6imZqLmxOFqb7cd6lBjRvC8fusSI8valChBak3CemDn7sasNCYIPCqlZ(qBLreJxUtqXqzp6qpGmwh6bWyr8IaMg0ediUfyo6u7wfc3necVDGGPWG59Dud9B(HLFBZpmTsGKt(bHJgD57uqb3ojr)nOrk3sTThs(MT9qyoDgWToRmLI8fIDQf6plMrmpVTxMBlOO)BkaJT4rKxegTxETYgXlVwIrnpyocIS9xZCRN5BaLefz7L4Whq462PV(ixjFdvhXBaDeRTBRSSkasg6gzy3GaRwDdW6HoIsL6(DcNyD)oivYS(9KNzFt9ZEszr9ZEsCK3HTvEsIPvsQwSJLq2ebLmW3tggKq0QMW3k7wxJUBDnXEBA)tLH0(NswyduShS)xPnUfX5mqrVoNMzn1zmBiO4cm70Ncwe7EffVaENFl)fzsUL)sflnIyhOX6)nEqPtnEq68zXozgINOTcWkSUeFshR43rQJSjPhpYMi(li75roAwDtmYkE0dkaT0Zio9xKSIwaBPyuxJo6RjE034njJ(gVj6qRj43b0Srr9W3lREmKAh)fjib74VWcIWFmlwnxZWWJVhoGBPKDAJVPQD4BE7upr6q5TUQ9jYy8VHm5g)BG28bJSHhFW0i8hzv2A)2VlX5H9Lhw3FEyA)PvaF6)V7pgFpDo89UDY2gC03ngc8v(RKF6k)v0IaaUWsL8keDbuPKDaiOjMON01PmfxxmtXyFt5Bh7BsCtlXIu4rEaf4xL1ZAB7cf1qTDHmBCw)W(4HUUtv7Xtf94g7HCzXSkT1Bv9LCRaR3OQ2PUGIhpNvY7(392KZ87EB4aLWAKL1P2UOZn5UfyrGczKo8Hw0SWMTIzO1pJmLA9ZG(EX(d7d1nlgI8aXhlYEdFC(3bft5fAfcCuQKXxt3e(AX6rg9jK5XOpbTb2Uxwama2aG3MqXCtwbEQ7OgN0FwwqN0FgnCURq8WZShp)rmBdq7ae6qpE7MLvR)A5DhqWuOf4SHNyzVgVvkQt8wjXR3MJRNTvbs6kxEkWuP(5VKmF(5Ve(9zvXWQn0kzUCyyhhUUrbW4vv28xLyZNHI6WvJHvqy8HOXd8Vln8b(3jU4L5fWrzGxao26c8aIFbGItKUPvuVqrrb1kyIDX4Rikfxjk0uMCGCutjkF4Aj(W0Vxtjllitrr)HXH0j9HOj9uBdESB7nafjRibh(CX9qY(G7HWW1rioqGlDr(RLA0Nrp1GdxLVvMPywsyebLJ7fGYysGA0yyMqoMbL8HnxE7IHYSjP(djPZ)tFPWDN(vrWwGNUdioOS5xugUn)I02xd5aWX(lrTPInkJlsCHeu6GTBY4h5OFR0exHGCl)sPj3YVenbSZw957cfDadqOL77VY238PLr(nFAwnrGFotY6k1NueVSlujw7g3IEgCl0zWz8E6(UCG3)a6mXD(ItL5oFXPgjhuZk)0ImZk)00b4ITClvCqkMYQ4d(YmdzZXq8aECmepGhbAyfWRIcZVX53g5ZCho5nB0Ynh0ujqMafhgD6l(p2trbyIXF5Ni)6FbW53x75OZwGKdgEC0nQ3sahckXIePlK2zaJDElhPBgvI8dOCKvapemCyUclXSF93Le8876eyJkC8hkCCjW42Koy8Bd6vx6kPjOYGzSxvGzV)7SWazuhC0(zeUMuR7nKJL19gKYG2ZqqZJevBYpiimFrX5Ev26(0t(7dN8LfgVt45L)0j880(imoKrm7gYEFuXP5PF1C7aLuiaqYei8kgx603dS62bcJ6fFAInTl(0K4tZ6uBZAv21BoBE3WKCxVvxCqT0qztiXlOsgVaf4qYhHmbwIuDQdSdzzEGDqkXlqX9Qjl46CjDd8)ZtjF7)NNIKlAFapBA8wi4in7fGO42SRFQ0MD9tPZH2jvHWwb4SAl0rcvAIHMHOAzOzqWVS6hQwbFNyL(UoOmfURdsYN9KXkW1UOjhRNkaVFIXKg9eJHtRoHNPwSg1(0iV8H3QyF(dVvWV1wGFOxwZEgYHy8a()VHatgumctdUhc8pXqjrRvni3OI96gb2Rnlim7SYoFYvl6raL8uKcgQFyrseTpFEkUXditXnEaAoefA1QmyEJkGPB8bPJokm0v19gBADYVUP1roRfqwtRWTMAh66FhJr7XnYUq3QFGju0bhg4MC4xrAYHFfwKci)iGLLwa5NVLNAqj1yVM0QXETy(0RSSmYxzz6aak1hagIoUWMyKCxsJsUlIrqYdf648ovIqTXMwVUewpfMuhiow1sOM8hvSlMNYVZPVmVSu8TkwQklJBw3b38bOw0yGC(jMx6WPFzN4n1fWB(Aey8bTYxWpRSdELBwxhBgNFljeUIJpghucR8uFT7KhFqjUGvOjvGybwMxgFWPIp9OcOeqP2i5lGzeILk5LYQ)SYsz1FwWkqC5zRSkQj)X015Xit29oyiTsX8a(WwPvg7qpU3X641kfsAshdNJtOtrGf(DKS3akwrnqbJeInaelZ1x)1(uSA6RLfnBa8zwazNDEl5ejTXbVB5Rp4DtdHyttD)KuHjsMh5TejZJ8wuJ6f8DfGR282sCqqQz1xSUEVyW0SvOj5nunkq54TVOqkoEEwI2MeR)KLoC9NCmcSXoOOZASds8CPR5p(r4MakzDWdihlkwsHDzE88wJcHAnSj7GbiwbRGQ2K)jI5hqjpFTT5dNkgR)Gxb9ZFWRaqlzlTaHoWkZtM5(rLjZC)OOVND1zoS3rC4OJqPjNsGEIxqCAeuYLxkT6MusoA2oJLimn35R918jrUQ7REY4tH2fEulOCafBvnKNaaehGOXgvwMJnkL6PWcdg6uzjMy)s(qbLrFBBLTuf7tjN2Ws)oTHJWM3xaBbK(16oLFTKvHtHcOXPTq)rIZIyxqVf8SlHieTLe8ehoQ7Y2BwITlafeOJXIenkGcrTf6xeQSLnXKh(3l)YH)9L5aUNpEDN3wGau73EzCtafnbAzTPWKtAKkme14w8YYX2UvSR6Nt97SwDwvl4tEn(p90jL)0tNeltrNryqGQuk1vFMYVE1NjnnqxgYq2XH9iUAMX2skTptf3NpJomptTuflaH3(1S4M4E(NLT875FMcMh0GxGsBflkUDjAeGs4bwA(8beu2HTnxke3yRDWHr3Wi8R1DI3p3EqHOBhOHULm58kOPdDJs39QBCcZ8E9J14MAdtwMMByYuO9a6lif4P5ERMXEjL15LOi)g6F1aSEfwNdihVGIvydWuvGQ(VgV)rvY6Fu4yDX6JZKrfTWRBFY4UU9rXs59bQZ7Q2jFxogfvsSwlRmpL5inS37pHiBS)emlcfwlkF(DBxKyfsB8reL9GsQABLD4fQ)k5AVatHBx2fovDx4uX53HyoldjweGItjkchaOHcxXqKzafZDoAUteNVXUum87cy4hfiRi7Va)CKtj1vRu7gGYgacD7pmy(DOrMLWhlhFxNcP66EHiROjQ5hZRxqlNOVg)yTI)BAJ3wpMFB6yEkKJ9fhelFa22jo0uj(VL2K4)MhsxRqStizsdwdCgsImunlzpIgVLShAvpOtGl8HrIY)Kvd4tggW3mmnxyqXYNOnT2hvQYbq5d0C9zb4vEegprpuQxrY2bO47VCcNpbIosvtn)Ej7NGs5gGZyLFvvaKX(09099hzEk7GaUkl4KS1tESayvgt9revgt9rapzB(bqzwOiI(mLv5rm9V9fcFy6jZG2IJ(gxNOIeu20HH5xsglZVeTH2soI1llyQOYFkcz)4UAWACP2Sc)vaEZg88Gmi8ToOu6uVZptgW35Nrq)T73NYJwfymg3RYeDV061ggdOTZyp2mMLYKnRJsb6K)4rSC5QQk1ZjwUaL2lwIDiMFWdCxsVqGzNd9jtBCUkkPZD9K1jy3hEu55fPM5Xu1mpgHb1f66yasbQO3(uab77pf7wN31Rs0uAyMAJoUdizKSkSghrIMcOK50kjQnYptEMFeLj4i1tbqeBMk6PSAnuTfneEBztKUr425qMTR66Q9tPcnFQYj2Anj4J75SiEAbkMPnM24jvWzpjaNDpTSsmbLiWiNy3N8JJFFmoNmCYBIx1P2Yg1HEJXr2QzXSkOLNqQr6zqa(xKk(DIJ1GsBmDhwCq2GtddmaR6wDSylAKP3Ydh13jpvnS7N6)dX)0Bjs5EZ2Ue)tmE8TOrEFlBiEkL6UKXl1DXSMX1Grfq(13TKZLUxh7LIy1ecK5IWM8P)SsV(P)SKBsKIYCAcSW57xrpN)kL1mqxGS1wnMibkhOmEpmvluKy)aa1SXt81pxziw)ClNiaqSlwuCrRUK)zbYqsk6xttN0lGeGrJiHz8rJRkJh)uPTumcoKB9n5d8ZbvgIXoS0QXoCKYX6mKqRbkv5uaflRBM32oDXcpO02gfEMcCzm2OFFrz5QM)jXZjqbZdN7HEcZKXxtDQp)JGIH7Y5(8LFcrdWltH850QgxwxyDLo1U1qcUBoKqmoxtAKhzqB3CrXN6jtln6jthlRnlzZduQFPeUe1VW7EwzBQhqHK8aNjXkR7qCa(f(MRv5BUw0dNbH9nGKcOsaJwwvh8IKZuJlWmVAoaQf91uFiGpn(6IJqGwMcVq1b1NwlUsGGsBSgTsCwdvjoZSxy0qmx3kHkSvG92QGuThgRF7slx)2PTLUd944Jomz7JkCor7391I0O7JQvq2lwy7w(TApy3YrXb7MZrKNKNxCEp)fjjm)dlkzaTmhQGOYFAEXXfoXJ(VWnbuSQ7LIcjPiQnfwPXZPs1phjvpRwd9gWkWb6q7SeS1NHkrs3WcrfKXL(osJV03HkNt2kpfe3kbx)qsMoaLwXl33TOf2dz40CPzWn6f0H8fOHCknaXUmCwj1ajWTzts8dbLox5uXhXASikbHWQy(ixPxGYXVGKeWUpgHvWKspa)JjNIW6MCkOJs3tMqxb9vhsv9YrBe2WQBYIVjGgNsKr1OdokfDWPevonnKjtGDCS(x0)a39GshaTbMKQREK0Po00f(ZdnDAdHYdFCCO6IAjpqzoImhZCe0OzuvHS0bzYFf(aujmv)gAOJEJNkkStXsjgxHEWCf4Gj)CICo49RinLnLPknp5uz558QOsNwzJmFzCfA(0VcoF6ewvwyckVHR1AIzhxTbn(MP20fmbzjE33bXQkM58eBLGIdN2j7Yvq6K6coB5hVGZUmhcdao094nKAS(rvPOrjRHFc(dF57q(Wx(oyZvodtvMYerTCfVTUaEB6ZAIpToMu0KGs5eBqruOcWRmVREo8Uu5tz7kjk3H15K2ydFEPd3WNNuw37GbvvlPTgVKoOEGFWPZR3jgqNKZqzgNbBcfaGD8MNzNvejtBCB7vgLBBVL5Y4MlCpxc5QT3a6((Vt8fcuA13cv4wscSy4fI8JI5AtaZv5)l6pL8sEhbbXLaEK7PlOhqDWfMOeolqPTLWC5OkXY2lOKGN8P(5Ys6P(5u5fWyOO)ED1Sv5ZQzR0uTrkSnohFI4sMw50stt1gahT)qCSjiqysf7njTOBMu24aCCNFmzeVZpgv2tXLoQXvk(HbkLGFkT0tejzYZqhTZGuHdDa8VtX1RHIfP03Ozh)u)RYqEQ)vwnvCjggcVqZzXvls9B))l1gqG0wlRCqlOfu)8enlo1aAzUcKSYOOLQQeSmEJ)z5S(nGVV7RfVbahQGsSrRbGUpjoXGsCNlqM9tx5oiDftVbZMcDl6mS6nCt(q3c0cCZVP8H38BwMZlvwNc5dj57UdJsaVrMKkFmbbygcG9Z)ZuCWjGA3ypQ1P9SDwnmhJgAFcMPIJs5cfFMbLTjszYvxfnee4pqSW23FHs7((lS87xIuMG9ZZBksBpVPWB(WFJaRHgYMYFCRwdlGqmEaj3zGY42P4pqb3qRYZupTwFUp9pI(zBBxjTXHbci01EXYpV2lMQuiBVcvf8T6oPNvo8pPNLmx4WH3GCiv4mEgLZGQlXtlUmB7kWpRJMAR78tQmNFsm2l3rQSLMkLrW9n1XUgjSOJDn0wr1yLQoD24K81vwGxhSaBMJgglw4if5FQdO6gpWztfDOR1aH2vfrkJwwNCg3cfVZ5Se7rmxIt)9B7zUe)53Jh(hjnl9sqysB0TecrqPtrXqwGVpX1qOMZhXYM8mvXho8pn4r5ZNLE6jQkMQBsxVkSE9QWA935RWrn9oFfsRs1Hl10v6nt424ODh2xPJtbDstD0mzNukcl2KJbHsbUNASJOb58iSNQPERZr2pERZHuoB5nqiPZxYnb)bh8dkn4GFqUIub)5iu5R7KtN5f1zEXy1mNXxq(IZ4lqfpIQnjU4rQF7Rw0aS6Yj6UhlnJ4gBxcIhOsirOQqZVQkCl1g18WUr4k190QDb21SO6c81flqGIFS3aYRVkfs6tk1XfO0zQeQFZ5d1sb2dryYA2oJtLId1iHSJakM(lJQdq3jCfaE9DRmy7MTYdefS2sjEFcaZZ8FLBcOCkA0Bzq3qEq2Z6t3Z6l2RSvziD6QmiDlXPTPBBhV(P7zuC42UZZtftopsdNaxD)6mA)ygTrPMNQA(ERkERBLWBD6r15vdzV6WytO1)3ZvGbimNmHRKcicxE4UdxPsW2LW7bk5DSaq1wLXnEnTkoEnQtMrxwzIHwgDRn0KQEBkgOBJWanvgY187X3AiwUr57QFgCT0acoeIsssLKCNA9k(N1)zOlng5cqvjPk1gKsfbumcZEHa94QGTxkmvzflsuD7eHek5SfTXGshOY9hO9m2LGD)iv)3VCfaaLSqcBgfkqUmhF7Y2LNUX4rNkRLzZFowaE7phvs59vvOlRLRTQAFsAWAI0t4oX1MXU(8IoODber3o7WedBnDQhssnoOW9ug8oy5Kn)hvTF9OS9RgQaRVnxlhnXHJRSjJVBUnzc87ZQi7hrC47mEsnCNpjfUZPYy4ItWlv3UIwYFVuJVGsr1NW52x4aWdcrsD7INUGYciu2PaJC)UvvjS788LMSZZNAs705IuufliQUmR7eLzlOyXYmj9fbq2ugaqPY0BvqoEc6aRF7Bt263gzQiABpAzSyhOUNIGDAJd(vK(5GFfwXCFL4tv2CSorRX7A0WzqMDMABEaewGnmqxjEg1Dk6e9uOT1PvjGkykbDVrZPhGlQfq4klxCcUjNa18MX21AEz70VtfqhLbe6(xigismMuJtGYcxCOaIpxSDlumqly3BlLkCLcnCwrxltTPI7nxAOTTCmCyvzYHHYKBVDQSOTkgXT8G6nm7b)Qe3cDTHiuWuHyegzTm1R)jeJjV(NG2D6j0HS9Xw2Y5WHJmDITEws8M36zrt8jK7PHCGg8cukSQTzr(c0YjwlvEgXWAgtIebOLte0RDU86n(Y4hwN8d)W6OWF(EQA1enk3PdqzPAQgyL9S4kGn5DjrGf0YC2nO7oaD4rHrkeqj2Hw647GIz5PTuytIVwlYjSO7yiPehbLs4pCm3MVVz5vr5BqVzQ3qJuj9gDQjv4gVdEaf1Zb(Ku605Ca27G2(AU8VORq69l6kOiXXEwlXBpcW2w0KVSfs11P3trwEUfssd2a1KPK8lPEO8LiVyNw1hbTG9FjwZDQb3Utk56tNlQqg8lGx0lSKmKOiS()eNtkqOneO2LVgEsQx0QezOVSUH8LXjz7zkz2swXlJeB9CuobYUA0SOrlkYEPnQvuiaQGrQWi8EDxbwLuyujERlroqFRlHywrp3B8D8X4(LCLbkXSwfx)LfopxvNZb08PDGA5c)1FekR)fffgpVOW45zw9sb5OGLxLi(KLRIcOXrX4(tjkPVFkHDZoDnV9Q4MakLCdj7fY9mfn)a3c14dqL16PTqFp)ag2DVuKJHhWltXhUmGp872b5OpLtpzuuyb3pblyQqYQOdvU5mtKt4QSKs64aFCDL9X5c)Da7OmfMCORvpnUwPGJZmKReCPOGgTD1UX2FtEFFaarbJFdqJ9sZQxjY7xf0U)6iESf74XrZ44Iy25i1WpOuJwAFuzuA5DCqt)Osc1bL0njHSLsjHCL7CYcLMCUh5gVgPwCafnEMDybxfSK6ydw5nPQKfc0ulRBYo6PJt0PtQDPEQSl4PY(wMhDDjXYgU8gzaAmfn5yhkU(s2MCjYaT8XD3CAYNUcxzihEevpNKQ65KIns(EJ9EITEUk)(5w(4Y6Etu8Sj1E3GCVXaLgYg8gWfm7ZJQCmUMuy4kYKRHpKmKn8HQMbpwLaVpmPpGSpmPpqmSY9PbWAFVdRFaMId90afyrz2MB0XKaYdkRMRqbOifYEl3btaFHpm5vjnj5vrYUz077aBoH)9rRr(9rRH0YhhVoUOjYwD9s(SYfyduMHMofXqjfxrLYO6fLRQiOSU7QUlsr3U4uNH43bOewilh347Q4u)2JjUk(ThJCLaNGdvs8031kiDQJDrYhESlQmFXQOqjXmhKVpwIvNup4ILg9GlMMalZZ1gUXq22IltQuVICf7bL8ZKZwAtwX3uVuVLcq9T(m8LKf(z66Nhhx8hNO8hM)vqlNOVw8cIUeVNGyMhuAv5uDDBDHcthOuYYZKjmOGc8ECncAJtrq70R(jkOIHMAhqCThuUNRQW4QREjDbGY1pIR4BEJajUyazQ)WjjBO)WjrcyPt8nKsHdu4gaLzBsiwx41KqUSzGsZgwBhFV1A2gUrR1fqTTlb0gucIlfDEUqz5LZ5)jKLZ5)jyTeWMi(Fyc1b4camU5xDPxwxQ3vM7PExc49tZDGMsFdoL(tRDx3qUciwSpbWZSdSJaoR(voS(FpCyHf4CKwBBY9gg0YC2z8QuQJwsaFtDiX8oOusaO6YrayO5lCVQvP9wl51aFGz2f8n1ALSvNFhdVaeYdHmUoW)im780ctj3pwg(C)yYCvixwY6TYk1Zl3VsqPc7YzaO3WSnFIiAlEc5USbkznNylJDfJt3MFGMSu5zrau0Uz3EU8urgMv8vhqphi0UkWm18zKigdk1Rewm6zGGscAE6w0f7I6Nlqqf(5ciFZSOB1PK640gN6NtMyN6NJnfsXbIcq1sWhRz534OAvzF0BIorVk5evJPX(nXNLEzWefZsjaQiyNXfkwQxB1Ys61wnPGblDU28I1GhfKefxws6fdz6AzTXUfJTQEJRGUuF(csV95PxNHtlgPD1q8o2CKU6yZPmN2fmiCogn)qurY)3itklDszHZlkrlYT7VOFo5bcypY1Qeunzvvs0KXlQNLV4KO4EqWwelVYgJcDy)NjTzThEWUl5ssbkfGiXaCrtohjYAFMA8qNjjF1aheoPc9NFBbusGKd0sPtE5)tI2Ol)FcyVHDbOEuqu(rKWpdkuM0qFHEXzvnXipSy1BKhgQP6W3NpPsN6jKhEcqPIk1nCL0DWVyK71V4PORXtHwg7J)BVPynduw8JJU2eUu5PnUib3dOKvh(wqhN5akHjJusFejoMcH5ymeMQpJwif1G)gPrkwRJryTonUr8d6XhImxln5KLeFdACw4)1YLbeuSv0QTRuqkPtSV)gUPGs9w0vzzy7k5fPU6LDrqRO766MNmcx38OWXLpaY2agvfGljNJGQauIDRI614uJ9SspaknWsncAk3U6OW4CIsIjaTSCtYYQrdhC(s(URFoCsiaHkiDyqiFCC4o6IK()OlcNKuzPvv8dQFAC(raHaIcJ7WtXZIxxnR12rZu(Qy)xgXoQO1s6ibsf0YCWVO7VpF32HxNu6lJZz1EuEI9aEIr5IlIeUR8U4Ci5Qxakg)U89GlH28T8XytcRmOS(EQASC8MyLLSt5nAauAxzcXKOrx52fAC)IPsqzEeZw5R3HF)mIDPgcQFg6P6miRPsk0MqPnSBj7ZGsbunmWZSOVjvt7YA8hOHF8hComJJpxhSaRSRRVUFvJ7)Meucx6wjmNJpahrpmeDt(FN6yIvmqlZH2tY3fT4BilxedSn(6Fc5wc9exhV217ug1JvEbLUn5UqakBwniGUmcKd)s9o6l1jVX2pnz(V9tJ0xrfPpa1hQxaYTi22bfhGTdGzYZ1rCO4M0)PWjmP)tYWg(j6QmWfNfZgvBlYnweu1(rqXc9r1GoBDfqGKRbnOKbn(EizLP4cate2(gPFYqOuFYGhr1iDOlLUyx0QSchzQNtdH9Z9fq)CgTKzqFB26pNcyk38zJHDN8cNLmNVWzr3ONm29hQLk)ZkPAau6UNqxVYMSkKrtLyY5iXvhui9N4e4HDlYdfdOL56D1LV59hxmhmwJQ2BnKAVZQNC0fxkGVOGa8gFWPZvc7Tu8AgJpn5BgFA4BMBLnMMakVmom8GM9d88hqExNQzNckzqJ9LytQr4nzsQRUiPBNU2TtNweNj)36tf17JkJl(XFOGa9i7WeiF1XZ5PGwN3NVCCqxNywYsLwKzbfZH1iJN6u44KtHNzLLrdWQqU(CJVTe0B3aRqA6C4iaHcujNXkIB1Ibox7s)dc30s)dyawA6KNTCpEaLpjDYeHNA8zQd7mPL5zZ)T)f5wrdkAmFBTLRdFI3r8YfuWyT08aKewvr3RHpRaWh0Y8BEro7SovDhB6ugiqJ22R9eLKQckz7Ilbx20vunNWtMBwYSlOL5BgUK9S4QyMntiRenXXJNoELuJ7nRQtOxMRPvT6KUTYnKf0LKo1llVqrGsceng6oIwCdDZ5aGhnLVp1oKOwbkA7mBRemfNXpVtgZfdqyoz5)nnI0Abtm(uJzFsnMkdmgKb2y7fgYYkWIuVYiLsTBjrpGskqOxAlo54DhkPwXy)Awq3)uIbev7jOM7ob2C3s8baDxTEiYfXoo(S1zYSPzsA(GC27uoiN9oLckDyNHzRKnAjB67rngShymyZXwJIERTQ9bLY3eug0H(ozecnWv5p8gguwpByqAUfxG1vxxcPExfq37EzcWes5(eVndgpKgEGh6drHqcw9kqbLN(P6QxyPaTckJX1z(4ZDIAd6LclR6tEVCfal5Z63OHN93CRXAd2JI8CpNz1MIxr0JmtTl8rLpzHpkj5PVQe2XL4IAiF8paTD)PK)McKE85u5VTFTD7)deFCASxnc37nf93gv2ghs3ghI(2pj3UvRPrz1SBXDZU9qfSdxUI2w9J5(zPRHZIGYeTgAqDTS(zPBCZkEJl12KIuduogK2k2hE8oQUPEuYnAoowuQ6T7lktQghtBWXOD9Pwfatn1vmgZA)Q3MOu6REBL57bC)UwI3oDsoKtP1KQAPAezmqPeEkxEN(1IZk1ruKmhHqYm3vmOvro(h(uzX8rHJI(z5cgb)BxcpXoFn4RNpf81z((4XDRAzTvxTAOcQLz5TCCJQzbUEPswJKpbqlhxAxM9ANzqph6PAJNCD2Q4DyNTIUyzE82JuRjPtAipbvGsFV(2ifhXB67lYjZS4VsYTFwOXVQKc(1LGXdkPil2bv6bzRsT0w)S4sxde665YHFM2udlM2yBAuS2wnSaFMmH0LtooAS14ERQIs6Ha7SpECxTrrpYXsm(UWsxTLl2rppDNL2qs)(SZ2quUus(k6nL5vgUmNmc61NGcMFvzY9zLOgbkXLphHl9mvU0ZmMlTUjlHpd04Wv)6Ag7E9JWbe11jhNRM40RB8cAF)cFykImCTYPrhpDDtshJjDMXU98MINqGY59WBaFFyBnYeGXFwHO8NjiktloaSWniPUVetLPEu5XBbukp5uEzOAGpiNySQUjzQJRzSANFSEtz)X3gfXL4lTMg7OAhw8KauwDAvpIpo56toftTHVRWaUb6nj94k4SEgYbsxj)sVTMXK3U8Xf62vq5rYpiDTNIuQCGY9IDG8(x0I3a01ItGWu)LXA3bbTbgtDD57QDtbvWPW1Usbxklh86B)QI89tX5fgmh0UOJjjizpsurZWj4xkbiE9CpIEtqj9CTN1NxnxM)adm)ESc0Oumx5j7cu2yu)f1lpx13ROKNSuPaGk1Gbff4QV69jNZhvD(KUuAZQLIKfix9f3RzhRC(quMD7O26Ll(dOSkfar1PsglJEEIsNACTI0gNWTmfjznKf2QVa(Jk5whuWzEPHuTDqVdd859VCC5u4xoopmujVss8XaFQu(iBt4maLSh5KFqUGaIYJ2DQrn6oxnFn1SOBaMtCAo32JOF7Ju5jKO6QQTo9LkRU(jqD6JTkZkXSXN)259cqlF85FBL5DHrPG01vJ8YWakj9lL3c3lzkHgYAFEd9IP(g0ftDQsibyEUOlolatRpZGZ7lskiixMQ3K5oabIq)E(pmn5pahb2yB8TjVnO(wSlx7IuOsl6P4P6q2U28DdW3Bi7sujwipkVZtthW8Uk6ytFwrMi69KZrVinZ5rOAfH8jfqgZkjE2yu9ThA0Vv1Oh6POTnZtN4vLNefqPZv4)ya9kdJ5A3qLmurWHsjDQ3rUJkGIUjYV3kXMR2huEmGaLkuartWYHnH4hEZVUeivqjTNpaFAVA9ACSA6ACKKB2b0OhCak6btHUhUCXCwLSr9MZv2wHHX1Ezwa0k(p0F)E5hMuqqNLI7SKkuZKZMcqazyIeZ8nxSwIA1UORvpeUwAsrMORF7pRKGYNLwh0ZfyvzN0y8wLoCCyrn)0Ro()CKWSIE8x)iVHai6JqVvaZ84UkBdvkWHGsx)zX3GAqimrSX5QknLBs3VUj6H9B6Cq24qzECxd76MKu8aGgR5ET6njETuL1DgV3hMJgSdgPKNw1fEcRUh90oqxIepRcfcR61jzQt7bKusmnCYYV(Nz5B7)8xULBOMmbGs6vUazmFLlGyNP4YRWn8PsaHsAeZQ(XKIEbu6jaRQ6SnXVsapdk1bGrTqE9XByc3w9DiwLaL4pQ8cH2Dy(OeWymx9bjCUo0nSLua7e59rYniphmGs1oPvqF0vSEqFbBF6VLCSLMENUMzdf9Zr3qrxkhOG60hFn2aQY)xP)p2)lA25SCiyJnmQYOwG5sSxzyH5dFu94h36fxAEdBVk(UuuBnsccbfsq8lAD)HUvEpCtTzvcBZRNXzceMaUu0dK2pvM2GIHC2q(lVJDgjqj0n0MEuxRC)8m(xK4EbkgQyWzvUHnP03AJuC8L6X2PabGMY0voQw7JkpV1QDZA7Usfxu1vp7TEC5NFRhNuKsV0DCjZcxIlQvvHXdk5Ge0Y07FjvFuMvQ)6Apr1MYjoo9cvGbEGqnrB3Qwy(36Mzbi)aZvmOFoPYAOICQxFxHJQ2hCtI5VhKEiPMrdvQaN29YIZpjO41wwUVqGYrdJkwOIvlTDb6l26fqPb9072NRjdbvD)rxvNK7vE0SaLA0eHZSWqnuk)sfO1V8RtkkZLVe0CXgUL3xJA8YPcCCs7Ahk07NEMIRsjZRCrQO0f9(ikTWipftDh3Gmq3XnGMLo(Pi54EUV5j(F4EfWe)H7LsjavMO(E0(YzL2Wum5dkDiQ2xMqTeu3KLcNbuQjnmI1q2EtWtH0gfKl5iOCPUM41LkZguArYtC)(5K5bLK6fRW43QLC9VDHKY3zX)TniLseO0FRd(e(JjxRjqPRhjvIE5IlcgJM)gYh083GCfKWv6iEsOp8m14(Jupj4hc5Q9KaToWAvaHrAJ38)s6L38)Q6ajjsljSKNNjqjlO(buC4XzVN(OkAK5QKfFMRIvHw5YV0P1a5jqUPEP)b5O6LO7yZPt1W(G0dxZedS01C5YC4AUCILVsKc4oKqddl6Yg3U1hP8Dtps5Zu4QYOCv0Jd)Plr93XRQhHIu)MJjZHFZXyNbh0hQ1Qu7XgVRY09Uxe)a15sqNwAobdrn)wrraOu4v57vvLinBCH6BE6fMJVvAS4q3dcWusgHUj9D((MwEz(YatX8WKlVSaoN5YA6k3I0QRCl09bmOuCg8xl9)ri0BP82B2kmWIbatfp2)V!BBF"
-            local profileData, errorMessage = BBF.OldImportProfile(importString, "auraBlacklist")
-            if errorMessage then
-                BBF.Print(L["Print_Error_Importing_Blacklist"] .. " " .. tostring(errorMessage))
-                return
-            end
-            BBF.DeepMergeTables(BetterBlizzFramesDB.auraBlacklist, profileData)
-            if BBF.auraBlacklistRefresh then
-                BBF.auraBlacklistRefresh()
-            end
-            BBF.RefreshAllAuraFrames()
-            Settings.OpenToCategory(BBF.aurasCategoryID)
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = L["Popup_PVP_Blacklist"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    local importString = "!BBF11xcCsr5zE70901mQGkYvlhXsnFs2KqmMSgtWymZndmdmoZaeDxnwt31mt5uDvDQURzO5dJlKvZHBo2OzZQBmURzZL5NMOHiRAoeeJMSX1ErmIhOYGiO4ioaciQW3)NJQ6Eq)sYVFp60V175ZX)NJ33uZ52ywRIwFNK1Lo1TFJFQZ2jlrB0ZkN9MBPqbBVm2MngguO4AlmO)iD64zFv1FVF3ZfTdKYjYpTUSdk47z56Sk7SMRW2Q4G2bPnU3LYDfOLtSXU99lAUe7IJ4hmu5AVQ0gJ3G8RJ3a6HPSCNHTY4uSKPF)MTg4xOO0Mg1204X3MoCgyqUn1UUnZTb0Yjw7kSDDnB1ol)13DpYxF39GXVLvMXUqHQ77M1(U53Z47hKXMBZ9Q9W9IEi)P3tXaRI2d4KXSDV(dl447XtGh)XKjWJ)yOrNwJyjAB7zITaZwkzxGAsQ747lBQ3X3hnzgT4ANZ2ROLRztdA5xybMTyfuCqUH796LgU3RVCI91T1Q8dWm2AaQ5CpvxTYUgO0SUz8HoEdyUWWGaNmwE8So5Cxa3gqXosJHUUfSljRNJOR5JG1C5te)P6x7jq)fqqtBYpiVFGLl301KrA6AYGbAMTpGtG18ky2uqOTR5sOn)Cwb2YI7M1f3n)(U4QSJ)cDiD5l0bnyd6yUcRHL5170Y5Y)Y70s5e3E32fcZN31XgCx3OWKDJy6MkTXo1oyNDOt)0g7w)t7Ud6eAfofY6NJodPT)vy5kRLD2P(DDg)D7Cj6FAjr)PAp3JkNJN7rrxnRoTWbnwfT7vmGpRnB2kxEBp7aErVQ7GNXGYCgod4fnQDaoeFV0gROGSMwrbscPfVmw5le6cgOSMnBxahBLWO3Lol6kEIDYFv5pDYFvW02AyaZr(fcTjET6NZ9XNwZ5(kN472K)Qkz2QJCiySZlv7PlTsp910E6RH)0S5)0JEzYF6rVmIvTt)bcSGWmox7msCY471V0KVx)utwHdKN0fwZwJWm8g)1Lln5VUCmfBeRf)rILhR)EVj5i7M4JSeh8pXTfuCMVCFNS97hKJ7L)0FN0l)P)oA)PH8(y3Uu(Iq6QjFVVuOTW0K6WFhH76WFh0SPVIaR85Xo4YYJdgstZWG9NB3wUfPDB5wkNy0wdSTxfjySchVSSGJXRQt6xft6r7zqRSys3sU(cSur9t(BP7wFlmoNDdUe)N5kcCkuCGqRGS0Mqt(5YB5Hd3cd6KN)ONrxdpdwd7dQngaFtV2ESMeUbB9VxAWw)7PDZEYd1t9JJmZEYdnK8ax3KfTKGI(OxBii3NRT5YDkynGio3(6fX52xF5eb9myy)97kt5VJVWH9D8rNFgRWkOplVSMDcPp)amr6WEyBxSjKo1tFRYEZtFR0Ey32UOjUK2W2XgTtbh0EQdt8cIQuqXblofkyNbA8u9C1vBpQQhOm82B0pxFyBXrfhE4FKmcp8pIgHk6aAb9VRtFboHYHUHyDbus9vBd6h66uyWjOpn1o(bsFTJFaPpPvhYUsXslWSrxRmdz2L)izLbnX(fzyqlN4EAlqw8U2YMZgTLrAJ20irCk2bGrV3WI2U6oBQDO7l7G2xMwLrQLHDkKXMu2lSw)hkR1)bw4n57ML0P5jIlB7lkdZ2(IqKK4Vh0g6KLzq)YXZg7NxRKQdlxmf6AqlxlVvM24HurThIAWmBPqrBSTLvSgaliG7e7JYkDP6kLSK2l0bB2iggL13yJdOl1baR9YDwLdVs7XA4HzMWu7v3q3l2qVhYEGDriZkIH1v7x4CLt1Vq5eBULvM3VaMcTIj4qPnEmDc(y8kacnflAtCwkMasC)PzvRGq83qBuHIqvGn2K9S0DOFwEPt(z5PoPtlW21m458GL0ODyJRVK0MRVeyXBhBufDS4f(fEcYc)cpbAQ767NfCvGXKN6NOOnduAW7aBh20EcTXb8iSSZCAtKDMtB0QdNU2MDz7fn3s9BVtzN53ENq2tukucmJfI1gEbFBzIDbFBwjvwlOGAyi(w03ZUauyj23n((Jin77pcnt61jNnPedCCdO7tPtEo)rzMCo)rmtAeFoSpcLR6zyYpEtYp)XBcNH96x0MTIb1DcWGeB5zKnIT8mK9gy3FOC(WMeP)FeSlYcegFpDB87HTXn3MRTvoA7OBRsYSmZ1lmKzUEUpcWVxietrZfA7Mh7yGj4kvr8Re7hDAhKXHvtGn(r09Z219Z2rxm1UcidzWCxyHQ3wtE4VR0QddWHBgnkJtbSNnOVGHX41u2QxRF2Yi2M6lmWJMQTpGNtK(MAN9S5PlOW0rlEqrbSDM2yhoYxVdhWs0qMmUw5I1rL8W3OoYq)sFl3hS6IiWtRh0pnoOhTzBBSCH9Sbgq5tQ7KSKf(jzr6yDYmpWeXZ1NpNmApFosXwVJ4G9ClAM6va4cIXLzSELdy9ehWmBkOubWOItxacmxE)rSdOMYtXN)FtMIp))gDkaM9vcmxKk)gkuWk0va1oC9CJaL3Ie7uehrJJaUFRCzD4rDuD2nkn7o9MCHobbcBxHbKKmV23ZVqw775xqnQr6eL2Rj2lskmqgWtuhWtK4GRAa7YAEdfYnzDhrAY6oseeJ6MCwzBBYzb)YcjnFLmNae8B46Kj4nCDKUCWkKZxoHPUUkbTKZ5XugRhJmpdZchhU3jBRJeuNx(Vt67Rx7BIDE6hxF3JVRAzV2HNKU0MeT(RAPTymcZBewrJXu(jISXu(jmmdFXIVLj(NkoyjtGhOu9B71PoceOQVz7I2zIy7sD3)bzl(U)d0U3cTcGnnOKlJtEIfanP(LEE83U0Zd8Ylkm7arSdg)I1iRIFXAWcNDYI31jwgE2VOzjsblAwuxt4sSi3XG6LIb(UPn2VQED)q963TNs56ZXVGdVNvZf)B5FcuiP0ty2SWOsZ((cJ9ybY3nwaRBpe8RyQMfJm0DNrqVCj)qPnxYpKgBsPt)qAZUAfSh(MvbUBosbDbB7H05UX8LDEJ5t4jG(OGmweYxsLx9pY64DKhzDG1zXIMqZoTYmOSHL24F9Rld()6xNo26Aqhlgjkz9lMTj1oVxzJFN3lmn3JTnRVt49QztIGgOypVtlplanJpStnNxv(Q58QqlbWk6Tkz9(QJimbVkjepTEkgIDm(4Oha6ITTK24X)YY06X)Yy)(YXoAxHUIGMXHlkF(HlsEX4KfI0Wwf(MgUD5BA42XATRaNCwm7DMIHQluh9xltOJ(RjXeXxusPk(NC6hUHeZOnQCKckllBXU9LL5MB1YrSvyCRku2BLGYoJUjJE0Aa8nfNqVv7LCUY5ZLCUG3dURbLBDBBfZwN8V9)roC)B)FW8UHaYbtmm5aIolb23w3GmD26gqd6imZqLmxOFqb7cd6lBjRvC8fusSI8valChBak3CemDn7sasNCYIPCqlZ(qBLreJxUtqXqzp6qpGmwh6bWyr8IaMg0ediUfyo6u7wfc3necVDGGPWG59Dud9B(HLFBZpmTsGKt(bHJgD57uqb3ojr)nOrk3sTThs(MT9qyoDgWToRmLI8fIDQf6plMrmpVTxMBlOO)BkaJT4rKxegTxETYgXlVwIrnpyocIS9xZCRN5BaLefz7L4Whq462PV(ixjFdvhXBaDeRTBRSSkasg6gzy3GaRwDdW6HoIsL6(DcNyD)oivYS(9KNzFt9ZEszr9ZEsCK3HTvEsIPvsQwSJLq2ebLmW3tggKq0QMW3k7wxJUBDnXEBA)tLH0(NswyduShS)xPnUfX5mqrVoNMzn1zmBiO4cm70Ncwe7EffVaENFl)fzsUL)sflnIyhOX6)nEqPtnEq68zXozgINOTcWkSUeFshR43rQJSjPhpYMi(li75roAwDtmYkE0dkaT0Zio9xKSIwaBPyuxJo6RjE034njJ(gVj6qRj43b0Srr9W3lREmKAh)fjib74VWcIWFmlwnxZWWJVhoGBPKDAJVPQD4BE7upr6q5TUQ9jYy8VHm5g)BG28bJSHhFW0i8hzv2A)2VlX5H9Lhw3FEyA)PvaF6)V7pgFpDo89UDY2gC03ngc8v(RKF6k)v0IaaUWsL8keDbuPKDaiOjMON01PmfxxmtXyFt5Bh7BsCtlXIu4rEaf4xL1ZAB7cf1qTDHmBCw)W(4HUUtv7Xtf94g7HCzXSkT1Bv9LCRaR3OQ2PUGIhpNvY7(392KZ87EB4aLWAKL1P2UOZn5UfyrGczKo8Hw0SWMTIzO1pJmLA9ZG(EX(d7d1nlgI8aXhlYEdFC(3bft5fAfcCuQKXxt3e(AX6rg9jK5XOpbTb2Uxwama2aG3MqXCtwbEQ7OgN0FwwqN0FgnCURq8WZShp)rmBdq7ae6qpE7MLvR)A5DhqWuOf4SHNyzVgVvkQt8wjXR3MJRNTvbs6kxEkWuP(5VKmF(5Ve(9zvXWQn0kzUCyyhhUUrbW4vv28xLyZNHI6WvJHvqy8HOXd8Vln8b(3jU4L5fWrzGxao26c8aIFbGItKUPvuVqrrb1kyIDX4Rikfxjk0uMCGCutjkF4Aj(W0Vxtjllitrr)HXH0j9HOj9uBdESB7nafjRibh(CX9qY(G7HWW1rioqGlDr(RLA0Nrp1GdxLVvMPywsyebLJ7fGYysGA0yyMqoMbL8HnxE7IHYSjP(djPZ)tFPWDN(vrWwGNUdioOS5xugUn)I02xd5aWX(lrTPInkJlsCHeu6GTBY4h5OFR0exHGCl)sPj3YVenbSZw957cfDadqOL77VY238PLr(nFAwnrGFotY6k1NueVSlujw7g3IEgCl0zWz8E6(UCG3)a6mXD(ItL5oFXPgjhuZk)0ImZk)00b4ITClvCqkMYQ4d(YmdzZXq8aECmepGhbAyfWRIcZVX53g5ZCho5nB0Ynh0ujqMafhgD6l(p2trbyIXF5Ni)6FbW53x75OZwGKdgEC0nQ3sahckXIePlK2zaJDElhPBgvI8dOCKvapemCyUclXSF93Le8876eyJkC8hkCCjW42Koy8Bd6vx6kPjOYGzSxvGzV)7SWazuhC0(zeUMuR7nKJL19gKYG2ZqqZJevBYpiimFrX5Ev26(0t(7dN8LfgVt45L)0j880(imoKrm7gYEFuXP5PF1C7aLuiaqYei8kgx603dS62bcJ6fFAInTl(0K4tZ6uBZAv21BoBE3WKCxVvxCqT0qztiXlOsgVaf4qYhHmbwIuDQdSdzzEGDqkXlqX9Qjl46CjDd8)ZtjF7)NNIKlAFapBA8wi4in7fGO42SRFQ0MD9tPZH2jvHWwb4SAl0rcvAIHMHOAzOzqWVS6hQwbFNyL(UoOmfURdsYN9KXkW1UOjhRNkaVFIXKg9eJHtRoHNPwSg1(0iV8H3QyF(dVvWV1wGFOxwZEgYHy8a()VHatgumctdUhc8pXqjrRvni3OI96gb2Rnlim7SYoFYvl6raL8uKcgQFyrseTpFEkUXditXnEaAoefA1QmyEJkGPB8bPJokm0v19gBADYVUP1roRfqwtRWTMAh66FhJr7XnYUq3QFGju0bhg4MC4xrAYHFfwKci)iGLLwa5NVLNAqj1yVM0QXETy(0RSSmYxzz6aak1hagIoUWMyKCxsJsUlIrqYdf648ovIqTXMwVUewpfMuhiow1sOM8hvSlMNYVZPVmVSu8TkwQklJBw3b38bOw0yGC(jMx6WPFzN4n1fWB(Aey8bTYxWpRSdELBwxhBgNFljeUIJpghucR8uFT7KhFqjUGvOjvGybwMxgFWPIp9OcOeqP2i5lGzeILk5LYQ)SYsz1FwWkqC5zRSkQj)X015Xit29oyiTsX8a(WwPvg7qpU3X641kfsAshdNJtOtrGf(DKS3akwrnqbJeInaelZ1x)1(uSA6RLfnBa8zwazNDEl5ejTXbVB5Rp4DtdHyttD)KuHjsMh5TejZJ8wuJ6f8DfGR282sCqqQz1xSUEVyW0SvOj5nunkq54TVOqkoEEwI2MeR)KLoC9NCmcSXoOOZASds8CPR5p(r4MakzDWdihlkwsHDzE88wJcHAnSj7GbiwbRGQ2K)jI5hqjpFTT5dNkgR)Gxb9ZFWRaqlzlTaHoWkZtM5(rLjZC)OOVND1zoS3rC4OJqPjNsGEIxqCAeuYLxkT6MusoA2oJLimn35R918jrUQ7REY4tH2fEulOCafBvnKNaaehGOXgvwMJnkL6PWcdg6uzjMy)s(qbLrFBBLTuf7tjN2Ws)oTHJWM3xaBbK(16oLFTKvHtHcOXPTq)rIZIyxqVf8SlHieTLe8ehoQ7Y2BwITlafeOJXIenkGcrTf6xeQSLnXKh(3l)YH)9L5aUNpEDN3wGau73EzCtafnbAzTPWKtAKkme14w8YYX2UvSR6Nt97SwDwvl4tEn(p90jL)0tNeltrNryqGQuk1vFMYVE1NjnnqxgYq2XH9iUAMX2skTptf3NpJomptTuflaH3(1S4M4E(NLT875FMcMh0GxGsBflkUDjAeGs4bwA(8beu2HTnxke3yRDWHr3Wi8R1DI3p3EqHOBhOHULm58kOPdDJs39QBCcZ8E9J14MAdtwMMByYuO9a6lif4P5ERMXEjL15LOi)g6F1aSEfwNdihVGIvydWuvGQ(VgV)rvY6Fu4yDX6JZKrfTWRBFY4UU9rXs59bQZ7Q2jFxogfvsSwlRmpL5inS37pHiBS)emlcfwlkF(DBxKyfsB8reL9GsQABLD4fQ)k5AVatHBx2fovDx4uX53HyoldjweGItjkchaOHcxXqKzafZDoAUteNVXUum87cy4hfiRi7Va)CKtj1vRu7gGYgacD7pmy(DOrMLWhlhFxNcP66EHiROjQ5hZRxqlNOVg)yTI)BAJ3wpMFB6yEkKJ9fhelFa22jo0uj(VL2K4)MhsxRqStizsdwdCgsImunlzpIgVLShAvpOtGl8HrIY)Kvd4tggW3mmnxyqXYNOnT2hvQYbq5d0C9zb4vEegprpuQxrY2bO47VCcNpbIosvtn)Ej7NGs5gGZyLFvvaKX(09099hzEk7GaUkl4KS1tESayvgt9revgt9rapzB(bqzwOiI(mLv5rm9V9fcFy6jZG2IJ(gxNOIeu20HH5xsglZVeTH2soI1llyQOYFkcz)4UAWACP2Sc)vaEZg88Gmi8ToOu6uVZptgW35Nrq)T73NYJwfymg3RYeDV061ggdOTZyp2mMLYKnRJsb6K)4rSC5QQk1ZjwUaL2lwIDiMFWdCxsVqGzNd9jtBCUkkPZD9K1jy3hEu55fPM5Xu1mpgHb1f66yasbQO3(uab77pf7wN31Rs0uAyMAJoUdizKSkSghrIMcOK50kjQnYptEMFeLj4i1tbqeBMk6PSAnuTfneEBztKUr425qMTR66Q9tPcnFQYj2Anj4J75SiEAbkMPnM24jvWzpjaNDpTSsmbLiWiNy3N8JJFFmoNmCYBIx1P2Yg1HEJXr2QzXSkOLNqQr6zqa(xKk(DIJ1GsBmDhwCq2GtddmaR6wDSylAKP3Ydh13jpvnS7N6)dX)0Bjs5EZ2Ue)tmE8TOrEFlBiEkL6UKXl1DXSMX1Grfq(13TKZLUxh7LIy1ecK5IWM8P)SsV(P)SKBsKIYCAcSW57xrpN)kL1mqxGS1wnMibkhOmEpmvluKy)aa1SXt81pxziw)ClNiaqSlwuCrRUK)zbYqsk6xttN0lGeGrJiHz8rJRkJh)uPTumcoKB9n5d8ZbvgIXoS0QXoCKYX6mKqRbkv5uaflRBM32oDXcpO02gfEMcCzm2OFFrz5QM)jXZjqbZdN7HEcZKXxtDQp)JGIH7Y5(8LFcrdWltH850QgxwxyDLo1U1qcUBoKqmoxtAKhzqB3CrXN6jtln6jthlRnlzZduQFPeUe1VW7EwzBQhqHK8aNjXkR7qCa(f(MRv5BUw0dNbH9nGKcOsaJwwvh8IKZuJlWmVAoaQf91uFiGpn(6IJqGwMcVq1b1NwlUsGGsBSgTsCwdvjoZSxy0qmx3kHkSvG92QGuThgRF7slx)2PTLUd944Jomz7JkCor7391I0O7JQvq2lwy7w(TApy3YrXb7MZrKNKNxCEp)fjjm)dlkzaTmhQGOYFAEXXfoXJ(VWnbuSQ7LIcjPiQnfwPXZPs1phjvpRwd9gWkWb6q7SeS1NHkrs3WcrfKXL(osJV03HkNt2kpfe3kbx)qsMoaLwXl33TOf2dz40CPzWn6f0H8fOHCknaXUmCwj1ajWTzts8dbLox5uXhXASikbHWQy(ixPxGYXVGKeWUpgHvWKspa)JjNIW6MCkOJs3tMqxb9vhsv9YrBe2WQBYIVjGgNsKr1OdokfDWPevonnKjtGDCS(x0)a39GshaTbMKQREK0Po00f(ZdnDAdHYdFCCO6IAjpqzoImhZCe0OzuvHS0bzYFf(aujmv)gAOJEJNkkStXsjgxHEWCf4Gj)CICo49RinLnLPknp5uz558QOsNwzJmFzCfA(0VcoF6ewvwyckVHR1AIzhxTbn(MP20fmbzjE33bXQkM58eBLGIdN2j7Yvq6K6coB5hVGZUmhcdao094nKAS(rvPOrjRHFc(dF57q(Wx(oyZvodtvMYerTCfVTUaEB6ZAIpToMu0KGs5eBqruOcWRmVREo8Uu5tz7kjk3H15K2ydFEPd3WNNuw37GbvvlPTgVKoOEGFWPZR3jgqNKZqzgNbBcfaGD8MNzNvejtBCB7vgLBBVL5Y4MlCpxc5QT3a6((Vt8fcuA13cv4wscSy4fI8JI5AtaZv5)l6pL8sEhbbXLaEK7PlOhqDWfMOeolqPTLWC5OkXY2lOKGN8P(5Ys6P(5u5fWyOO)ED1Sv5ZQzR0uTrkSnohFI4sMw50stt1gahT)qCSjiqysf7njTOBMu24aCCNFmzeVZpgv2tXLoQXvk(HbkLGFkT0tejzYZqhTZGuHdDa8VtX1RHIfP03Ozh)u)RYqEQ)vwnvCjggcVqZzXvls9B))l1gqG0wlRCqlOfu)8enlo1aAzUcKSYOOLQQeSmEJ)z5S(nGVV7RfVbahQGsSrRbGUpjoXGsCNlqM9tx5oiDftVbZMcDl6mS6nCt(q3c0cCZVP8H38BwMZlvwNc5dj57UdJsaVrMKkFmbbygcG9Z)ZuCWjGA3ypQ1P9SDwnmhJgAFcMPIJs5cfFMbLTjszYvxfnee4pqSW23FHs7((lS87xIuMG9ZZBksBpVPWB(WFJaRHgYMYFCRwdlGqmEaj3zGY42P4pqb3qRYZupTwFUp9pI(zBBxjTXHbci01EXYpV2lMQuiBVcvf8T6oPNvo8pPNLmx4WH3GCiv4mEgLZGQlXtlUmB7kWpRJMAR78tQmNFsm2l3rQSLMkLrW9n1XUgjSOJDn0wr1yLQoD24K81vwGxhSaBMJgglw4if5FQdO6gpWztfDOR1aH2vfrkJwwNCg3cfVZ5Se7rmxIt)9B7zUe)53Jh(hjnl9sqysB0TecrqPtrXqwGVpX1qOMZhXYM8mvXho8pn4r5ZNLE6jQkMQBsxVkSE9QWA935RWrn9oFfsRs1Hl10v6nt424ODh2xPJtbDstD0mzNukcl2KJbHsbUNASJOb58iSNQPERZr2pERZHuoB5nqiPZxYnb)bh8dkn4GFqUIub)5iu5R7KtN5f1zEXy1mNXxq(IZ4lqfpIQnjU4rQF7Rw0aS6Yj6UhlnJ4gBxcIhOsirOQqZVQkCl1g18WUr4k190QDb21SO6c81flqGIFS3aYRVkfs6tk1XfO0zQeQFZ5d1sb2dryYA2oJtLId1iHSJakM(lJQdq3jCfaE9DRmy7MTYdefS2sjEFcaZZ8FLBcOCkA0Bzq3qEq2Z6t3Z6l2RSvziD6QmiDlXPTPBBhV(P7zuC42UZZtftopsdNaxD)6mA)ygTrPMNQA(ERkERBLWBD6r15vdzV6WytO1)3ZvGbimNmHRKcicxE4UdxPsW2LW7bk5DSaq1wLXnEnTkoEnQtMrxwzIHwgDRn0KQEBkgOBJWanvgY187X3AiwUr57QFgCT0acoeIsssLKCNA9k(N1)zOlng5cqvjPk1gKsfbumcZEHa94QGTxkmvzflsuD7eHek5SfTXGshOY9hO9m2LGD)iv)3VCfaaLSqcBgfkqUmhF7Y2LNUX4rNkRLzZFowaE7phvs59vvOlRLRTQAFsAWAI0t4oX1MXU(8IoODber3o7WedBnDQhssnoOW9ug8oy5Kn)hvTF9OS9RgQaRVnxlhnXHJRSjJVBUnzc87ZQi7hrC47mEsnCNpjfUZPYy4ItWlv3UIwYFVuJVGsr1NW52x4aWdcrsD7INUGYciu2PaJC)UvvjS788LMSZZNAs705IuufliQUmR7eLzlOyXYmj9fbq2ugaqPY0BvqoEc6aRF7Bt263gzQiABpAzSyhOUNIGDAJd(vK(5GFfwXCFL4tv2CSorRX7A0WzqMDMABEaewGnmqxjEg1Dk6e9uOT1PvjGkykbDVrZPhGlQfq4klxCcUjNa18MX21AEz70VtfqhLbe6(xigismMuJtGYcxCOaIpxSDlumqly3BlLkCLcnCwrxltTPI7nxAOTTCmCyvzYHHYKBVDQSOTkgXT8G6nm7b)Qe3cDTHiuWuHyegzTm1R)jeJjV(NG2D6j0HS9Xw2Y5WHJmDITEws8M36zrt8jK7PHCGg8cukSQTzr(c0YjwlvEgXWAgtIebOLte0RDU86n(Y4hwN8d)W6OWF(EQA1enk3PdqzPAQgyL9S4kGn5DjrGf0YC2nO7oaD4rHrkeqj2Hw647GIz5PTuytIVwlYjSO7yiPehbLs4pCm3MVVz5vr5BqVzQ3qJuj9gDQjv4gVdEaf1Zb(Ku605Ca27G2(AU8VORq69l6kOiXXEwlXBpcW2w0KVSfs11P3trwEUfssd2a1KPK8lPEO8LiVyNw1hbTG9FjwZDQb3Utk56tNlQqg8lGx0lSKmKOiS()eNtkqOneO2LVgEsQx0QezOVSUH8LXjz7zkz2swXlJeB9CuobYUA0SOrlkYEPnQvuiaQGrQWi8EDxbwLuyujERlroqFRlHywrp3B8D8X4(LCLbkXSwfx)LfopxvNZb08PDGA5c)1FekR)fffgpVOW45zw9sb5OGLxLi(KLRIcOXrX4(tjkPVFkHDZoDnV9Q4MakLCdj7fY9mfn)a3c14dqL16PTqFp)ag2DVuKJHhWltXhUmGp872b5OpLtpzuuyb3pblyQqYQOdvU5mtKt4QSKs64aFCDL9X5c)Da7OmfMCORvpnUwPGJZmKReCPOGgTD1UX2FtEFFaarbJFdqJ9sZQxjY7xf0U)6iESf74XrZ44Iy25i1WpOuJwAFuzuA5DCqt)Osc1bL0njHSLsjHCL7CYcLMCUh5gVgPwCafnEMDybxfSK6ydw5nPQKfc0ulRBYo6PJt0PtQDPEQSl4PY(wMhDDjXYgU8gzaAmfn5yhkU(s2MCjYaT8XD3CAYNUcxzihEevpNKQ65KIns(EJ9EITEUk)(5w(4Y6Etu8Sj1E3GCVXaLgYg8gWfm7ZJQCmUMuy4kYKRHpKmKn8HQMbpwLaVpmPpGSpmPpqmSY9PbWAFVdRFaMId90afyrz2MB0XKaYdkRMRqbOifYEl3btaFHpm5vjnj5vrYUz077aBoH)9rRr(9rRH0YhhVoUOjYwD9s(SYfyduMHMofXqjfxrLYO6fLRQiOSU7QUlsr3U4uNH43bOewilh347Q4u)2JjUk(ThJCLaNGdvs8031kiDQJDrYhESlQmFXQOqjXmhKVpwIvNup4ILg9GlMMalZZ1gUXq22IltQuVICf7bL8ZKZwAtwX3uVuVLcq9T(m8LKf(z66Nhhx8hNO8hM)vqlNOVw8cIUeVNGyMhuAv5uDDBDHcthOuYYZKjmOGc8ECncAJtrq70R(jkOIHMAhqCThuUNRQW4QREjDbGY1pIR4BEJajUyazQ)WjjBO)WjrcyPt8nKsHdu4gaLzBsiwx41KqUSzGsZgwBhFV1A2gUrR1fqTTlb0gucIlfDEUqz5LZ5)jKLZ5)jyTeWMi(Fyc1b4camU5xDPxwxQ3vM7PExc49tZDGMsFdoL(tRDx3qUciwSpbWZSdSJaoR(voS(FpCyHf4CKwBBY9gg0YC2z8QuQJwsaFtDiX8oOusaO6YrayO5lCVQvP9wl51aFGz2f8n1ALSvNFhdVaeYdHmUoW)im780ctj3pwg(C)yYCvixwY6TYk1Zl3VsqPc7YzaO3WSnFIiAlEc5USbkznNylJDfJt3MFGMSu5zrau0Uz3EU8urgMv8vhqphi0UkWm18zKigdk1Rewm6zGGscAE6w0f7I6Nlqqf(5ciFZSOB1PK640gN6NtMyN6NJnfsXbIcq1sWhRz534OAvzF0BIorVk5evJPX(nXNLEzWefZsjaQiyNXfkwQxB1Ys61wnPGblDU28I1GhfKefxws6fdz6AzTXUfJTQEJRGUuF(csV95PxNHtlgPD1q8o2CKU6yZPmN2fmiCogn)qurY)3itklDszHZlkrlYT7VOFo5bcypY1Qeunzvvs0KXlQNLV4KO4EqWwelVYgJcDy)NjTzThEWUl5ssbkfGiXaCrtohjYAFMA8qNjjF1aheoPc9NFBbusGKd0sPtE5)tI2Ol)FcyVHDbOEuqu(rKWpdkuM0qFHEXzvnXipSy1BKhgQP6W3NpPsN6jKhEcqPIk1nCL0DWVyK71V4PORXtHwg7J)BVPynduw8JJU2eUu5PnUib3dOKvh(wqhN5akHjJusFejoMcH5ymeMQpJwif1G)gPrkwRJryTonUr8d6XhImxln5KLeFdACw4)1YLbeuSv0QTRuqkPtSV)gUPGs9w0vzzy7k5fPU6LDrqRO766MNmcx38OWXLpaY2agvfGljNJGQauIDRI614uJ9SspaknWsncAk3U6OW4CIsIjaTSCtYYQrdhC(s(URFoCsiaHkiDyqiFCC4o6IK()OlcNKuzPvv8dQFAC(raHaIcJ7WtXZIxxnR12rZu(Qy)xgXoQO1s6ibsf0YCWVO7VpF32HxNu6lJZz1EuEI9aEIr5IlIeUR8U4Ci5Qxakg)U89GlH28T8XytcRmOS(EQASC8MyLLSt5nAauAxzcXKOrx52fAC)IPsqzEeZw5R3HF)mIDPgcQFg6P6miRPsk0MqPnSBj7ZGsbunmWZSOVjvt7YA8hOHF8hComJJpxhSaRSRRVUFvJ7)Meucx6wjmNJpahrpmeDt(FN6yIvmqlZH2tY3fT4BilxedSn(6Fc5wc9exhV217ug1JvEbLUn5UqakBwniGUmcKd)s9o6l1jVX2pnz(V9tJ0xrfPpa1hQxaYTi22bfhGTdGzYZ1rCO4M0)PWjmP)tYWg(j6QmWfNfZgvBlYnweu1(rqXc9r1GoBDfqGKRbnOKbn(EizLP4cate2(gPFYqOuFYGhr1iDOlLUyx0QSchzQNtdH9Z9fq)CgTKzqFB26pNcyk38zJHDN8cNLmNVWzr3ONm29hQLk)ZkPAau6UNqxVYMSkKrtLyY5iXvhui9N4e4HDlYdfdOL56D1LV59hxmhmwJQ2BnKAVZQNC0fxkGVOGa8gFWPZvc7Tu8AgJpn5BgFA4BMBLnMMakVmom8GM9d88hqExNQzNckzqJ9LytQr4nzsQRUiPBNU2TtNweNj)36tf17JkJl(XFOGa9i7WeiF1XZ5PGwN3NVCCqxNywYsLwKzbfZH1iJN6u44KtHNzLLrdWQqU(CJVTe0B3aRqA6C4iaHcujNXkIB1Ibox7s)dc30s)dyawA6KNTCpEaLpjDYeHNA8zQd7mPL5zZ)T)f5wrdkAmFBTLRdFI3r8YfuWyT08aKewvr3RHpRaWh0Y8BEro7SovDhB6ugiqJ22R9eLKQckz7Ilbx20vunNWtMBwYSlOL5BgUK9S4QyMntiRenXXJNoELuJ7nRQtOxMRPvT6KUTYnKf0LKo1llVqrGsceng6oIwCdDZ5aGhnLVp1oKOwbkA7mBRemfNXpVtgZfdqyoz5)nnI0Abtm(uJzFsnMkdmgKb2y7fgYYkWIuVYiLsTBjrpGskqOxAlo54DhkPwXy)Awq3)uIbev7jOM7ob2C3s8baDxTEiYfXoo(S1zYSPzsA(GC27uoiN9oLckDyNHzRKnAjB67rngShymyZXwJIERTQ9bLY3eug0H(ozecnWv5p8gguwpByqAUfxG1vxxcPExfq37EzcWes5(eVndgpKgEGh6drHqcw9kqbLN(P6QxyPaTckJX1z(4ZDIAd6LclR6tEVCfal5Z63OHN93CRXAd2JI8CpNz1MIxr0JmtTl8rLpzHpkj5PVQe2XL4IAiF8paTD)PK)McKE85u5VTFTD7)deFCASxnc37nf93gv2ghs3ghI(2pj3UvRPrz1SBXDZU9qfSdxUI2w9J5(zPRHZIGYeTgAqDTS(zPBCZkEJl12KIuduogK2k2hE8oQUPEuYnAoowuQ6T7lktQghtBWXOD9Pwfatn1vmgZA)Q3MOu6REBL57bC)UwI3oDsoKtP1KQAPAezmqPeEkxEN(1IZk1ruKmhHqYm3vmOvro(h(uzX8rHJI(z5cgb)BxcpXoFn4RNpf81z((4XDRAzTvxTAOcQLz5TCCJQzbUEPswJKpbqlhxAxM9ANzqph6PAJNCD2Q4DyNTIUyzE82JuRjPtAipbvGsFV(2ifhXB67lYjZS4VsYTFwOXVQKc(1LGXdkPil2bv6bzRsT0w)S4sxde665YHFM2udlM2yBAuS2wnSaFMmH0LtooAS14ERQIs6Ha7SpECxTrrpYXsm(UWsxTLl2rppDNL2qs)(SZ2quUus(k6nL5vgUmNmc61NGcMFvzY9zLOgbkXLphHl9mvU0ZmMlTUjlHpd04Wv)6Ag7E9JWbe11jhNRM40RB8cAF)cFykImCTYPrhpDDtshJjDMXU98MINqGY59WBaFFyBnYeGXFwHO8NjiktloaSWniPUVetLPEu5XBbukp5uEzOAGpiNySQUjzQJRzSANFSEtz)X3gfXL4lTMg7OAhw8KauwDAvpIpo56toftTHVRWaUb6nj94k4SEgYbsxj)sVTMXK3U8Xf62vq5rYpiDTNIuQCGY9IDG8(x0I3a01ItGWu)LXA3bbTbgtDD57QDtbvWPW1Usbxklh86B)QI89tX5fgmh0UOJjjizpsurZWj4xkbiE9CpIEtqj9CTN1NxnxM)adm)ESc0Oumx5j7cu2yu)f1lpx13ROKNSuPaGk1Gbff4QV69jNZhvD(KUuAZQLIKfix9f3RzhRC(quMD7O26Ll(dOSkfar1PsglJEEIsNACTI0gNWTmfjznKf2QVa(Jk5whuWzEPHuTDqVdd859VCC5u4xoopmujVss8XaFQu(iBt4maLSh5KFqUGaIYJ2DQrn6oxnFn1SOBaMtCAo32JOF7Ju5jKO6QQTo9LkRU(jqD6JTkZkXSXN)259cqlF85FBL5DHrPG01vJ8YWakj9lL3c3lzkHgYAFEd9IP(g0ftDQsibyEUOlolatRpZGZ7lskiixMQ3K5oabIq)E(pmn5pahb2yB8TjVnO(wSlx7IuOsl6P4P6q2U28DdW3Bi7sujwipkVZtthW8Uk6ytFwrMi69KZrVinZ5rOAfH8jfqgZkjE2yu9ThA0Vv1Oh6POTnZtN4vLNefqPZv4)ya9kdJ5A3qLmurWHsjDQ3rUJkGIUjYV3kXMR2huEmGaLkuartWYHnH4hEZVUeivqjTNpaFAVA9ACSA6ACKKB2b0OhCak6btHUhUCXCwLSr9MZv2wHHX1Ezwa0k(p0F)E5hMuqqNLI7SKkuZKZMcqazyIeZ8nxSwIA1UORvpeUwAsrMORF7pRKGYNLwh0ZfyvzN0y8wLoCCyrn)0Ro()CKWSIE8x)iVHai6JqVvaZ84UkBdvkWHGsx)zX3GAqimrSX5QknLBs3VUj6H9B6Cq24qzECxd76MKu8aGgR5ET6njETuL1DgV3hMJgSdgPKNw1fEcRUh90oqxIepRcfcR61jzQt7bKusmnCYYV(Nz5B7)8xULBOMmbGs6vUazmFLlGyNP4YRWn8PsaHsAeZQ(XKIEbu6jaRQ6SnXVsapdk1bGrTqE9XByc3w9DiwLaL4pQ8cH2Dy(OeWymx9bjCUo0nSLua7e59rYniphmGs1oPvqF0vSEqFbBF6VLCSLMENUMzdf9Zr3qrxkhOG60hFn2aQY)xP)p2)lA25SCiyJnmQYOwG5sSxzyH5dFu94h36fxAEdBVk(UuuBnsccbfsq8lAD)HUvEpCtTzvcBZRNXzceMaUu0dK2pvM2GIHC2q(lVJDgjqj0n0MEuxRC)8m(xK4EbkgQyWzvUHnP03AJuC8L6X2PabGMY0voQw7JkpV1QDZA7Usfxu1vp7TEC5NFRhNuKsV0DCjZcxIlQvvHXdk5Ge0Y07FjvFuMvQ)6Apr1MYjoo9cvGbEGqnrB3Qwy(36Mzbi)aZvmOFoPYAOICQxFxHJQ2hCtI5VhKEiPMrdvQaN29YIZpjO41wwUVqGYrdJkwOIvlTDb6l26fqPb9072NRjdbvD)rxvNK7vE0SaLA0eHZSWqnuk)sfO1V8RtkkZLVe0CXgUL3xJA8YPcCCs7Ahk07NEMIRsjZRCrQO0f9(ikTWipftDh3Gmq3XnGMLo(Pi54EUV5j(F4EfWe)H7LsjavMO(E0(YzL2Wum5dkDiQ2xMqTeu3KLcNbuQjnmI1q2EtWtH0gfKl5iOCPUM41LkZguArYtC)(5K5bLK6fRW43QLC9VDHKY3zX)TniLseO0FRd(e(JjxRjqPRhjvIE5IlcgJM)gYh083GCfKWv6iEsOp8m14(Jupj4hc5Q9KaToWAvaHrAJ38)s6L38)Q6ajjsljSKNNjqjlO(buC4XzVN(OkAK5QKfFMRIvHw5YV0P1a5jqUPEP)b5O6LO7yZPt1W(G0dxZedS01C5YC4AUCILVsKc4oKqddl6Yg3U1hP8Dtps5Zu4QYOCv0Jd)Plr93XRQhHIu)MJjZHFZXyNbh0hQ1Qu7XgVRY09Uxe)a15sqNwAobdrn)wrraOu4v57vvLinBCH6BE6fMJVvAS4q3dcWusgHUj9D((MwEz(YatX8WKlVSaoN5YA6k3I0QRCl09bmOuCg8xl9)ri0BP82B2kmWIbatfp2)V!BBF"
+                    local profileData, errorMessage = BBF.OldImportProfile(importString, "auraBlacklist")
+                    if errorMessage then
+                        BBF.Print(L["Print_Error_Importing_Blacklist"] .. " " .. tostring(errorMessage))
+                        return
+                    end
+                    BBF.DeepMergeTables(BetterBlizzFramesDB.auraBlacklist, profileData)
+                    if BBF.auraBlacklistRefresh then
+                        BBF.auraBlacklistRefresh()
+                    end
+                    BBF.RefreshAllAuraFrames()
+                    Settings.OpenToCategory(BBF.aurasCategoryID)
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
@@ -958,16 +949,16 @@ end
 
 BBF.popupBuilders["BBF_CONFIRM_RESET_AURA_SETTINGS"] = function()
     return {
-        text = titleText..L["Popup_Confirm_Reset_Aura_Settings"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            BBF.ResetAuraSettings()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        text = L["Popup_Confirm_Reset_Aura_Settings"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    BBF.ResetAuraSettings()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
@@ -1807,6 +1798,26 @@ local function CreateTooltip(widget, tooltipText, anchor)
     end)
 end
 
+local raidBgSwapHints = {
+    hideOgRaidFrameBg = { other = "changePartyRaidFrameBackgroundColor", text = "Tooltip_Raid_Bg_Custom_Is_On" },
+    changePartyRaidFrameBackgroundColor = { other = "hideOgRaidFrameBg", text = "Tooltip_Raid_Bg_Hide_Is_On" },
+}
+
+local function RaidBgSwapHint(key)
+    local hint = raidBgSwapHints[key]
+    if BetterBlizzFramesDB[key] or not BetterBlizzFramesDB[hint.other] then return end
+    return "\n|cffff8000" .. L[hint.text] .. "|r"
+end
+
+local function SwapRaidBgOnShiftClick(box, otherKey)
+    box:HookScript("OnClick", function(self)
+        if not (self:GetChecked() and IsShiftKeyDown() and BetterBlizzFramesDB[otherKey]) then return end
+        local other = checkboxByOption[otherKey]
+        other:SetChecked(true)
+        other:Click()
+    end)
+end
+
 local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarName, category)
     widget.tooltipTitle = title
     widget.tooltipMainText = mainText
@@ -1896,6 +1907,14 @@ local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarNa
             local reset = "|r"
             local tooltipText = "\n" .. green .. L["Right_Click_More_Settings"] .. reset
             GameTooltip:AddLine(tooltipText, 1, 1, 1, true)
+            GameTooltip:AddLine("\n" .. L["Tip_FrameSort"], 1, 1, 1, true)
+        end
+
+        if raidBgSwapHints[self.dbKey] then
+            local hint = RaidBgSwapHint(self.dbKey)
+            if hint then
+                GameTooltip:AddLine(hint, 1, 1, 1, true)
+            end
         end
 
         if title == L["Change_Party_Frame_Alpha"] then
@@ -2007,10 +2026,9 @@ local function ShowProfileConfirmation(profileName, class, profileFunction, addi
     local color = CLASS_COLORS[class] or "|cffffffff"
     local icon = CLASS_ICONS[class] or "groupfinder-icon-role-leader"
     local profileText = string.format("|A:%s:16:16|a %s%s|r", icon, color, string.format(L["Profile_Label"], profileName))
-    local confirmationText = titleText .. string.format(L["Profile_Confirmation_Text"], profileText, noteText)
+    local confirmationText = string.format(L["Profile_Confirmation_Text"], profileText, noteText)
 
-    BBF.GetPopup("BBF_CONFIRM_PROFILE").text = confirmationText
-    BBF.ShowPopup("BBF_CONFIRM_PROFILE", nil, nil, { func = profileFunction })
+    BBF.ShowPopup("BBF_CONFIRM_PROFILE", { text = confirmationText, func = profileFunction })
 end
 
 function BBF.ShowProfileLink(link)
@@ -2866,47 +2884,53 @@ local lists = { "auraBlacklist", "auraWhitelist" }
 
 for _, listName in ipairs(lists) do
     -- Create static popup dialogs for duplicate confirmations
-    StaticPopupDialogs["BBF_DUPLICATE_NPC_CONFIRM_" .. listName] = {
+    BBF.popupBuilders["BBF_DUPLICATE_NPC_CONFIRM_" .. listName] = function() return {
         text = L["Dialog_Duplicate_Entry"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            local key = BBF[listName .. "EntryToDelete"]
-            BBF[listName .. "EntryToDelete"] = nil
-            deleteEntry(listName, key)
-        end,
-        timeout = 0,
-        whileDead = true,
-    }
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    local key = BBF[listName .. "EntryToDelete"]
+                    BBF[listName .. "EntryToDelete"] = nil
+                    deleteEntry(listName, key)
+                end,
+            },
+            { text = L["No"] },
+        },
+    } end
 
     -- Create static popup dialogs for delete confirmations
-    StaticPopupDialogs["BBF_DELETE_NPC_CONFIRM_" .. listName] = {
+    BBF.popupBuilders["BBF_DELETE_NPC_CONFIRM_" .. listName] = function() return {
         text = L["Dialog_Confirm_Delete"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            local key = BBF[listName .. "EntryToDelete"]
-            BBF[listName .. "EntryToDelete"] = nil
-            deleteEntry(listName, key)
-        end,
-        timeout = 0,
-        whileDead = true,
-    }
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    local key = BBF[listName .. "EntryToDelete"]
+                    BBF[listName .. "EntryToDelete"] = nil
+                    deleteEntry(listName, key)
+                end,
+            },
+            { text = L["No"] },
+        },
+    } end
 end
 
 BBF.popupBuilders["BBF_DUPLICATE_UPDATE_OR_DELETE"] = function()
     return {
         text = L["Dialog_Duplicate_Blacklist"],
-        button1 = L["Update_And_Always_Hide"],
-        button2 = L["Delete_From_Blacklist"],
-        OnAccept = function()
-            BBF["auraBlacklist"](BBF.auraBlacklistEntryToDelete, "auraBlacklist", nil, true)
-        end,
+        buttons = {
+            {
+                text = L["Update_And_Always_Hide"],
+                onClick = function()
+                    BBF["auraBlacklist"](BBF.auraBlacklistEntryToDelete, "auraBlacklist", nil, true)
+                end,
+            },
+            { text = L["Delete_From_Blacklist"] },
+        },
         OnCancel = function()
             deleteEntry("auraBlacklist", BBF.auraBlacklistEntryToDelete)
         end,
-        timeout = 0,
-        whileDead = true,
     }
 end
 
@@ -3001,7 +3025,7 @@ local function addOrUpdateEntry(inputText, listName, addShowMineTag, skipRefresh
                 BBF.ShowPopup("BBF_DUPLICATE_UPDATE_OR_DELETE")
                 BBF.DuplicateWithTag = nil
             else
-                StaticPopup_Show("BBF_DUPLICATE_NPC_CONFIRM_" .. listName)
+                BBF.ShowPopup("BBF_DUPLICATE_NPC_CONFIRM_" .. listName)
             end
         else
             -- Initialize the new entry with appropriate structure
@@ -3230,7 +3254,7 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                     deleteEntry(listName, key)
                 else
                     BBF[listName .. "EntryToDelete"] = key
-                    StaticPopup_Show("BBF_DELETE_NPC_CONFIRM_" .. listName)
+                    BBF.ShowPopup("BBF_DELETE_NPC_CONFIRM_" .. listName)
                 end
             end)
             button.deleteButton = deleteButton
@@ -5575,6 +5599,7 @@ function BBF.OpenBigDebuffsWindow(anchor)
             { key = "bigDebuffsPlayer", label = L["Player"] },
             { key = "bigDebuffsTarget", label = L["Target"] },
             { key = "bigDebuffsFocus", label = L["Focus"] },
+            { key = "bigDebuffsToT", label = L["Target_of_Target"] },
             { key = "bigDebuffsParty", label = L["Big_Debuffs_Default_Party"] },
             { key = "bigDebuffsPet", label = L["Pet"] },
         }, 140, BBF.UpdateBigDebuffsFrames)
@@ -5681,23 +5706,18 @@ function BBF.OpenBigDebuffsWindow(anchor)
             BBF.UpdateBigDebuffsSpellLists()
         end
 
-        StaticPopupDialogs["BBF_BIG_DEBUFFS_DELETE_CONFIRM"] = {
+        BBF.popupBuilders["BBF_BIG_DEBUFFS_DELETE_CONFIRM"] = function() return {
             text = L["Dialog_Confirm_Delete"],
-            button1 = L["Yes"],
-            button2 = L["No"],
-            OnAccept = function(_, data)
-                RemoveSpell(data.listKey, data.spellID)
-            end,
-            OnShow = function(self)
-                self:SetFrameStrata("FULLSCREEN_DIALOG")
-                self:SetFrameLevel(f:GetFrameLevel() + 20)
-            end,
-            OnHide = function(self)
-                self:SetFrameStrata("DIALOG")
-            end,
-            timeout = 0,
-            whileDead = true,
-        }
+            buttons = {
+                {
+                    text = L["Yes"],
+                    onClick = function(_, data)
+                        RemoveSpell(data.listKey, data.spellID)
+                    end,
+                },
+                { text = L["No"] },
+            },
+        } end
 
         local TYPE_ORDER = { bigDebuffsCustomBuffs = 1, bigDebuffsCustomDebuffs = 2 }
 
@@ -5786,7 +5806,7 @@ function BBF.OpenBigDebuffsWindow(anchor)
                     if IsShiftKeyDown() then
                         RemoveSpell(entry.listKey, spellID)
                     else
-                        StaticPopup_Show("BBF_BIG_DEBUFFS_DELETE_CONFIRM", nil, nil, entry)
+                        BBF.ShowPopup("BBF_BIG_DEBUFFS_DELETE_CONFIRM", entry)
                     end
                 end)
                 row:Show()
@@ -5809,24 +5829,14 @@ function BBF.OpenBigDebuffsWindow(anchor)
             BBF.UpdateBigDebuffsSpellLists()
         end
 
-        StaticPopupDialogs["BBF_BIG_DEBUFFS_ADD_SPELL"] = {
-            text = "%s",
-            button1 = L["Buff"],
-            button2 = L["Debuff"],
-            selectCallbackByIndex = true,
-            OnButton1 = function() AddSpell("bigDebuffsCustomBuffs") end,
-            OnButton2 = function() AddSpell("bigDebuffsCustomDebuffs") end,
-            OnShow = function(self)
-                self:SetFrameStrata("FULLSCREEN_DIALOG")
-                self:SetFrameLevel(f:GetFrameLevel() + 20)
-            end,
-            OnHide = function(self)
-                self:SetFrameStrata("DIALOG")
-            end,
-            hideOnEscape = true,
-            timeout = 0,
-            whileDead = true,
-        }
+        BBF.popupBuilders["BBF_BIG_DEBUFFS_ADD_SPELL"] = function(text) return {
+            text = text,
+            width = 380,
+            buttons = {
+                { text = L["Buff"], onClick = function() AddSpell("bigDebuffsCustomBuffs") end },
+                { text = L["Debuff"], onClick = function() AddSpell("bigDebuffsCustomDebuffs") end },
+            },
+        } end
 
         local function ChooseSpellList(spellID, ids)
             pendingID, pendingIDs = spellID, ids
@@ -5835,7 +5845,7 @@ function BBF.OpenBigDebuffsWindow(anchor)
                 AddSpell(harmful and "bigDebuffsCustomDebuffs" or "bigDebuffsCustomBuffs")
                 return
             end
-            StaticPopup_Show("BBF_BIG_DEBUFFS_ADD_SPELL", titleText .. L["Dialog_Big_Debuffs_Add_Spell"] .. "\n\n" .. SpellString(spellID, ids or false))
+            BBF.ShowPopup("BBF_BIG_DEBUFFS_ADD_SPELL", L["Dialog_Big_Debuffs_Add_Spell"] .. "\n\n" .. SpellString(spellID, ids or false))
         end
 
         local function SubmitSpell()
@@ -5881,7 +5891,7 @@ function BBF.OpenBigDebuffsWindow(anchor)
             local db, defaults = BetterBlizzFramesDB, BBF.defaultSettings
             db.bigDebuffsMilliseconds = defaults.bigDebuffsMilliseconds
             db.bigDebuffsHideTimer = defaults.bigDebuffsHideTimer
-            for _, key in ipairs({ "bigDebuffsPlayer", "bigDebuffsTarget", "bigDebuffsFocus", "bigDebuffsParty", "bigDebuffsPet" }) do
+            for _, key in ipairs({ "bigDebuffsPlayer", "bigDebuffsTarget", "bigDebuffsFocus", "bigDebuffsParty", "bigDebuffsPet", "bigDebuffsToT" }) do
                 db[key] = defaults[key]
             end
             db.bigDebuffsInterrupts = defaults.bigDebuffsInterrupts
@@ -6181,26 +6191,11 @@ function BBF.CreateLossOfControlWindow()
     end
     BBF.popupBuilders["BBF_CONFIRM_RESET_LOSS_OF_CONTROL"] = function()
         return {
-            text = titleText..L["Popup_Confirm_Reset_Loss_Of_Control"],
-            button1 = L["Yes"],
-            button2 = L["No"],
-            OnAccept = ResetSettings,
-            OnShow = function(self)
-                self.bbfStrata, self.bbfLevel = self:GetFrameStrata(), self:GetFrameLevel()
-                self:SetFrameStrata("FULLSCREEN_DIALOG")
-                self:SetFrameLevel(f:GetFrameLevel() + 50)
-            end,
-            OnHide = function(self)
-                if self.bbfStrata then
-                    self:SetFrameStrata(self.bbfStrata)
-                    self:SetFrameLevel(self.bbfLevel)
-                    self.bbfStrata, self.bbfLevel = nil, nil
-                end
-            end,
-            timeout = 0,
-            whileDead = true,
-            hideOnEscape = true,
-            preferredIndex = 3,
+            text = L["Popup_Confirm_Reset_Loss_Of_Control"],
+            buttons = {
+                { text = L["Yes"], onClick = ResetSettings },
+                { text = L["No"] },
+            },
         }
     end
     resetButton:SetScript("OnClick", function()
@@ -6381,6 +6376,7 @@ local function guiGeneralTab()
     end)
     CreateTooltip(darkModeUi, L["Tooltip_Dark_Mode"])
 
+    local darkModeSliderPending
     local darkModeOptions = CreateMultiSelectDropdown(L["Dark_Mode_Options"], BetterBlizzFrames, {
         { key = "darkModeUnitFrames", label = L["Dark_Mode_UnitFrames"], tooltip = L["Tooltip_Dark_Mode_UnitFrames_Desc"], onChange = function(value)
             BBF.DarkmodeFrames(true)
@@ -6421,11 +6417,19 @@ local function guiGeneralTab()
         { key = "darkModeNameplateResource", label = L["Nameplate_Resource"], tooltip = L["Dark_Mode_Nameplate_Resource"], onChange = function(value)
             BBF.DarkmodeFrames(true)
         end },
+        { key = "darkModeNameplateBorder", label = L["Nameplate_Border"], tooltip = L["Dark_Mode_Nameplate_Border"], onChange = function(value)
+            BBF.DarkmodeFrames(true)
+        end },
     }, 170, nil, function(rootDescription)
         CreateMenuSlider(rootDescription, L["Dark_Mode_Darkness"], "darkModeColor", 0, 1, 0.01, function()
-            if not BBF.checkCombatAndWarn() then
-                BBF.DarkmodeFrames()
-            end
+            if darkModeSliderPending then return end
+            darkModeSliderPending = true
+            C_Timer.After(0.1, function()
+                darkModeSliderPending = nil
+                if not BBF.checkCombatAndWarn() then
+                    BBF.DarkmodeFrames()
+                end
+            end)
         end, L["Dark_Mode_Value"], L["Tooltip_Dark_Mode_Value_Desc"])
         rootDescription:CreateDivider()
     end)
@@ -6608,10 +6612,6 @@ local function guiGeneralTab()
         BBF.SetCenteredNamesCaller()
     end)
 
-    local hidePlayerAttackIcon = CreateCheckbox("hidePlayerAttackIcon", L["Hide_Attack_Icon"], BetterBlizzFrames, nil, BBF.UpdatePlayerAttackIcon)
-    hidePlayerAttackIcon:SetPoint("LEFT", hidePlayerName.text, "RIGHT", 0, 0)
-    CreateTooltipTwo(hidePlayerAttackIcon, L["Hide_Attack_Icon"] .. " |A:UI-HUD-UnitFrame-Player-CombatIcon:22:22|a", L["Tooltip_Hide_Attack_Icon_Desc"])
-
     -- local hidePlayerMaxHpReduction = CreateCheckbox("hidePlayerMaxHpReduction", "Hide Reduced HP", BetterBlizzFrames, nil, BBF.HideFrames)
     -- hidePlayerMaxHpReduction:SetPoint("LEFT", hidePlayerName.text, "RIGHT", 0, 0)
     -- CreateTooltipTwo(hidePlayerMaxHpReduction, L["Hide_Reduced_HP"], L["Tooltip_Hide_Reduced_HP_Player"])
@@ -6768,7 +6768,7 @@ local function guiGeneralTab()
     hideFullPower:SetPoint("LEFT", hidePlayerRestGlow.text, "RIGHT", 0, 0)
     CreateTooltipTwo(hideFullPower, L["Tooltip_Hide_Full_Mana_FX"] .. " |A:FullAlert-FrameGlow:27:51|a", L["Tooltip_Hide_Full_Mana_FX_Desc"])
 
-    local hideCombatIcon = CreateCheckbox("hideCombatIcon", L["Hide_Combat_Icon"], BetterBlizzFrames, nil, BBF.HideFrames)
+    local hideCombatIcon = CreateCheckbox("hideCombatIcon", L["Hide_Combat_Icon"], BetterBlizzFrames, nil, BBF.UpdatePlayerCombatIcon)
     hideCombatIcon:SetPoint("TOPLEFT", hidePlayerRestGlow, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltip(hideCombatIcon, L["Tooltip_Hide_Combat_Icon"] .. " |A:UI-HUD-UnitFrame-Player-CombatIcon:22:22|a")
 
@@ -6852,6 +6852,10 @@ local function guiGeneralTab()
     partyFrameText:SetText(L["Party_Frame"])
     partyFrameText:SetFont(fontLarge, 16)
     partyFrameText:SetTextColor(1,1,1)
+    local partyFrameTitleHover = CreateFrame("Frame", nil, BetterBlizzFrames)
+    partyFrameTitleHover:SetAllPoints(partyFrameText)
+    partyFrameTitleHover:EnableMouseMotion(true)
+    CreateTooltipTwo(partyFrameTitleHover, L["Party_Frame"], L["Tip_FrameSort"])
     local partyFrameIcon = BetterBlizzFrames:CreateTexture(nil, "ARTWORK")
     partyFrameIcon:SetAtlas("groupfinder-icon-friend")
     partyFrameIcon:SetSize(25, 25)
@@ -6938,8 +6942,12 @@ local function guiGeneralTab()
         local hidePartyRangeIcon = CreateCheckbox("hidePartyRangeIcon", L["Hide_Range_Icon"], partyHideHolder, nil, BBF.HideFrames)
         CreateTooltipTwo(hidePartyRangeIcon, L["Hide_Range_Icon"], L["Tooltip_Hide_Range_Icon"])
 
-        local hideCompactUnitFrameBackground = CreateCheckbox("hideCompactUnitFrameBackground", L["Hide_Bg"], partyHideHolder, nil, BBF.HideCompactUnitFrameBackgrounds)
-        CreateTooltipTwo(hideCompactUnitFrameBackground, L["Hide_Compact_Frame_Backgrounds"], L["Tooltip_Hide_Compact_Frame_Backgrounds"])
+        local hideOgRaidFrameBg = CreateCheckbox("hideOgRaidFrameBg", L["Hide_Background_Texture"], partyHideHolder, nil, BBF.UpdateOgRaidFrameBg)
+        CreateTooltipTwo(hideOgRaidFrameBg, L["Hide_Background_Texture"], L["Tooltip_Hide_Party_RaidFrame_Background_Desc"])
+        SwapRaidBgOnShiftClick(hideOgRaidFrameBg, "changePartyRaidFrameBackgroundColor")
+        hideOgRaidFrameBg.tooltipExtra = function()
+            return RaidBgSwapHint("hideOgRaidFrameBg")
+        end
 
         local hidePartyFrameTitle = CreateCheckbox("hidePartyFrameTitle", L["Hide_CompactPartyFrame_Title"], partyHideHolder, nil, BBF.HideFrames)
         CreateTooltip(hidePartyFrameTitle, L["Tooltip_Hide_CompactPartyFrame_Title"])
@@ -6956,7 +6964,7 @@ local function guiGeneralTab()
         local hidePartyFramesInArena = CreateCheckbox("hidePartyFramesInArena", L["Hide_Party_in_Arena"], partyHideHolder, nil, BBF.HidePartyInArena)
         CreateTooltip(hidePartyFramesInArena, L["Tooltip_Hide_Party_in_Arena_GEX"])
 
-        for _, box in ipairs({ hidePartyNames, hidePartyRoles, hidePartyAggroHighlight, hidePartyRangeIcon, hideCompactUnitFrameBackground, hidePartyFrameTitle, hideRaidGroupTitles, hideRaidFrameContainerBorder, hideRaidFrameManager, hidePartyFramesInArena }) do
+        for _, box in ipairs({ hidePartyNames, hidePartyRoles, hidePartyAggroHighlight, hidePartyRangeIcon, hideOgRaidFrameBg, hidePartyFrameTitle, hideRaidGroupTitles, hideRaidFrameContainerBorder, hideRaidFrameManager, hidePartyFramesInArena }) do
             for i = #checkBoxList, 1, -1 do
                 if checkBoxList[i].checkbox == box then
                     table.remove(checkBoxList, i)
@@ -6964,7 +6972,7 @@ local function guiGeneralTab()
             end
             local label = box.Text:GetText()
             local tooltip = box.tooltipMainText or box.tooltipTitle
-            table.insert(partyHideEntries, { key = box.dbKey, checkbox = box, label = label, tooltipTitle = box.tooltipMainText and box.tooltipTitle or label, tooltip = tooltip })
+            table.insert(partyHideEntries, { key = box.dbKey, checkbox = box, label = label, tooltipTitle = box.tooltipMainText and box.tooltipTitle or label, tooltip = tooltip, tooltipExtra = box.tooltipExtra })
         end
     end
 
@@ -7632,152 +7640,140 @@ local function guiGeneralTab()
         end
         if self:GetChecked() then
             if not BBF.ClassicReloadWindow then
-                local statusText = classicFrames:GetChecked() and ("|cff00ff00"..L["True"].."|r") or ("|cffff0000"..L["False"].."|r")
-                StaticPopupDialogs["BBF_CLASSIC_RELOAD"] = {
-                    text = titleText..string.format(L["Popup_Classic_Frames_Turn"], statusText).."\n\n ",
-                    button1 = L["Reload_UI"],
-                    button2 = L["No"],
-                    OnAccept = function()
-                        BetterBlizzFramesDB.reopenOptions = true
-                        if BBF.ChangesOnReload then
-                            for key, value in pairs(BBF.ChangesOnReload) do
-                                BetterBlizzFramesDB[key] = value
-                                if key == "comboPointLocation" and value ~= nil and not InCombatLockdown() then
-                                    C_CVar.SetCVar("comboPointLocation", value)
-                                end
-                            end
+                local box = CreateFrame("Frame")
+                box:SetSize(320, 86)
+                box:Hide()
+                local function SetupBoxes()
+                    if not box.classicSettings then
+                        BBF.ChangesOnReload = {}
+                        box.cfTextures = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+                        box.cfTextures:SetSize(26, 26)
+                        CreateTooltipTwo(box.cfTextures, L["Use_Classic_Textures"], L["Tooltip_Use_Classic_Textures_Desc"])
+                        box.cfTextures.Text:SetText(L["Classic_Health_Mana_Textures"])
+
+                        box.cfCastbars = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+                        box.cfCastbars:SetSize(26, 26)
+                        CreateTooltipTwo(box.cfCastbars, L["Use_Classic_Castbars"], L["Tooltip_Use_Classic_Castbars_Desc"])
+                        box.cfCastbars.Text:SetText(L["Castbar_Classic"])
+
+                        box.cfComboPoints = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+                        box.cfComboPoints:SetSize(26, 26)
+                        CreateTooltipTwo(box.cfComboPoints, L["Use_Classic_Combo_Points"], L["Tooltip_Use_Classic_Combo_Points_Desc"])
+                        box.cfComboPoints.Text:SetText(L["Classic_Combo_Points"])
+
+                        box.cfHDElite = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+                        box.cfHDElite:SetSize(26, 26)
+                        CreateTooltipTwo(box.cfHDElite, L["Classic_Frames_HD_Elite"], L["Tooltip_Classic_Frames_HD_Elite_Desc"])
+                        box.cfHDElite.Text:SetText(L["HD_Elite_Dragons"])
+
+                        box.cfHDTextures = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+                        box.cfHDTextures:SetSize(26, 26)
+                        CreateTooltipTwo(box.cfHDTextures, L["Classic_Frames_HD_Textures"], L["Tooltip_Classic_Frames_HD_Textures_Desc"])
+                        box.cfHDTextures.Text:SetText(L["HD_Textures_By_Mo"])
+
+                        local firstClick = BetterBlizzFramesDB.classicFramesClicked == nil
+                        BetterBlizzFramesDB.classicFramesClicked = true
+
+                        box.cfCastbars:SetChecked((firstClick and true) or BetterBlizzFramesDB.classicCastbars or false)
+                        box.cfComboPoints:SetChecked(C_CVar.GetCVar("comboPointLocation") == "1" and true or false)
+                        box.cfTextures:SetChecked(BetterBlizzFramesDB.changeUnitFrameHealthbarTexture or false)
+                        box.cfHDElite:SetChecked(BetterBlizzFramesDB.classicFramesHDElite or false)
+                        box.cfHDTextures:SetChecked(BetterBlizzFramesDB.classicFramesHDTextures or false)
+
+                        box.classicSettings = true
+                    end
+
+                    local function CheckBoxes()
+                        local castbarsEnabled = box.cfCastbars:GetChecked()
+                        if castbarsEnabled then
+                            BBF.ChangesOnReload["classicCastbarsParty"] = castbarsEnabled
+                            BBF.ChangesOnReload["classicCastbarsPlayer"] = castbarsEnabled
+                            BBF.ChangesOnReload["classicCastbarsPlayerBorder"] = castbarsEnabled
+                            BBF.ChangesOnReload["classicCastbars"] = castbarsEnabled
+                            BBF.ChangesOnReload["classicCastbarsParty"] = castbarsEnabled
+                            BBF.ChangesOnReload["targetToTXPos"] = -1
+                            BBF.ChangesOnReload["targetToTYPos"] = 17
+                            BBF.ChangesOnReload["focusToTXPos"] = -1
+                            BBF.ChangesOnReload["focusToTYPos"] = 17
+                            BBF.ChangesOnReload["targetToTScale"] = 0.97
+                            BBF.ChangesOnReload["focusToTScale"] = 0.97
+                            BBF.ChangesOnReload["targetCastBarXPos"] = 5
+                            BBF.ChangesOnReload["focusCastBarXPos"] = 5
+                            BBF.ChangesOnReload["targetCastBarWidth"] = 143
+                            BBF.ChangesOnReload["focusCastBarWidth"] = 143
+                            BBF.ChangesOnReload["playerCastBarWidth"] = 205
+                            BBF.ChangesOnReload["playerCastBarHeight"] = 12.5
                         end
-                        C_AddOns.DisableAddOn("ClassicFrames")
-                        ReloadUI()
-                    end,
-                    OnShow = function(self)
-                        local statusText = classicFrames:GetChecked() and ("|cff00ff00"..L["True"].."|r") or ("|cffff0000"..L["False"].."|r")
-                        self.Text:SetText(titleText..string.format(L["Popup_Classic_Frames_Turn"], statusText).."\n\n ")
-                        if not self.classicSettings then
-                            BBF.ChangesOnReload = {}
-                            self.cfTextures = CreateFrame("CheckButton", nil, self, "UICheckButtonTemplate")
-                            self.cfTextures:SetSize(26, 26)
-                            CreateTooltipTwo(self.cfTextures, L["Use_Classic_Textures"], L["Tooltip_Use_Classic_Textures_Desc"])
-                            self.cfTextures.Text:SetText(L["Classic_Health_Mana_Textures"])
 
-                            self.cfCastbars = CreateFrame("CheckButton", nil, self, "UICheckButtonTemplate")
-                            self.cfCastbars:SetSize(26, 26)
-                            CreateTooltipTwo(self.cfCastbars, L["Use_Classic_Castbars"], L["Tooltip_Use_Classic_Castbars_Desc"])
-                            self.cfCastbars.Text:SetText(L["Castbar_Classic"])
+                        local comboPointsEnabled = box.cfComboPoints:GetChecked()
+                        BBF.ChangesOnReload["comboPointLocation"] = comboPointsEnabled and "1" or nil
+                        BBF.ChangesOnReload["enableLegacyComboPoints"] = comboPointsEnabled and true or nil
+                        BBF.ChangesOnReload["legacyCombosTurnedOff"] = comboPointsEnabled and nil or true
 
-                            self.cfComboPoints = CreateFrame("CheckButton", nil, self, "UICheckButtonTemplate")
-                            self.cfComboPoints:SetSize(26, 26)
-                            CreateTooltipTwo(self.cfComboPoints, L["Use_Classic_Combo_Points"], L["Tooltip_Use_Classic_Combo_Points_Desc"])
-                            self.cfComboPoints.Text:SetText(L["Classic_Combo_Points"])
+                        local statusBarsEnabled = box.cfTextures:GetChecked()
+                        BBF.ChangesOnReload["changeUnitFrameHealthbarTexture"] = statusBarsEnabled or false
+                        BBF.ChangesOnReload["changeUnitFrameManabarTexture"] = statusBarsEnabled or false
+                        BBF.ChangesOnReload["unitFrameHealthbarTexture"] = statusBarsEnabled and "Blizzard" or nil
+                        BBF.ChangesOnReload["unitFrameManabarTexture"] = statusBarsEnabled and "Blizzard" or nil
+                        BBF.ChangesOnReload["hidePlayerHealthLossAnim"] = statusBarsEnabled and true or nil
 
-                            self.cfHDElite = CreateFrame("CheckButton", nil, self, "UICheckButtonTemplate")
-                            self.cfHDElite:SetSize(26, 26)
-                            CreateTooltipTwo(self.cfHDElite, L["Classic_Frames_HD_Elite"], L["Tooltip_Classic_Frames_HD_Elite_Desc"])
-                            self.cfHDElite.Text:SetText(L["HD_Elite_Dragons"])
+                        BBF.ChangesOnReload["classicFramesHDElite"] = box.cfHDElite:GetChecked() or false
+                        BBF.ChangesOnReload["classicFramesHDTextures"] = box.cfHDTextures:GetChecked() or false
+                    end
+                    CheckBoxes()
 
-                            self.cfHDTextures = CreateFrame("CheckButton", nil, self, "UICheckButtonTemplate")
-                            self.cfHDTextures:SetSize(26, 26)
-                            CreateTooltipTwo(self.cfHDTextures, L["Classic_Frames_HD_Textures"], L["Tooltip_Classic_Frames_HD_Textures_Desc"])
-                            self.cfHDTextures.Text:SetText(L["HD_Textures_By_Mo"])
-
-                            local firstClick = BetterBlizzFramesDB.classicFramesClicked == nil
-                            BetterBlizzFramesDB.classicFramesClicked = true
-
-                            self.cfCastbars:SetChecked((firstClick and true) or BetterBlizzFramesDB.classicCastbars or false)
-                            self.cfComboPoints:SetChecked(C_CVar.GetCVar("comboPointLocation") == "1" and true or false)
-                            self.cfTextures:SetChecked(BetterBlizzFramesDB.changeUnitFrameHealthbarTexture or false)
-                            self.cfHDElite:SetChecked(BetterBlizzFramesDB.classicFramesHDElite or false)
-                            self.cfHDTextures:SetChecked(BetterBlizzFramesDB.classicFramesHDTextures or false)
-
-                            self.classicSettings = true
-                        end
-
-                        local function CheckBoxes()
-                            local castbarsEnabled = self.cfCastbars:GetChecked()
-                            if castbarsEnabled then
-                                BBF.ChangesOnReload["classicCastbarsParty"] = castbarsEnabled
-                                BBF.ChangesOnReload["classicCastbarsPlayer"] = castbarsEnabled
-                                BBF.ChangesOnReload["classicCastbarsPlayerBorder"] = castbarsEnabled
-                                BBF.ChangesOnReload["classicCastbars"] = castbarsEnabled
-                                BBF.ChangesOnReload["classicCastbarsParty"] = castbarsEnabled
-                                BBF.ChangesOnReload["targetToTXPos"] = -1
-                                BBF.ChangesOnReload["targetToTYPos"] = 17
-                                BBF.ChangesOnReload["focusToTXPos"] = -1
-                                BBF.ChangesOnReload["focusToTYPos"] = 17
-                                BBF.ChangesOnReload["targetToTScale"] = 0.97
-                                BBF.ChangesOnReload["focusToTScale"] = 0.97
-                                BBF.ChangesOnReload["targetCastBarXPos"] = 5
-                                BBF.ChangesOnReload["focusCastBarXPos"] = 5
-                                BBF.ChangesOnReload["targetCastBarWidth"] = 143
-                                BBF.ChangesOnReload["focusCastBarWidth"] = 143
-                                BBF.ChangesOnReload["playerCastBarWidth"] = 205
-                                BBF.ChangesOnReload["playerCastBarHeight"] = 12.5
-                            end
-
-                            local comboPointsEnabled = self.cfComboPoints:GetChecked()
-                            BBF.ChangesOnReload["comboPointLocation"] = comboPointsEnabled and "1" or nil
-                            BBF.ChangesOnReload["enableLegacyComboPoints"] = comboPointsEnabled and true or nil
-                            BBF.ChangesOnReload["legacyCombosTurnedOff"] = comboPointsEnabled and nil or true
-
-                            local statusBarsEnabled = self.cfTextures:GetChecked()
-                            BBF.ChangesOnReload["changeUnitFrameHealthbarTexture"] = statusBarsEnabled or false
-                            BBF.ChangesOnReload["changeUnitFrameManabarTexture"] = statusBarsEnabled or false
-                            BBF.ChangesOnReload["unitFrameHealthbarTexture"] = statusBarsEnabled and "Blizzard" or nil
-                            BBF.ChangesOnReload["unitFrameManabarTexture"] = statusBarsEnabled and "Blizzard" or nil
-                            BBF.ChangesOnReload["hidePlayerHealthLossAnim"] = statusBarsEnabled and true or nil
-
-                            BBF.ChangesOnReload["classicFramesHDElite"] = self.cfHDElite:GetChecked() or false
-                            BBF.ChangesOnReload["classicFramesHDTextures"] = self.cfHDTextures:GetChecked() or false
-                        end
+                    box.cfCastbars:SetScript("OnClick", function()
                         CheckBoxes()
-
-                        self.cfCastbars:SetScript("OnClick", function()
-                            CheckBoxes()
-                        end)
-                        self.cfComboPoints:SetScript("OnClick", function()
-                            CheckBoxes()
-                        end)
-                        self.cfTextures:SetScript("OnClick", function()
-                            CheckBoxes()
-                        end)
-                        self.cfHDElite:SetScript("OnClick", function()
-                            CheckBoxes()
-                        end)
-                        self.cfHDTextures:SetScript("OnClick", function()
-                            CheckBoxes()
-                        end)
-                        self.cfCastbars:SetPoint("BOTTOMLEFT", self.ButtonContainer.Button1, "TOPLEFT", 15, 63)
-                        self.cfComboPoints:SetPoint("TOPLEFT", self.cfCastbars, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
-                        self.cfTextures:SetPoint("TOPLEFT", self.cfComboPoints, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
-                        self.cfHDElite:SetPoint("TOPLEFT", self.cfTextures, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
-                        self.cfTextures:Show()
-                        self.cfHDTextures:SetPoint("LEFT", self.cfHDElite.Text, "RIGHT", 10, 0)
-                        self.cfHDElite:Show()
-                        self.cfHDTextures:Show()
-                    end,
-                    OnHide = function(self)
-                        if self.cfTextures then
-                            self.cfTextures:Hide()
-                        end
-                        if self.cfComboPoints then
-                            self.cfComboPoints:Hide()
-                        end
-                        if self.cfCastbars then
-                            self.cfCastbars:Hide()
-                        end
-                        if self.cfHDElite then
-                            self.cfHDElite:Hide()
-                        end
-                        if self.cfHDTextures then
-                            self.cfHDTextures:Hide()
-                        end
-                    end,
-                    timeout = 0,
-                    whileDead = true,
-                }
+                    end)
+                    box.cfComboPoints:SetScript("OnClick", function()
+                        CheckBoxes()
+                    end)
+                    box.cfTextures:SetScript("OnClick", function()
+                        CheckBoxes()
+                    end)
+                    box.cfHDElite:SetScript("OnClick", function()
+                        CheckBoxes()
+                    end)
+                    box.cfHDTextures:SetScript("OnClick", function()
+                        CheckBoxes()
+                    end)
+                    box.cfCastbars:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+                    box.cfComboPoints:SetPoint("TOPLEFT", box.cfCastbars, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+                    box.cfTextures:SetPoint("TOPLEFT", box.cfComboPoints, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+                    box.cfHDElite:SetPoint("TOPLEFT", box.cfTextures, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+                    box.cfHDTextures:SetPoint("LEFT", box.cfHDElite.Text, "RIGHT", 10, 0)
+                end
+                BBF.popupBuilders["BBF_CLASSIC_RELOAD"] = function()
+                    local statusText = classicFrames:GetChecked() and ("|cff00ff00"..L["True"].."|r") or ("|cffff0000"..L["False"].."|r")
+                    SetupBoxes()
+                    return {
+                        text = string.format(L["Popup_Classic_Frames_Turn"], statusText),
+                        width = 380,
+                        content = box,
+                        buttons = {
+                            {
+                                text = L["Reload_UI"],
+                                onClick = function()
+                                    BetterBlizzFramesDB.reopenOptions = true
+                                    if BBF.ChangesOnReload then
+                                        for key, value in pairs(BBF.ChangesOnReload) do
+                                            BetterBlizzFramesDB[key] = value
+                                            if key == "comboPointLocation" and value ~= nil and not InCombatLockdown() then
+                                                C_CVar.SetCVar("comboPointLocation", value)
+                                            end
+                                        end
+                                    end
+                                    C_AddOns.DisableAddOn("ClassicFrames")
+                                    ReloadUI()
+                                end,
+                            },
+                            { text = L["No"] },
+                        },
+                    }
+                end
                 BBF.ClassicReloadWindow = true
             end
-            StaticPopup_Show("BBF_CLASSIC_RELOAD")
+            BBF.ShowPopup("BBF_CLASSIC_RELOAD")
         else
             local db = BetterBlizzFramesDB
             db.classicCastbarsParty = false
@@ -8961,6 +8957,7 @@ local function guiGeneralTab()
     end)
     BBF.addUnitFrameBgTexture = clrFx.addUnitFrameBgTexture
 
+    SwapRaidBgOnShiftClick(clrFx.changePartyRaidFrameBackgroundColor, "hideOgRaidFrameBg")
     clrFx.changePartyRaidFrameBackgroundColor:HookScript("OnClick", function(self)
         if self:GetChecked() then
             clrFx.partyRaidFrameBackgroundHealthColor:SetAlpha(1)
@@ -8972,6 +8969,7 @@ local function guiGeneralTab()
             clrFx.raidFrameBgTexture:SetEnabled(false)
         end
         BBF.SetCompactUnitFramesBackground()
+        BBF.UpdateOgRaidFrameBg()
         BBF.UpdateFrames()
         BBF.UpdateCustomTextures()
 
@@ -12133,10 +12131,12 @@ local function guiFrameLook()
         manaColor:SetPoint("LEFT", healthColor, "RIGHT", 30, 0)
         CreateTooltipTwo(manaColor, L["Party_Raid_Mana_Bar_Background_Color"], L["Tooltip_Color_Picker_Desc"])
 
+        SwapRaidBgOnShiftClick(changePartyRaidFrameBackgroundColor, "hideOgRaidFrameBg")
         changePartyRaidFrameBackgroundColor:HookScript("OnClick", function(self)
             local alpha = self:GetChecked() and 1 or 0.5
             BBF.UpdateCustomTextures()
             BBF.SetCompactUnitFramesBackground()
+            BBF.UpdateOgRaidFrameBg()
             BBF.UpdateFrames()
 
             if BBF.changePartyRaidFrameBackgroundColor then
@@ -12155,7 +12155,6 @@ local function guiFrameLook()
                 end
             end
 
-            ReloadWhenOff(self)
         end)
         BBF.changePartyRaidFrameBackgroundColorTexture = changePartyRaidFrameBackgroundColor
         BBF.raidFrameBgTextureDropdown = raidFrameBgTexture
@@ -14306,16 +14305,12 @@ local function guiMisc()
         BBF.ShowPopup("BBF_CONFIRM_RELOAD")
     end)
 
-    local hideOgRaidFrameBg = CreateCheckbox("hideOgRaidFrameBg", L["Hide_Party_RaidFrame_Background"], contentFrame, nil, BBF.HideFrames)
-    hideOgRaidFrameBg:SetPoint("TOPLEFT", hideAllAbsorbGlow, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
-    CreateTooltipTwo(hideOgRaidFrameBg, L["Hide_Party_RaidFrame_Background"], L["Tooltip_Hide_Party_RaidFrame_Background_Desc"])
-
     local hideUnitFramePlayerMana = CreateCheckbox("hideUnitFramePlayerMana", L["Hide_PlayerFrame_Mana"], contentFrame, nil, function()
         BBF.UpdateNoPortraitManaVisibility()
         BBF.UpdateBigPlayerHealthbar()
         BBF.UpdatePixelBorderLayout()
     end)
-    hideUnitFramePlayerMana:SetPoint("TOPLEFT", hideOgRaidFrameBg, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    hideUnitFramePlayerMana:SetPoint("TOPLEFT", hideAllAbsorbGlow, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hideUnitFramePlayerMana, L["Hide_PlayerFrame_Mana"], L["Tooltip_Hide_Player_Manabar_Desc"])
 
     local hideAllManabarText = CreateCheckbox("hideAllManabarText", L["Hide_All_Manabar_Text"], contentFrame, nil, BBF.HideFrames)
@@ -15170,7 +15165,7 @@ local function guiCustomCode()
     local function showSavePrompt()
         if unsavedChanges and not promptShown then
             promptShown = true
-            StaticPopup_Show("UNSAVED_CHANGES_PROMPT")
+            BBF.ShowPopup("UNSAVED_CHANGES_PROMPT")
         end
     end
 
@@ -15183,19 +15178,23 @@ local function guiCustomCode()
         end
     end)
 
-    StaticPopupDialogs["UNSAVED_CHANGES_PROMPT"] = {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames \n\n"..L["Dialog_Unsaved_Changes"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            BetterBlizzFramesDB.customCode = codeEditBox:GetText()
-            unsavedChanges = false
-            codeEditBox:ClearFocus()
-            BBF.Print(customCodeSaved)
-            if BetterBlizzFramesDB.reopenOptions then
-                ReloadUI()
-            end
-        end,
+    BBF.popupBuilders["UNSAVED_CHANGES_PROMPT"] = function() return {
+        text = L["Dialog_Unsaved_Changes"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    BetterBlizzFramesDB.customCode = codeEditBox:GetText()
+                    unsavedChanges = false
+                    codeEditBox:ClearFocus()
+                    BBF.Print(customCodeSaved)
+                    if BetterBlizzFramesDB.reopenOptions then
+                        ReloadUI()
+                    end
+                end,
+            },
+            { text = L["No"] },
+        },
         OnCancel = function()
             unsavedChanges = false
             codeEditBox:ClearFocus()
@@ -15203,9 +15202,7 @@ local function guiCustomCode()
                 ReloadUI()
             end
         end,
-        timeout = 0,
-        whileDead = true,
-    }
+    } end
 
     local reloadUiButton = CreateFrame("Button", nil, guiCustomCode, "UIPanelButtonTemplate")
     reloadUiButton:SetText(L["Reload_UI"])
@@ -15488,9 +15485,8 @@ function BBF.CreateIntroMessageWindow()
         local color = CLASS_COLORS[class] or "|cffffffff"
         local icon = CLASS_ICONS[class] or "groupfinder-icon-role-leader"
         local profileText = string.format("|A:%s:16:16|a %s%s|r", icon, color, string.format(L["Profile_Label"], profileName))
-        local confirmationText = titleText .. string.format(L["Profile_Confirmation_Text_Intro"], profileText, noteText)
-        BBF.GetPopup("BBF_CONFIRM_PROFILE").text = confirmationText
-        BBF.ShowPopup("BBF_CONFIRM_PROFILE", nil, nil, { func = profileFunction })
+        local confirmationText = string.format(L["Profile_Confirmation_Text_Intro"], profileText, noteText)
+        BBF.ShowPopup("BBF_CONFIRM_PROFILE", { text = confirmationText, func = profileFunction })
     end
 
     local starterButton = CreateClassButton(BBF.IntroMessageWindow, "STARTER", L["Starter"], nil, function()

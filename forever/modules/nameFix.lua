@@ -79,6 +79,7 @@ local function OCDTweaksOn()
 end
 local playerFrameOCDTextureBypass
 local hidePlayerName
+local showPlayerSecondName
 local hidePetName
 local isAddonLoaded = C_AddOns.IsAddOnLoaded
 local changeUnitFrameFont
@@ -162,6 +163,7 @@ function BBF.UpdateUserTargetSettings()
     playerFrameOCD = OCDTweaksOn() and not BetterBlizzFramesDB.playerFrameOCDTextureBypass
     playerFrameOCDTextureBypass = BetterBlizzFramesDB.playerFrameOCDTextureBypass
     hidePlayerName = BetterBlizzFramesDB.hidePlayerName
+    showPlayerSecondName = BetterBlizzFramesDB.showPlayerSecondName
     hidePetName = BetterBlizzFramesDB.hidePetName
     changeUnitFrameFont = BetterBlizzFramesDB.changeUnitFrameFont
     changePartyFrameFont = BetterBlizzFramesDB.changePartyFrameFont
@@ -2220,8 +2222,10 @@ local function PlayerFrameNameChanges(frame)
                 frame.bbfName.recolored = nil
             end
         end
+    elseif showPlayerSecondName then
+        frame.bbfName:SetText(GetUnitName(unit))
     elseif removeRealmNames then
-        frame.bbfName:SetText(SelfNameText(unit))
+        frame.bbfName:SetText(RegionalUniqueNamesEnabled() and NameUtil.GetUnitFirstName(unit) or GetUnitName(unit))
     else
         frame.bbfName:SetText(frame.name:GetText())
     end

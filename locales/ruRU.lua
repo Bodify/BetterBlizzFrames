@@ -120,6 +120,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Темный режим для рам�
 L["Dark_Mode_Elite_Texture"] = "Темный режим: элитная текстура"
 L["Dark_Mode_Minimap"] = "Темный режим для миникарты"
 L["Dark_Mode_Nameplate_Resource"] = "Темный режим для ресурса на индикаторе здоровья (приемы серии и т. п.)\n\n(Если вы используете эту же функцию в BBP,\nприоритет будет у нее)"
+L["Dark_Mode_Nameplate_Border"] = "Темный режим для рамки индикатора здоровья.\n\nЦвета рамки BBP имеют приоритет."
 L["Dark_Mode_Objectives"] = "Темный режим: задачи"
 L["Dark_Mode_Tooltip"] = "Темный режим: подсказка"
 L["Dark_Mode_Value"] = "Степень затемнения"
@@ -719,6 +720,7 @@ L["Minimap"] = "Миникарта"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Ресурс на индикаторе здоровья"
+L["Nameplate_Border"] = "Рамка индикатора здоровья"
 
 ---------------------------------------
 -- Import & Export
@@ -871,7 +873,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Скрывает текст КД на
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "Эта настройка будет перезаписана OmniCC, если не создать для этого правило."
 L["Tooltip_Hide_Chat_Background"] = "Скрывает фон и вкладки чата, кроме как при наведении."
 L["Tooltip_Hide_Chat_Buttons"] = "Скрывает кнопки чата. Они по-прежнему видны при наведении."
-L["Tooltip_Hide_Combat_Icon"] = "Скрывает значок боя в правом нижнем углу рамки игрока.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Скрывает значок боя/атаки в правом нижнем углу портрета рамки игрока.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Скрывает толстую рамку вокруг всех участников рейдовых рамок.\n\nПримечание: для этого в настройках Blizzard для рейдовых рамок должна быть включена \"Рамка\", иначе это ничего не делает.\n\nТак можно оставить \"Рамку\" включенной в настройках Blizzard для тонкой рамки вокруг каждого участника группы, но убрать толстую рамку вокруг всех."
 L["Tooltip_Hide_Corner_Icon"] = "Скрывает угловой значок на рамке игрока.\n"
 L["Tooltip_Hide_Dragon"] = "Скрывает текстуру элитного дракона у цели и фокуса"
@@ -1009,6 +1011,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Скрывает фон с�
 L["Tooltip_New_Role_Icons_Desc"] = "Заменяет значки ролей группы на более современные."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Включает пиксельную рамку на рамках группы и рейда, убирает исходную текстуру фона и заменяет ее выбранной в разделе «Шрифты и текстуры»."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Пиксельная рамка на рейдовых рамках"
+L["Tip_FrameSort"] = "Совет: чтобы переставить участников группы или добавить между ними отступ, установите аддон FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Правый клик, чтобы переключить сплошной фон (больше никогда не будет затеняться, как раньше)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Немного приближает значки на панели команд."
 
@@ -1174,8 +1177,9 @@ L["Hide_Leader_Icon"] = "Без значка лидера"
 L["Hide_Max_Level_Text"] = "Скрыть текст максимального уровня"
 L["Hide_Mana_Feedback"] = "Скрыть отклик маны"
 L["Hide_Names"] = "Скрыть имена"
-L["Hide_Attack_Icon"] = "Скрыть значок атаки"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Скрывает значок мечей боя на рамке игрока."
+L["Hide_Name"] = "Скрыть имя"
+L["Show_Second_Name"] = "Показывать второе имя"
+L["Tooltip_Show_Second_Name"] = "Всегда показывать второе имя, несмотря на другие настройки Blizzard или BBF."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Скрыть значок престижа/чести и PvP"
 L["Hide_Prestige_Badge"] = "Скрыть значок престижа"
 L["Hide_PvP_Icon"] = "Скрыть значок PvP"
@@ -1482,7 +1486,6 @@ L["Disable_Castbar_Movement"] = "Откл. перемещение полос"
 L["Disable_Castbar_Tweaks"] = "Откл. правки полос"
 L["Hide_All_Absorb_Glow"] = "Скрыть все свечение поглощения"
 L["Hide_Default_PartyFrames_Mana"] = "Скрыть ману на стандартных рамках группы"
-L["Hide_Party_RaidFrame_Background"] = "Скрыть фон рамок группы/рейда"
 L["New_Role_Icons"] = "Новый вид ролей"
 L["Better_Target_Highlight"] = "Улучшенная подсветка цели"
 L["Tooltip_Better_Target_Highlight"] = "Улучшает подсветку выбранной цели на рамках группы в стиле рейда более заметной и настраиваемой текстурой.\n\n|cff32f795Правый клик, чтобы настроить цвет и текстуру.|r"
@@ -1544,9 +1547,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "Очередь в подземелье
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "Скрыть фон"
-L["Hide_Compact_Frame_Backgrounds"] = "Скрыть фон компактных рамок"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Скрывает текстуры фона на рамках группы и рейда."
+L["Hide_Background_Texture"] = "Скрыть текстуру фона"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "Включена своя текстура фона. Shift-клик, чтобы отключить её и использовать это."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Включено «Скрыть текстуру фона». Shift-клик, чтобы отключить его и использовать это."
+L["Print_Raid_Bg_Conflict"] = "Рамки группы/рейда: включена своя текстура фона, поэтому «Скрыть текстуру фона» игнорируется."
 L["Custom_Color_Health_Mana"] = "Свой цвет здоровья/маны"
 L["Custom_Colors"] = "Свои цвета"
 L["Tooltip_Custom_Colors_Desc"] = "Включает свои цвета для полос здоровья и маны."

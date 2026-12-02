@@ -116,6 +116,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Dark mode for Player, Target, Focus an
 L["Dark_Mode_Elite_Texture"] = "Dark Mode Elite Texture"
 L["Dark_Mode_Minimap"] = "Dark mode for Minimap"
 L["Dark_Mode_Nameplate_Resource"] = "Dark mode for nameplate resource (Combopoints etc)\n\n(If you are using this same feature in BBP\nthat one will be prioritized)"
+L["Dark_Mode_Nameplate_Border"] = "Dark mode for the nameplate border.\n\nBBP border colors take priority."
 L["Dark_Mode_Objectives"] = "Dark Mode Objectives"
 L["Dark_Mode_Tooltip"] = "Dark Mode Tooltip"
 L["Dark_Mode_Value"] = "Dark Mode Value"
@@ -715,6 +716,7 @@ L["Minimap"] = "Minimap"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Nameplate Resource"
+L["Nameplate_Border"] = "Nameplate Border"
 
 ---------------------------------------
 -- Import & Export
@@ -867,7 +869,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Hide the cd text on the new cooldown 
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "This setting will get overwritten by OmniCC unless you make a rule for it."
 L["Tooltip_Hide_Chat_Background"] = "Hide the chat background and tabs unless mouseover."
 L["Tooltip_Hide_Chat_Buttons"] = "Hide the chat buttons. Can still be shown with mouseover."
-L["Tooltip_Hide_Combat_Icon"] = "Hide the combat icon in the bottom right corner of the PlayerFrame.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Hide the combat/attack icon in the bottom right corner of the PlayerFrame portrait.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Hide the thick Border around all the raid frame members.\n\nNote: This needs to have \"Border\" enabled in Blizzard settings for RaidFrames otherwise it does nothing.\n\nThis lets you keep \"Border\" enabled in Blizzard settings for a thin border around each party member but removes the thick one surrounding all of them."
 L["Tooltip_Hide_Corner_Icon"] = "Hide corner icon on PlayerFrame.\n"
 L["Tooltip_Hide_Dragon"] = "Hide Elite Dragon texture on Target & Focus"
@@ -1005,6 +1007,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Hide the background on the 
 L["Tooltip_New_Role_Icons_Desc"] = "Replace the party role icons with the more modern ones."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Enables pixel border on Party and RaidFrames and also removes original background texture and replaces it with the selected one in Font & Textures."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Pixel Border on RaidFrames"
+L["Tip_FrameSort"] = "Tip: If you want to re-organize party members or add gap between each member get the addon FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Right-click to toggle solid background (will never get faded like it used to)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Zoom in on the icons on the action bar icons a little."
 
@@ -1170,8 +1173,9 @@ L["Hide_Leader_Icon"] = "Hide Leader Icon"
 L["Hide_Max_Level_Text"] = "Hide Max Level Text"
 L["Hide_Mana_Feedback"] = "Hide Mana Feedback"
 L["Hide_Names"] = "Hide Names"
-L["Hide_Attack_Icon"] = "Hide Attack Icon"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Hide the combat swords icon on PlayerFrame."
+L["Hide_Name"] = "Hide Name"
+L["Show_Second_Name"] = "Show Second Name"
+L["Tooltip_Show_Second_Name"] = "Force show second name despite other Blizzard or BBF settings."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Hide Prestige/Honor Badge & PvP Icon"
 L["Hide_Prestige_Badge"] = "Hide Prestige Badge"
 L["Hide_PvP_Icon"] = "Hide PvP Icon"
@@ -1478,7 +1482,6 @@ L["Disable_Castbar_Movement"] = "Disable Castbar Movement"
 L["Disable_Castbar_Tweaks"] = "Disable Castbar Tweaks"
 L["Hide_All_Absorb_Glow"] = "Hide All Absorb Glow"
 L["Hide_Default_PartyFrames_Mana"] = "Hide Default PartyFrames Mana"
-L["Hide_Party_RaidFrame_Background"] = "Hide Party/RaidFrame Background"
 L["New_Role_Icons"] = "New Role Icons"
 L["Better_Target_Highlight"] = "Better Target Highlight"
 L["Tooltip_Better_Target_Highlight"] = "Improves the target selection highlight on raid-style party frames with a more visible and customizable texture.\n\n|cff32f795Right-click to adjust color and texture.|r"
@@ -1540,9 +1543,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "Dungeon queue popped, but time could n
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "Hide Bg"
-L["Hide_Compact_Frame_Backgrounds"] = "Hide Compact Frame Backgrounds"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Hide the background textures on Party and Raid frames."
+L["Hide_Background_Texture"] = "Hide Background Texture"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "Custom background texture is on. Shift-click to turn it off and use this instead."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Hide Background Texture is on. Shift-click to turn it off and use this instead."
+L["Print_Raid_Bg_Conflict"] = "Party/raid frames: custom background texture is on, so Hide Background Texture is ignored."
 L["Custom_Color_Health_Mana"] = "Custom Color Health/Mana"
 L["Custom_Colors"] = "Custom Colors"
 L["Tooltip_Custom_Colors_Desc"] = "Enable custom colors for Health and Mana bars."

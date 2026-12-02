@@ -120,6 +120,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Modo oscuro para los marcos de jugador
 L["Dark_Mode_Elite_Texture"] = "Modo oscuro: textura de élite"
 L["Dark_Mode_Minimap"] = "Modo oscuro para el minimapa"
 L["Dark_Mode_Nameplate_Resource"] = "Modo oscuro para el recurso de la placa de nombre (puntos de combo, etc.)\n\n(Si usas esta misma función en BBP,\nesa tendrá prioridad)"
+L["Dark_Mode_Nameplate_Border"] = "Modo oscuro para el borde de la placa de nombre.\n\nLos colores de borde de BBP tienen prioridad."
 L["Dark_Mode_Objectives"] = "Modo oscuro: objetivos"
 L["Dark_Mode_Tooltip"] = "Modo oscuro: tooltip"
 L["Dark_Mode_Value"] = "Valor del modo oscuro"
@@ -719,6 +720,7 @@ L["Minimap"] = "Minimapa"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Recurso en placa de nombre"
+L["Nameplate_Border"] = "Borde de placa de nombre"
 
 ---------------------------------------
 -- Import & Export
@@ -871,7 +873,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Oculta el texto de TdR en la nueva es
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "OmniCC sobrescribirá esta opción a menos que crees una regla para ello."
 L["Tooltip_Hide_Chat_Background"] = "Oculta el fondo y las pestañas del chat salvo al pasar el ratón."
 L["Tooltip_Hide_Chat_Buttons"] = "Oculta los botones del chat. Se siguen mostrando al pasar el ratón."
-L["Tooltip_Hide_Combat_Icon"] = "Oculta el icono de combate de la esquina inferior derecha del marco de jugador.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Oculta el icono de combate/ataque de la esquina inferior derecha del retrato del marco de jugador.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Oculta el borde grueso alrededor de todos los miembros del marco de banda.\n\nNota: Necesita tener \"Borde\" activado en las opciones de Blizzard para los marcos de banda; si no, no hace nada.\n\nAsí puedes mantener \"Borde\" activado en las opciones de Blizzard para tener un borde fino alrededor de cada miembro del grupo, pero quitando el grueso que los rodea a todos."
 L["Tooltip_Hide_Corner_Icon"] = "Oculta el icono de la esquina del marco de jugador.\n"
 L["Tooltip_Hide_Dragon"] = "Oculta la textura de dragón de élite en objetivo y foco"
@@ -1009,6 +1011,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Oculta el fondo de los marc
 L["Tooltip_New_Role_Icons_Desc"] = "Sustituye los iconos de rol del grupo por otros más modernos."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Activa el borde de píxel en los marcos de grupo y banda, quita la textura de fondo original y la sustituye por la seleccionada en Fuente y textura."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Borde de píxel en marcos de banda"
+L["Tip_FrameSort"] = "Consejo: Si quieres reorganizar a los miembros del grupo o añadir espacio entre ellos, ¡consigue el addon FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Clic derecho para alternar el fondo sólido (nunca se atenuará como antes)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Amplía un poco los iconos de la barra de acción."
 
@@ -1174,8 +1177,9 @@ L["Hide_Leader_Icon"] = "Ocultar icono de líder"
 L["Hide_Max_Level_Text"] = "Ocultar texto de nivel máximo"
 L["Hide_Mana_Feedback"] = "Ocultar respuesta de maná"
 L["Hide_Names"] = "Ocultar nombres"
-L["Hide_Attack_Icon"] = "Ocultar icono de ataque"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Oculta el icono de espadas de combate del marco de jugador."
+L["Hide_Name"] = "Ocultar nombre"
+L["Show_Second_Name"] = "Mostrar segundo nombre"
+L["Tooltip_Show_Second_Name"] = "Fuerza el segundo nombre pese a otros ajustes de Blizzard o BBF."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Ocultar insignia de prestigio/honor e icono JcJ"
 L["Hide_Prestige_Badge"] = "Ocultar insignia de prestigio"
 L["Hide_PvP_Icon"] = "Ocultar icono JcJ"
@@ -1482,7 +1486,6 @@ L["Disable_Castbar_Movement"] = "Desactivar movimiento de la barra de lanzamient
 L["Disable_Castbar_Tweaks"] = "Desactivar ajustes de la barra de lanzamiento"
 L["Hide_All_Absorb_Glow"] = "Ocultar todo el brillo de absorción"
 L["Hide_Default_PartyFrames_Mana"] = "Ocultar maná de los marcos de grupo predeterminados"
-L["Hide_Party_RaidFrame_Background"] = "Ocultar fondo de marcos de grupo/banda"
 L["New_Role_Icons"] = "Nuevos iconos de rol"
 L["Better_Target_Highlight"] = "Mejor resaltado de objetivo"
 L["Tooltip_Better_Target_Highlight"] = "Mejora el resaltado de selección de objetivo en los marcos de grupo de estilo banda con una textura más visible y personalizable.\n\n|cff32f795Clic derecho para ajustar color y textura.|r"
@@ -1544,9 +1547,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "La cola de mazmorra ha saltado, pero n
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "Ocultar fondo"
-L["Hide_Compact_Frame_Backgrounds"] = "Ocultar fondos de marcos compactos"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Oculta las texturas de fondo de los marcos de grupo y banda."
+L["Hide_Background_Texture"] = "Ocultar textura de fondo"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "La textura de fondo personalizada está activa. Mayús-clic para desactivarla y usar esto en su lugar."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Ocultar textura de fondo está activo. Mayús-clic para desactivarlo y usar esto en su lugar."
+L["Print_Raid_Bg_Conflict"] = "Marcos de grupo/banda: la textura de fondo personalizada está activa, así que se ignora Ocultar textura de fondo."
 L["Custom_Color_Health_Mana"] = "Color personalizado de salud/maná"
 L["Custom_Colors"] = "Colores personalizados"
 L["Tooltip_Custom_Colors_Desc"] = "Activa colores personalizados para las barras de salud y maná."

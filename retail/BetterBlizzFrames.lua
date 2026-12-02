@@ -500,6 +500,7 @@ local defaultSettings = {
     bigDebuffsFocus = true,
     bigDebuffsParty = true,
     bigDebuffsPet = true,
+    bigDebuffsToT = false,
     addCooldownFramePlayerAuras = false,
     customImportantAuraSorting = true,
     customLargeSmallAuraSorting = true,
@@ -812,6 +813,16 @@ local function InitializeSavedVariables()
     end
     BetterBlizzFramesDB.hideExpAndHonorBar = nil
 
+    if BetterBlizzFramesDB.hidePlayerAttackIcon then
+        BetterBlizzFramesDB.hideCombatIcon = true
+    end
+    BetterBlizzFramesDB.hidePlayerAttackIcon = nil
+
+    if BetterBlizzFramesDB.hideCompactUnitFrameBackground then
+        BetterBlizzFramesDB.hideOgRaidFrameBg = true
+    end
+    BetterBlizzFramesDB.hideCompactUnitFrameBackground = nil
+
     if BetterBlizzFramesDB.bigPlayerHealthbar ~= nil then
         if BetterBlizzFramesDB.bigPlayerHealthbar then
             BetterBlizzFramesDB.bigHealthbars = true
@@ -914,11 +925,9 @@ end
 BBF.popupBuilders["BBF_COMBAT_WARNING"] = function()
     return {
         text = L["Popup_Combat_Warning"],
-        button1 = L["Yes"],
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        buttons = {
+            { text = L["Yes"] },
+        },
     }
 end
 
@@ -930,16 +939,16 @@ end
 
 BBF.popupBuilders["CONFIRM_RESET_BETTERBLIZZFRAMESDB"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames: \n\n" .. L["Popup_Confirm_Reset"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            ResetBBF()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        text = L["Popup_Confirm_Reset"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    ResetBBF()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
@@ -2776,6 +2785,19 @@ function BBF.ArenaOptimizer(disable, noPrint)
     end
 end
 
+local function KeepTextureSolid(texture)
+    if not texture then return end
+    texture:SetIgnoreParentAlpha(true)
+    texture:SetAlpha(1)
+end
+
+local function KeepRangeBackgroundSolid(frame)
+    if not BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then return end
+    KeepTextureSolid(frame.background)
+    KeepTextureSolid(frame.bbfHealthBackground)
+    KeepTextureSolid(frame.bbfManaBackground)
+end
+
 function BBF.HookAndUpdatePartyFrameRangeAlpha(toggle)
     if not BetterBlizzFramesDB.changePartyFrameRangeAlpha then return end
     local function UpdateRangeAlpha(frame)
@@ -2784,18 +2806,12 @@ function BBF.HookAndUpdatePartyFrameRangeAlpha(toggle)
         if frame:IsForbidden() or string.match(frame.displayedUnit, "nameplate") then return end
         if (not IsInGroup() and not IsInRaid()) and frame.displayedUnit == "player" then
             frame:SetAlpha(1)
-            if frame.background and BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then
-                frame.background:SetIgnoreParentAlpha(true)
-                frame.background:SetAlpha(1)
-            end
+            KeepRangeBackgroundSolid(frame)
             return
         end
         local inRange = UnitInRange(frame.displayedUnit)
         frame:SetAlphaFromBoolean(inRange, 1, BetterBlizzFramesDB.partyFrameRangeAlpha or 0.55)
-        if frame.background and BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then
-            frame.background:SetIgnoreParentAlpha(true)
-            frame.background:SetAlpha(1)
-        end
+        KeepRangeBackgroundSolid(frame)
     end
     if toggle then
         for i = 1, 5 do
@@ -6435,6 +6451,10 @@ First:SetScript("OnEvent", function(_, event, addonName)
         if BetterBlizzFramesDB.enableLoCFrame == nil and (BetterBlizzFramesDB.hideLossOfControlFrameBg or BetterBlizzFramesDB.hideLossOfControlFrameLines) then
             BetterBlizzFramesDB.enableLoCFrame = true
             BBF.locTweaksMigrated = true
+        end
+
+        if BetterBlizzFramesDB.hideOgRaidFrameBg and BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor then
+            BBF.Print(L["Print_Raid_Bg_Conflict"])
         end
 
         if not BetterBlizzFramesDB.updatePopup220 then

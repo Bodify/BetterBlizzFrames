@@ -2992,7 +2992,7 @@ end
 function BBF.CheckPrdAuraClash()
     if not BBF.PrdAurasWanted() then return end
     if not (BBP and BBP.PrdAurasActive and BBP.PrdAurasActive()) then return end
-    if StaticPopup_Visible("BB_PRD_AURAS_CLASH") then return end
+    if BBF.BBG.IsPopupShown("BB_PRD_AURAS_CLASH") or (BBP and BBP.BBG and BBP.BBG.IsPopupShown("BB_PRD_AURAS_CLASH")) then return end
     BBF.ShowPopup("BB_PRD_AURAS_CLASH")
 end
 

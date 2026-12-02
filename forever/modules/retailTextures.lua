@@ -79,7 +79,7 @@ BBF.RetailArtCoords = {
 BBF.RetailSlots = {
     ["Player"] = { scale = 2, width = 198, height = 71, health = { 68, 26, 124, 20 }, mana = { 68, 47, 124, 10 }, masks = { health = "base\\Player-HM", mana = "base\\Player-MM" } },
     ["Player-ClassResource"] = { scale = 2, width = 198, height = 74, health = { 68, 26, 124, 20 }, mana = { 68, 47, 124, 10 }, power = { 63.5, 58, 128.5, 10 }, masks = { health = "base\\Player-ClassResource-HM", mana = "base\\Player-ClassResource-MM", power = "base\\Player-ClassResource-PM" } },
-    ["Target"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 126, 20 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "base\\Target-HM", healthF = "base\\Target-HMF", mana = "base\\Target-MM", manaF = "base\\Target-MMF" } },
+    ["Target"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 127, 20 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "base\\Target-HM", healthF = "base\\Target-HMF", mana = "base\\Target-MM", manaF = "base\\Target-MMF" } },
     ["Target-MinusMob"] = { scale = 2, width = 192, height = 67, health = { 3, 23, 123.5, 11.5 }, mana = { 3, 35.5, 125.5, 10 }, masks = { health = "base\\Target-MinusMob-HM", healthF = "base\\Target-MinusMob-HMF", mana = "base\\Target-MinusMob-MM", manaF = "base\\Target-MinusMob-MMF" } },
     ["ToT"] = { scale = 2, width = 120, height = 49, health = { 44, 16.5, 70, 10 }, mana = { 40.5, 27.5, 73.5, 7 }, masks = { health = "base\\ToT-HM", mana = "base\\ToT-MM" } },
     ["Party"] = { scale = 1, width = 120, height = 49, health = { 44, 17, 69, 10 }, mana = { 41, 28, 72, 7 }, masks = { health = "base\\Party-HM", mana = "base\\ToT-MM" } },
@@ -116,10 +116,10 @@ BBF.RetailSlots = {
 BBF.PrepatchSlots = {
     ["Player"] = { scale = 2, width = 198, height = 71, health = { 68, 26, 124, 20 }, mana = { 68, 47, 124, 10 }, masks = { health = "retail:base\\Player-HM", mana = "retail:base\\Player-MM" } },
     ["Player-ClassResource"] = { scale = 2, width = 198, height = 74, health = { 68, 26, 124, 20 }, mana = { 68, 47, 124, 10 }, power = { 63.5, 58, 128.5, 10 }, masks = { health = "retail:base\\Player-ClassResource-HM", mana = "retail:base\\Player-ClassResource-MM", power = "base\\Player-ClassResource-PM" } },
-    ["Target"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 126, 20 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "retail:base\\Target-HM", healthF = "retail:base\\Target-HMF", mana = "retail:base\\Target-MM", manaF = "retail:base\\Target-MMF" } },
+    ["Target"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 127, 20 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "retail:base\\Target-HM", healthF = "retail:base\\Target-HMF", mana = "retail:base\\Target-MM", manaF = "retail:base\\Target-MMF" } },
     ["Target-MinusMob"] = { scale = 2, width = 192, height = 67, health = { 3, 23, 123.5, 11.5 }, mana = { 3, 35.5, 125.5, 10 }, masks = { health = "retail:base\\Target-MinusMob-HM", healthF = "retail:base\\Target-MinusMob-HMF", mana = "retail:base\\Target-MinusMob-MM", manaF = "retail:base\\Target-MinusMob-MMF" } },
     ["ToT"] = { scale = 2, width = 120, height = 49, health = { 44, 16.5, 70, 10 }, mana = { 40.5, 27.5, 73.5, 7 }, masks = { health = "retail:base\\ToT-HM", mana = "retail:base\\ToT-MM" } },
-    ["Party"] = { scale = 2, width = 120, height = 49, health = { 44, 17, 69, 10 }, mana = { 41, 28, 72, 7 }, masks = { health = "retail:base\\Party-HM", mana = "retail:base\\ToT-MM" } },
+    ["Party"] = { scale = 2, width = 120, height = 49, health = { 43.5, 16.5, 70.5, 10 }, mana = { 40, 27.5, 74, 7 }, masks = { health = "base\\Party-HM", mana = "base\\Party-MM" } },
     ["Player-BigHealthbar-NoMana"] = { scale = 2, width = 198, height = 71, health = { 60.5, 14, 131.5, 43 }, masks = { health = "retail:Player-BigHealthbar-NoMana-HM" } },
     ["Player-BigHealthbar-Reduced-NoMana"] = { scale = 2, width = 198, height = 71, health = { 63.5, 18, 128.5, 39 }, masks = { health = "retail:Player-BigHealthbar-Reduced-NoMana-HM" } },
     ["Player-BigHealthbar-Reduced"] = { scale = 2, width = 198, height = 71, health = { 63.5, 18, 128.5, 28 }, mana = { 68, 47, 124, 10 }, masks = { health = "retail:Player-BigHealthbar-Reduced-HM", mana = "retail:base\\Player-MM" } },
@@ -453,15 +453,14 @@ local function ArtOffset(tex)
 end
 
 local DEFAULT_MANA = {
-    { rect = { 68, 47, 124, 10 }, x = 83, y = 61, w = 128, h = 11, maskX = -3, maskW = 3.5 },
+    { rect = { 68, 47, 124, 10 }, x = 83, y = 61, w = 128, h = 11 },
     { rect = { 2.5, 44.5, 134, 10 }, x = 15, y = 60.5, w = 149, h = 11 },
     { rect = { 41, 28, 72, 7 }, x = 39, y = 28, w = 79, h = 10 },
+    { rect = { 40, 27.5, 74, 7 }, x = 39, y = 28, w = 79, h = 10 },
     { rect = { 40.5, 27.5, 73.5, 7 }, x = 38, y = 27, w = 80, h = 8 },
 }
 
 local HEALTH_MASKS = {
-    { rect = { 68, 26, 124, 20 }, x = -2, w = 2 },
-    { rect = { 2.5, 23.5, 126, 20 }, x = 0, w = 1 },
     { rect = { 44, 17, 69, 10 }, x = 0, w = 1, top = 1, barW = 70 },
 }
 
@@ -567,12 +566,8 @@ function BBF.MaskRetailSlot(mask, tex, slot)
     end
     mask:SetTexture(root .. path .. ".png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:ClearAllPoints()
-    local custom = DefaultManaSlot(tex, slot)
     local health = HealthMask(tex, slot)
-    if custom and custom.maskX then
-        mask:SetPoint("TOPLEFT", tex, "TOPLEFT", custom.maskX, 0)
-        mask:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT", custom.maskX + (custom.maskW or 0), 0)
-    elseif health then
+    if health then
         mask:SetPoint("TOPLEFT", tex, "TOPLEFT", health.x, health.top or 0)
         mask:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT", health.x + health.w, 0)
     else

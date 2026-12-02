@@ -415,6 +415,46 @@ local function ColorCDMBuffBar(itemFrame)
     end
 end
 
+local npBorderEvents
+local function DarkModeNameplateBorder(nameplate)
+    local frame = nameplate.UnitFrame
+    local on = BBF.npBorderDark or false
+    if not on and not frame.bbfNpBorderDark then return end
+    frame.bbfNpBorderDark = on
+    local color = on and BetterBlizzFramesDB.darkModeColor or 1
+    applySettings(frame.HealthBarsContainer.healthBar.bgTexture, on, color)
+    local bbpBorder = frame.BetterBlizzPlates and frame.BetterBlizzPlates.bbpBorder
+    if bbpBorder then
+        applySettings(bbpBorder.left, on, color)
+        applySettings(bbpBorder.center, on, color)
+        applySettings(bbpBorder.right, on, color)
+    end
+end
+
+function BBF.DarkModeNameplateBorders()
+    local db = BetterBlizzFramesDB
+    local bbpColors = BetterBlizzPlatesDB and BetterBlizzPlatesDB.changeNameplateBorderColor
+    local on = (db.darkModeUi and db.darkModeNameplateBorder and not bbpColors) or nil
+    BBF.npBorderDark = on
+    if on and not npBorderEvents then
+        npBorderEvents = CreateFrame("Frame")
+        npBorderEvents:SetScript("OnEvent", function(_, _, unit)
+            local nameplate = C_NamePlate.GetNamePlateForUnit(unit, issecure())
+            if nameplate then
+                DarkModeNameplateBorder(nameplate)
+            end
+        end)
+    end
+    if on then
+        npBorderEvents:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+    elseif npBorderEvents then
+        npBorderEvents:UnregisterAllEvents()
+    end
+    for _, nameplate in ipairs(C_NamePlate.GetNamePlates(issecure())) do
+        DarkModeNameplateBorder(nameplate)
+    end
+end
+
 function BBF.DarkmodeFrames(bypass)
     UpdateDarkModeHookState()
     BBF.UpdateUserDarkModeSettings()
@@ -923,6 +963,7 @@ function BBF.DarkmodeFrames(bypass)
 
     BBF.DarkModeNameplateResources()
     BBF.DarkModePRDBarBorders()
+    BBF.DarkModeNameplateBorders()
 
     local soulShards = _G.WarlockPowerFrame
     if soulShards then

@@ -1,6 +1,5 @@
 local L = BBF.L
 
-BBF.popups = {}
 BBF.popupBuilders = {}
 
 function BBF.KnownSpellRank(spellID, isPet)
@@ -11,19 +10,13 @@ function BBF.KnownSpellRank(spellID, isPet)
     if slot then return C_SpellBook.GetSpellBookItemInfo(slot, bank).spellID end
 end
 
-function BBF.GetPopup(name)
-	local popup = BBF.popups[name]
-	if not popup then
-		popup = BBF.popupBuilders[name]()
-		BBF.popups[name] = popup
-		StaticPopupDialogs[name] = popup
-	end
-	return popup
-end
+BBF.BBG.SetPopupBranding({ title = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames" })
 
-function BBF.ShowPopup(name, ...)
-	BBF.GetPopup(name)
-	return StaticPopup_Show(name, ...)
+function BBF.ShowPopup(name, data)
+	local config = BBF.popupBuilders[name](data)
+	config.key = name
+	config.data = data
+	return BBF.BBG.ShowPopup(config)
 end
 
 BBF.SECOND_RESOURCE_IGNORE = {
@@ -84,7 +77,7 @@ local function UpdatePopupText()
 	for i, line in ipairs(lines) do
 		lines[i] = "- |cffffd100" .. line .. "|r"
 	end
-	local text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames " .. (BBF.VersionNumber or "") .. "\n\n" .. (BBF.isMainline and L["Popup_Update_Highlights"] or L["Popup_Update_Highlights_Classic"]) .. "\n" .. table.concat(lines, "\n")
+	local text = "Better|cff00c0ffBlizz|rFrames " .. (BBF.VersionNumber or "") .. "\n\n" .. (BBF.isMainline and L["Popup_Update_Highlights"] or L["Popup_Update_Highlights_Classic"]) .. "\n" .. table.concat(lines, "\n")
 	if BBF.locTweaksMigrated and not BBF.BBCCHandlesLoC() then
 		text = text .. "\n\n" .. L["Popup_LoC_Tweaks_On"]:format(L["Loss_Of_Control_Tweaks"])
 	end
@@ -97,63 +90,60 @@ end
 BBF.popupBuilders["BBF_UPDATE_220"] = function()
 	return {
 		text = UpdatePopupText(),
-		button1 = OKAY,
-		timeout = 0,
-		whileDead = true,
-		preferredIndex = 3,
+		buttons = {
+			{ text = OKAY },
+		},
 	}
 end
 
 BBF.popupBuilders["BBF_CLASSIC_ORIGINAL_TEXTURES"] = function()
 	return {
-		text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames\n\n" .. L["Popup_Classic_Original_Textures"]:format(L["Classic_Frames_Ingame_Textures"]),
-		button1 = OKAY,
-		timeout = 0,
-		whileDead = true,
-		preferredIndex = 3,
+		text = L["Popup_Classic_Original_Textures"]:format(L["Classic_Frames_Ingame_Textures"]),
+		buttons = {
+			{ text = OKAY },
+		},
 	}
 end
 
 BBF.popupBuilders["BBF_SYSTEM_MESSAGES_SPAM"] = function()
 	return {
-		text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames\n\n" .. L["Popup_System_Messages_Spam"]:format(L["System_Messages"]),
-		button1 = YES,
-		button2 = NO,
-		OnAccept = function()
-			BetterBlizzFramesDB.filterSystemMessages = false
-			ReloadUI()
-		end,
-		timeout = 0,
-		whileDead = true,
-		preferredIndex = 3,
+		text = L["Popup_System_Messages_Spam"]:format(L["System_Messages"]),
+		buttons = {
+			{
+				text = YES,
+				onClick = function()
+					BetterBlizzFramesDB.filterSystemMessages = false
+					ReloadUI()
+				end,
+			},
+			{ text = NO },
+		},
 	}
 end
 
 BBF.popupBuilders["BBF_ABSORB_INDICATOR_FIXED"] = function()
 	return {
-		text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames\n\n" .. L["Popup_Absorb_Indicator_Fixed"]:format(L["Absorb_Indicator"]),
-		button1 = L["Turn_On"],
-		button2 = L["Turn_Off"],
-		OnAccept = function()
-			BetterBlizzFramesDB.absorbIndicator = true
-			BBF.AbsorbCaller()
-		end,
-		timeout = 0,
-		whileDead = true,
-		preferredIndex = 3,
+		text = L["Popup_Absorb_Indicator_Fixed"]:format(L["Absorb_Indicator"]),
+		buttons = {
+			{
+				text = L["Turn_On"],
+				onClick = function()
+					BetterBlizzFramesDB.absorbIndicator = true
+					BBF.AbsorbCaller()
+				end,
+			},
+			{ text = L["Turn_Off"] },
+		},
 	}
 end
 
 BBF.popupBuilders["BB_PRD_AURAS_CLASH"] = function()
 	return {
 		text = BBF.L["Popup_PRD_Auras_Clash"],
-		button1 = "BetterBlizzFrames",
-		button2 = "BetterBlizzPlates",
-		OnAccept = function() BBF.SetPrdAuraOwner("BBF") end,
-		OnButton2 = function() BBF.SetPrdAuraOwner("BBP") end,
-		timeout = 0,
-		whileDead = true,
-		preferredIndex = 3,
+		buttons = {
+			{ text = "BetterBlizzFrames", onClick = function() BBF.SetPrdAuraOwner("BBF") end },
+			{ text = "BetterBlizzPlates", onClick = function() BBF.SetPrdAuraOwner("BBP") end },
+		},
 	}
 end
 
@@ -731,13 +721,15 @@ function BBF.RunAfterCombat(func)
 end
 BBF.popupBuilders["BBF_SWEEPYBOOP_CLASSCOLOR_CONFLICT"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\nThe \"SweepyBoop\" addon has started enabling a bunch of settings by default causing a bunch of bug reports my way.\n\n|cffffd100Class Color Unit Frames|r setting is one of them and it conflicts with BetterBlizzFrames' healthbar color and texture settings.\n\nIt has been turned off. Reload to fix.",
-        button1 = "Reload",
-        OnAccept = function()
-            ReloadUI()
-        end,
-        timeout = 0,
-        whileDead = true,
+        text = "The \"SweepyBoop\" addon has started enabling a bunch of settings by default causing a bunch of bug reports my way.\n\n|cffffd100Class Color Unit Frames|r setting is one of them and it conflicts with BetterBlizzFrames' healthbar color and texture settings.\n\nIt has been turned off. Reload to fix.",
+        buttons = {
+            {
+                text = "Reload",
+                onClick = function()
+                    ReloadUI()
+                end,
+            },
+        },
     }
 end
 
@@ -803,15 +795,14 @@ end
 
 BBF.popupBuilders["BBF_LEATRIX_CLASSCOLOR_CONFLICT"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\n" .. L["Popup_Leatrix_Plus_Class_Color_Conflict"],
-        button1 = YES,
-        button2 = NO,
-        OnAccept = SwapLeatrixClassColor,
+        text = L["Popup_Leatrix_Plus_Class_Color_Conflict"],
+        buttons = {
+            { text = YES, onClick = SwapLeatrixClassColor },
+            { text = NO },
+        },
         OnCancel = function()
             BetterBlizzFramesDB.leatrixClassColorKept = true
         end,
-        timeout = 0,
-        whileDead = true,
     }
 end
 

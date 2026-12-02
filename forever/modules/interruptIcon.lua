@@ -90,10 +90,9 @@ local function UpdateInterruptIcon(frame)
     end
 
     if playerKick then
-        local isOnCooldown = false
-        if kickOnCooldown then
+        local isOnCooldown = kickOnCooldown
+        if isOnCooldown then
             frame.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
-            isOnCooldown = frame.cooldown:IsShown()
         else
             frame.cooldown:Clear()
         end
@@ -154,11 +153,10 @@ local function UpdateInterruptTracking()
     if playerKick then
         if kickOnCooldown then
             BBF.interruptTrackingIcon.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
-            BBF.interruptReady = not BBF.interruptTrackingIcon.cooldown:IsShown()
         else
             BBF.interruptTrackingIcon.cooldown:Clear()
-            BBF.interruptReady = true
         end
+        BBF.interruptReady = not kickOnCooldown
     else
         BBF.interruptReady = nil
     end

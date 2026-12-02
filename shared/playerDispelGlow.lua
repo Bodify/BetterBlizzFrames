@@ -9,6 +9,7 @@ local MINE_FILTER = "HARMFUL|RAID"
 local ANY_FILTER = "HARMFUL|DISPELLABLE"
 
 local containers = {}
+local anchor
 local active
 local enabled
 local pending
@@ -29,6 +30,19 @@ local function ReadArt()
     return key, art
 end
 
+local function SyncAnchor()
+    local container = PlayerFrame.PlayerFrameContainer
+    local flash = container.FrameFlash
+    local parent = flash:GetParent()
+    anchor:ClearAllPoints()
+    for i = 1, flash:GetNumPoints() do
+        local point, rel, relPoint, x, y = flash:GetPoint(i)
+        if not rel or rel == parent then rel = container end
+        anchor:SetPoint(point, rel, relPoint, x, y)
+    end
+    anchor:SetSize(flash:GetSize())
+end
+
 local function InitGlow(auraFrame, info, art)
     local container = PlayerFrame.PlayerFrameContainer
     auraFrame:SetSize(1, 1)
@@ -44,7 +58,7 @@ local function InitGlow(auraFrame, info, art)
     host:SetAllPoints(container)
 
     local tex = host:CreateTexture(nil, "OVERLAY")
-    tex:SetAllPoints(container.FrameFlash)
+    tex:SetAllPoints(anchor)
     tex:SetTexelSnappingBias(0)
     tex:SetSnapToPixelGrid(false)
     tex:SetVertexColor(AuraUtil.GetAuraBorderColor(info.name):GetRGBA())
@@ -103,12 +117,14 @@ local function Activate()
     active:Show()
 end
 
-local function ArtChanged()
+local function FlashChanged()
     if not enabled or pending then return end
     pending = true
     C_Timer.After(0, function()
         pending = nil
-        if enabled then Activate() end
+        if not enabled then return end
+        SyncAnchor()
+        Activate()
     end)
 end
 
@@ -120,11 +136,13 @@ function BBF.PlayerDispelGlowCaller()
     end
     if not hooked then
         hooked = true
-        local flash = PlayerFrame.PlayerFrameContainer.FrameFlash
-        for _, method in ipairs({ "SetAtlas", "SetTexture", "SetTexCoord", "SetBlendMode", "SetDrawLayer" }) do
-            hooksecurefunc(flash, method, ArtChanged)
+        local container = PlayerFrame.PlayerFrameContainer
+        anchor = CreateFrame("Frame", nil, container)
+        for _, method in ipairs({ "SetAtlas", "SetTexture", "SetTexCoord", "SetBlendMode", "SetDrawLayer", "SetPoint", "SetAllPoints", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight", "SetParent" }) do
+            hooksecurefunc(container.FrameFlash, method, FlashChanged)
         end
     end
     enabled = true
+    SyncAnchor()
     Activate()
 end

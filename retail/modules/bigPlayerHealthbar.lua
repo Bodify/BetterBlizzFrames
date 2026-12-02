@@ -656,6 +656,9 @@ function BBF.UpdateBigPlayerHealthbar()
     if BBF.ClassicStyleAddon() then return end
     if IsEnabled() then
         EnsureHooks()
+        if not InCombatLockdown() then
+            BBF.UnregisterPlayerFrameArtEvents()
+        end
         Apply()
         RefreshHealthbarTexture()
         return

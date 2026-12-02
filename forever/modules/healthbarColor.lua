@@ -917,55 +917,24 @@ function BBF.UpdateFrames()
     end
 
     if customHealthbarColors and customColorsRaidFrames then
-        for i = 1, 5 do
-            local frame = _G["CompactPartyFrameMember" .. i]
-            if frame and frame:IsShown() and frame.unit and frame.healthBar then
-                local color, isFriendly = getUnitColor(frame.unit, true)
-                if color then
-                    frame.healthBar:SetStatusBarColor(color.r, color.g, color.b, color.a or 1)
-                end
-
-                if customPowerColors and frame.powerBar then
-                    local _, powerToken = UnitPowerType(frame.unit)
-                    if powerToken then
-                        local r, g, b, a = GetCustomPowerColor(powerToken)
-                        if not r then
-                            r, g, b = GetDefaultPowerColor(powerToken, frame.powerBar)
-                            a = 1
-                        end
-                        if r then
-                            frame.powerBar:SetStatusBarColor(r, g, b, a or 1)
-                        end
-                    end
-                end
+        BBF.ForEachCompactFrame(function(frame)
+            if not frame:IsShown() or not frame.unit then return end
+            local color = getUnitColor(frame.unit, true)
+            if color then
+                frame.healthBar:SetStatusBarColor(color.r, color.g, color.b, color.a or 1)
             end
-        end
-
-        if IsInRaid() then
-            for i = 1, 40 do
-                local frame = _G["CompactRaidFrame" .. i]
-                if frame and frame:IsShown() and frame.unit and frame.healthBar then
-                    local color, isFriendly = getUnitColor(frame.unit, true)
-                    if color then
-                        frame.healthBar:SetStatusBarColor(color.r, color.g, color.b, color.a or 1)
-                    end
-
-                    if customPowerColors and frame.powerBar then
-                        local _, powerToken = UnitPowerType(frame.unit)
-                        if powerToken then
-                            local r, g, b, a = GetCustomPowerColor(powerToken)
-                            if not r then
-                                r, g, b = GetDefaultPowerColor(powerToken, frame.powerBar)
-                                a = 1
-                            end
-                            if r then
-                                frame.powerBar:SetStatusBarColor(r, g, b, a or 1)
-                            end
-                        end
-                    end
-                end
+            if not customPowerColors then return end
+            local _, powerToken = UnitPowerType(frame.unit)
+            if not powerToken then return end
+            local r, g, b, a = GetCustomPowerColor(powerToken)
+            if not r then
+                r, g, b = GetDefaultPowerColor(powerToken, frame.powerBar)
+                a = 1
             end
-        end
+            if r then
+                frame.powerBar:SetStatusBarColor(r, g, b, a or 1)
+            end
+        end)
     end
 
     if customPowerColors and customHealthbarColors and customColorsUnitFrames then
@@ -1828,7 +1797,11 @@ end
 
 local function ApplyCompactBackground(frame)
     local db = BetterBlizzFramesDB
-    if not db.changePartyRaidFrameBackgroundColor then return end
+    if not db.changePartyRaidFrameBackgroundColor then
+        if frame.bbfHealthBackground then frame.bbfHealthBackground:Hide() end
+        if frame.bbfManaBackground then frame.bbfManaBackground:Hide() end
+        return
+    end
     local bgTexture = BBF.LSM:Fetch(BBF.LSM.MediaType.STATUSBAR, db.raidFrameBgTexture)
     local health = db.partyRaidFrameBackgroundHealthColor or {0, 0, 0, 1}
     frame.background:SetDrawLayer("BACKGROUND", -1)
@@ -1839,6 +1812,7 @@ local function ApplyCompactBackground(frame)
         frame.bbfHealthBackground = tex
     end
     frame.bbfHealthBackground:SetTexture(bgTexture)
+    frame.bbfHealthBackground:Show()
     frame.bbfHealthBackground:SetVertexColor(health[1], health[2], health[3], health[4])
     if BBF.IsCompactMiniFrame(frame) then return end
     local mana = db.partyRaidFrameBackgroundManaColor or {0, 0, 0, 1}
@@ -1848,11 +1822,12 @@ local function ApplyCompactBackground(frame)
         frame.bbfManaBackground = tex
     end
     frame.bbfManaBackground:SetTexture(bgTexture)
+    frame.bbfManaBackground:Show()
     frame.bbfManaBackground:SetVertexColor(mana[1], mana[2], mana[3], mana[4])
 end
 
 function BBF.SetCompactUnitFramesBackground()
-    if not BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor then return end
+    if not BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor and not BBF.RaidFrameBgHook then return end
     BBF.ForEachCompactFrame(ApplyCompactBackground)
     if not BBF.RaidFrameBgHook then
         BBF.OnCompactFrameSetup(ApplyCompactBackground)
@@ -1915,20 +1890,20 @@ BBF.popupBuilders["BBF_HEALTH_CONFLICT"] = function()
         texts[#texts + 1] = conflict.text()
     end
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\n" .. table.concat(texts, "\n\n"),
-        button1 = L["Button_Fix_It"],
-        button2 = L["Button_Fix_It_Myself"],
-        OnAccept = function()
-            BBF.FixHealthConflicts()
-            BBF.RunAfterCombat(function()
-                BBF.UpdateCustomTextures()
-                BBF.UpdateFrames()
-            end)
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        text = table.concat(texts, "\n\n"),
+        buttons = {
+            {
+                text = L["Button_Fix_It"],
+                onClick = function()
+                    BBF.FixHealthConflicts()
+                    BBF.RunAfterCombat(function()
+                        BBF.UpdateCustomTextures()
+                        BBF.UpdateFrames()
+                    end)
+                end,
+            },
+            { text = L["Button_Fix_It_Myself"] },
+        },
     }
 end
 

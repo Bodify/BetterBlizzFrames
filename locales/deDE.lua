@@ -120,6 +120,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Dunkelmodus für Spieler-, Ziel-, Foku
 L["Dark_Mode_Elite_Texture"] = "Dunkelmodus: Elite-Textur"
 L["Dark_Mode_Minimap"] = "Dunkelmodus für die Minikarte"
 L["Dark_Mode_Nameplate_Resource"] = "Dunkelmodus für Namensplaketten-Ressource (Combopunkte usw.)\n\n(Falls du dieselbe Funktion in BBP nutzt,\nhat diese Vorrang)"
+L["Dark_Mode_Nameplate_Border"] = "Dunkelmodus für den Rahmen der Namensplaketten.\n\nBBP-Rahmenfarben haben Vorrang."
 L["Dark_Mode_Objectives"] = "Dunkelmodus: Zielverfolgung"
 L["Dark_Mode_Tooltip"] = "Dunkelmodus: Tooltip"
 L["Dark_Mode_Value"] = "Dunkelmodus-Wert"
@@ -719,6 +720,7 @@ L["Minimap"] = "Minikarte"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Namensplaketten-Ressource"
+L["Nameplate_Border"] = "Namensplaketten-Rahmen"
 
 ---------------------------------------
 -- Import & Export
@@ -871,7 +873,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Blendet den CD-Text auf dem neuen Abk
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "Diese Einstellung wird von OmniCC überschrieben, außer du erstellst dafür eine Regel."
 L["Tooltip_Hide_Chat_Background"] = "Blendet Chathintergrund und Reiter aus, außer bei Mouseover."
 L["Tooltip_Hide_Chat_Buttons"] = "Blendet die Chatbuttons aus. Bei Mouseover weiterhin sichtbar."
-L["Tooltip_Hide_Combat_Icon"] = "Blendet das Kampfsymbol in der unteren rechten Ecke des Spielerfensters aus.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Blendet das Kampf-/Angriffssymbol in der unteren rechten Ecke des Spielerporträts aus.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Blendet den dicken Rahmen um alle Schlachtzugsmitglieder aus.\n\nHinweis: Dafür muss \"Rahmen\" in den Blizzard-Einstellungen für Schlachtzugsfenster aktiviert sein, sonst passiert nichts.\n\nSo kannst du \"Rahmen\" in den Blizzard-Einstellungen für einen dünnen Rahmen um jedes Gruppenmitglied aktiviert lassen, entfernst aber den dicken Rahmen um alle zusammen."
 L["Tooltip_Hide_Corner_Icon"] = "Blendet das Ecksymbol am Spielerfenster aus.\n"
 L["Tooltip_Hide_Dragon"] = "Blendet die Elite-Drachentextur an Ziel & Fokus aus"
@@ -1009,6 +1011,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Blendet den Hintergrund der
 L["Tooltip_New_Role_Icons_Desc"] = "Ersetzt die Rollensymbole der Gruppe durch modernere."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Aktiviert Pixelrahmen auf Gruppen- und Schlachtzugsfenstern, entfernt die ursprüngliche Hintergrundtextur und ersetzt sie durch die unter Schrift & Textur ausgewählte."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Pixelrahmen auf Schlachtzugsfenstern"
+L["Tip_FrameSort"] = "Tipp: Wenn du Gruppenmitglieder neu anordnen oder Abstand zwischen ihnen einfügen willst, hol dir das Addon FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Rechtsklick, um einen festen Hintergrund umzuschalten (wird nie mehr transparent wie früher)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Zoomt die Symbole auf der Aktionsleiste etwas heran."
 
@@ -1174,8 +1177,9 @@ L["Hide_Leader_Icon"] = "Ohne Leitersymbol"
 L["Hide_Max_Level_Text"] = "Text bei Höchststufe ausblenden"
 L["Hide_Mana_Feedback"] = "Mana-Feedback ausblenden"
 L["Hide_Names"] = "Ohne Namen"
-L["Hide_Attack_Icon"] = "Angriffssymbol ausblenden"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Blendet das Kampfschwerter-Symbol am Spielerfenster aus."
+L["Hide_Name"] = "Ohne Namen"
+L["Show_Second_Name"] = "Zweitnamen anzeigen"
+L["Tooltip_Show_Second_Name"] = "Zweitnamen trotz anderer Blizzard- oder BBF-Einstellungen immer anzeigen."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Prestige-/Ehrenabzeichen & PvP-Symbol ausblenden"
 L["Hide_Prestige_Badge"] = "Prestigeabzeichen ausblenden"
 L["Hide_PvP_Icon"] = "PvP-Symbol ausblenden"
@@ -1482,7 +1486,6 @@ L["Disable_Castbar_Movement"] = "Zauberleisten nicht bewegen"
 L["Disable_Castbar_Tweaks"] = "Kein Zauberleisten-Tweak"
 L["Hide_All_Absorb_Glow"] = "Gesamtes Absorptionsleuchten ausblenden"
 L["Hide_Default_PartyFrames_Mana"] = "Mana der Standard-Gruppenfenster ausblenden"
-L["Hide_Party_RaidFrame_Background"] = "Hintergrund der Gruppen-/Schlachtzugsfenster ausblenden"
 L["New_Role_Icons"] = "Neue Rollensymbole"
 L["Better_Target_Highlight"] = "Bessere Zielhervorhebung"
 L["Tooltip_Better_Target_Highlight"] = "Verbessert die Zielauswahl-Hervorhebung auf Gruppenfenstern im Schlachtzugsstil mit einer besser sichtbaren und anpassbaren Textur.\n\n|cff32f795Rechtsklick, um Farbe und Textur anzupassen.|r"
@@ -1544,9 +1547,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "Dungeon-Warteschlange aufgepoppt, die 
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "HG ausblenden"
-L["Hide_Compact_Frame_Backgrounds"] = "Hintergründe kompakter Fenster ausblenden"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Blendet die Hintergrundtexturen auf Gruppen- und Schlachtzugsfenstern aus."
+L["Hide_Background_Texture"] = "Hintergrundtextur ausblenden"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "Eigene Hintergrundtextur ist aktiv. Umschalt-Klick, um sie zu deaktivieren und stattdessen dies zu nutzen."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Hintergrundtextur ausblenden ist aktiv. Umschalt-Klick, um es zu deaktivieren und stattdessen dies zu nutzen."
+L["Print_Raid_Bg_Conflict"] = "Gruppen-/Schlachtzugsfenster: Eigene Hintergrundtextur ist aktiv, daher wird Hintergrundtextur ausblenden ignoriert."
 L["Custom_Color_Health_Mana"] = "Eigene Farbe für Gesundheit/Mana"
 L["Custom_Colors"] = "Eigene Farben"
 L["Tooltip_Custom_Colors_Desc"] = "Aktiviert eigene Farben für Gesundheits- und Manaleisten."

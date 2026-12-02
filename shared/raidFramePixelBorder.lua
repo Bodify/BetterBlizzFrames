@@ -58,8 +58,10 @@ local function LayoutBorder(frame)
     local separator = holder.separator
     if separator then
         separator:ClearAllPoints()
-        separator:SetPoint("TOPLEFT", frame.healthBar, "BOTTOMLEFT", 0, size / 2)
-        separator:SetPoint("BOTTOMRIGHT", frame.powerBar, "TOPRIGHT", 0, -size / 2)
+        local pixels = Round(size / px)
+        local up = math.floor(pixels / 2) * px
+        separator:SetPoint("TOPLEFT", frame.healthBar, "BOTTOMLEFT", 0, up)
+        separator:SetPoint("BOTTOMRIGHT", frame.powerBar, "TOPRIGHT", 0, -(size - up))
         separator:SetAlphaFromBoolean(frame.powerBar:IsShown(), 1, 0)
     end
 end
@@ -111,17 +113,11 @@ function BBF.RaidFramePixelBorder()
     if BBF.RaidFramePixelBorderApplied then return end
     BBF.RaidFramePixelBorderApplied = true
 
-    for i = 1, 5 do
-        AddBorder(_G["CompactPartyFrameMember" .. i])
+    local function AddBorderAuto(frame)
+        AddBorder(frame, BBF.IsCompactMiniFrame(frame))
     end
-    for i = 1, 40 do
-        AddBorder(_G["CompactRaidFrame" .. i])
-    end
-    for group = 1, 8 do
-        for i = 1, 5 do
-            AddBorder(_G["CompactRaidGroup" .. group .. "Member" .. i])
-        end
-    end
+    BBF.ForEachCompactFrame(AddBorderAuto)
+    BBF.OnCompactFrameSetup(AddBorderAuto)
 
     hooksecurefunc("DefaultCompactUnitFrameSetup", function(frame)
         AddBorder(frame)

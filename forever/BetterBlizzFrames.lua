@@ -528,6 +528,7 @@ local defaultSettings = {
     bigDebuffsFocus = true,
     bigDebuffsParty = true,
     bigDebuffsPet = true,
+    bigDebuffsToT = false,
     bigDebuffsExtraBuffs = true,
     addCooldownFramePlayerAuras = false,
     customImportantAuraSorting = true,
@@ -883,6 +884,16 @@ local function InitializeSavedVariables()
     end
     BetterBlizzFramesDB.hideExpAndHonorBar = nil
 
+    if BetterBlizzFramesDB.hidePlayerAttackIcon then
+        BetterBlizzFramesDB.hideCombatIcon = true
+    end
+    BetterBlizzFramesDB.hidePlayerAttackIcon = nil
+
+    if BetterBlizzFramesDB.hideCompactUnitFrameBackground then
+        BetterBlizzFramesDB.hideOgRaidFrameBg = true
+    end
+    BetterBlizzFramesDB.hideCompactUnitFrameBackground = nil
+
     if BetterBlizzFramesDB.bigPlayerHealthbar ~= nil then
         if BetterBlizzFramesDB.bigPlayerHealthbar then
             BetterBlizzFramesDB.bigHealthbars = true
@@ -993,11 +1004,9 @@ end
 BBF.popupBuilders["BBF_COMBAT_WARNING"] = function()
     return {
         text = L["Popup_Combat_Warning"],
-        button1 = L["Yes"],
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        buttons = {
+            { text = L["Yes"] },
+        },
     }
 end
 
@@ -1017,16 +1026,16 @@ end
 
 BBF.popupBuilders["CONFIRM_RESET_BETTERBLIZZFRAMESDB"] = function()
     return {
-        text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames: \n\n" .. L["Popup_Confirm_Reset"],
-        button1 = L["Yes"],
-        button2 = L["No"],
-        OnAccept = function()
-            ResetBBF()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3,
+        text = L["Popup_Confirm_Reset"],
+        buttons = {
+            {
+                text = L["Yes"],
+                onClick = function()
+                    ResetBBF()
+                end,
+            },
+            { text = L["No"] },
+        },
     }
 end
 
@@ -2766,6 +2775,19 @@ function BBF.ArenaOptimizer(disable, noPrint)
     end
 end
 
+local function KeepTextureSolid(texture)
+    if not texture then return end
+    texture:SetIgnoreParentAlpha(true)
+    texture:SetAlpha(1)
+end
+
+local function KeepRangeBackgroundSolid(frame)
+    if not BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then return end
+    KeepTextureSolid(frame.background)
+    KeepTextureSolid(frame.bbfHealthBackground)
+    KeepTextureSolid(frame.bbfManaBackground)
+end
+
 function BBF.HookAndUpdatePartyFrameRangeAlpha(toggle)
     if not BetterBlizzFramesDB.changePartyFrameRangeAlpha then return end
     local function UpdateRangeAlpha(frame)
@@ -2774,18 +2796,12 @@ function BBF.HookAndUpdatePartyFrameRangeAlpha(toggle)
         if frame:IsForbidden() or string.match(frame.displayedUnit, "nameplate") then return end
         if (not IsInGroup() and not IsInRaid()) and frame.displayedUnit == "player" then
             frame:SetAlpha(1)
-            if frame.background and BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then
-                frame.background:SetIgnoreParentAlpha(true)
-                frame.background:SetAlpha(1)
-            end
+            KeepRangeBackgroundSolid(frame)
             return
         end
         local inRange = UnitInRange(frame.displayedUnit)
         frame:SetAlphaFromBoolean(inRange, 1, BetterBlizzFramesDB.partyFrameRangeAlpha or 0.55)
-        if frame.background and BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then
-            frame.background:SetIgnoreParentAlpha(true)
-            frame.background:SetAlpha(1)
-        end
+        KeepRangeBackgroundSolid(frame)
     end
     if toggle then
         for i = 1, 5 do
@@ -4945,6 +4961,20 @@ local function NudgeLevelText(levelText, ring, unit)
     PlaceLevelText(levelText)
 end
 
+function BBF.PlacePartyPortraitMasks()
+    if BBF.HasNoPortrait("party") then return end
+    local x, y = 0, 0
+    if BBF.RetailTexturesOn("party") then
+        x, y = 2, -1
+    end
+    for i = 1, 4 do
+        local member = PartyFrame["MemberFrame" .. i]
+        member.PortraitMask:ClearAllPoints()
+        member.PortraitMask:SetPoint("TOPLEFT", member.Portrait, "TOPLEFT", x, y)
+        member.PortraitMask:SetPoint("BOTTOMRIGHT", member.Portrait, "BOTTOMRIGHT", x, y)
+    end
+end
+
 function BBF.ForeverFixes()
     local db = BetterBlizzFramesDB
     TargetFrame.TargetFrameContent.TargetFrameContentContextual.PvpBackgroundIcon:SetDrawLayer("OVERLAY", 1)
@@ -4953,14 +4983,7 @@ function BBF.ForeverFixes()
     TargetFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetJustifyH("CENTER")
     FocusFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetJustifyH("CENTER")
     if db.classicFrames or BBF.ClassicStyleAddon() then return end
-    if not BBF.HasNoPortrait("party") then
-        for i = 1, 4 do
-            local member = PartyFrame["MemberFrame" .. i]
-            member.PortraitMask:ClearAllPoints()
-            member.PortraitMask:SetPoint("TOPLEFT", member.Portrait, "TOPLEFT", 2, -1)
-            member.PortraitMask:SetPoint("BOTTOMRIGHT", member.Portrait, "BOTTOMRIGHT", 2, -1)
-        end
-    end
+    BBF.PlacePartyPortraitMasks()
     if not db.useMiniPlayerFrame and not BBF.HasNoPortrait("player") then
         local playerMain = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain
         NudgeLevelText(PlayerLevelText, playerMain.LevelBackgroundCircle, "player")
@@ -5467,13 +5490,9 @@ function BBF.FixStupidBlizzPTRShit()
         local memberFrame = PartyFrame["MemberFrame" .. i]
         if memberFrame and memberFrame.Portrait then
             memberFrame.Portrait:SetHeight(38)
-            if not BBF.HasNoPortrait("party") then
-                memberFrame.PortraitMask:ClearAllPoints()
-                memberFrame.PortraitMask:SetPoint("TOPLEFT", memberFrame.Portrait, "TOPLEFT", 2, -1)
-                memberFrame.PortraitMask:SetPoint("BOTTOMRIGHT", memberFrame.Portrait, "BOTTOMRIGHT", 2, -1)
-            end
         end
     end
+    BBF.PlacePartyPortraitMasks()
 
     --Omniauras mask
     if C_AddOns.IsAddOnLoaded("OmniAuras") then
@@ -6294,12 +6313,16 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 C_Timer.After(7, function()
                     BBF.popupBuilders["BBF_HIDE_BAGS_BAR_IMPORT"] = function()
                         return {
-                            text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\n" .. L["Popup_Hide_Bags_Bar_Import"],
-                            button1 = YES,
-                            button2 = NO,
-                            OnAccept = function()
-                                BetterBlizzFramesDB.hideBagsBarImportCheck = nil
-                            end,
+                            text = L["Popup_Hide_Bags_Bar_Import"],
+                            buttons = {
+                                {
+                                    text = YES,
+                                    onClick = function()
+                                        BetterBlizzFramesDB.hideBagsBarImportCheck = nil
+                                    end,
+                                },
+                                { text = NO },
+                            },
                             OnCancel = function()
                                 BetterBlizzFramesDB.hideBagsBarImportCheck = nil
                                 BetterBlizzFramesDB.hideBagsBar = false
@@ -6307,9 +6330,6 @@ First:SetScript("OnEvent", function(_, event, addonName)
                                 BBF.UpdateBagsBar()
                                 BBF.FadeMicroMenu()
                             end,
-                            timeout = 0,
-                            whileDead = true,
-                            preferredIndex = 3,
                         }
                     end
                     BBF.ShowPopup("BBF_HIDE_BAGS_BAR_IMPORT")
@@ -6328,11 +6348,10 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 C_Timer.After(7, function()
                     BBF.popupBuilders["BBF_FOREVER_COMBO_REWORK"] = function()
                         return {
-                            text = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames:\n\nLots of combo point changes from Blizzard in the last Forever patch. The BBF settings have been reworked a little but you may need to tweak your settings.\n\nEspecially check out whether you want \"Legacy Combo Points\" or not in Misc (Classic Frames enthusiasts maybe).",
-                            button1 = "OK",
-                            timeout = 0,
-                            whileDead = true,
-                            preferredIndex = 3,
+                            text = "Lots of combo point changes from Blizzard in the last Forever patch. The BBF settings have been reworked a little but you may need to tweak your settings.\n\nEspecially check out whether you want \"Legacy Combo Points\" or not in Misc (Classic Frames enthusiasts maybe).",
+                            buttons = {
+                                { text = "OK" },
+                            },
                         }
                     end
                     BBF.ShowPopup("BBF_FOREVER_COMBO_REWORK")
@@ -6478,6 +6497,10 @@ First:SetScript("OnEvent", function(_, event, addonName)
         if BetterBlizzFramesDB.enableLoCFrame == nil and (BetterBlizzFramesDB.hideLossOfControlFrameBg or BetterBlizzFramesDB.hideLossOfControlFrameLines) then
             BetterBlizzFramesDB.enableLoCFrame = true
             BBF.locTweaksMigrated = true
+        end
+
+        if BetterBlizzFramesDB.hideOgRaidFrameBg and BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor then
+            BBF.Print(L["Print_Raid_Bg_Conflict"])
         end
 
         if not BetterBlizzFramesDB.updatePopup220 then

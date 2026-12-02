@@ -1,3 +1,23 @@
+# BetterBlizzFrames 2.2.4c
+## Forever
+### New
+- PlayerFrame: "Show Second Name". Force show second name on PlayerFrame despite other Blizzard or BBF settings. (By default the Hide Second Names under All Frames now also does it for PlayerFrame again, unless this is enabled ofc)
+### Tweak
+- Retail Textures & Early Beta Textures: Minor pixel tweaks to the Player, Target and Party health and mana bars.
+- Dark Mode: Tweak XP bars and Objective Frame to fit better with the rest of the UI.
+- Update Snupy profile (www.twitch.tv/snupy). Thank you for sharing!
+## Retail & Forever
+### Tweak
+- PartyFrames: "Hide Bg" in Hide Options is now "Hide Background Texture" and replaces "Hide Party/RaidFrame Background" from Misc. These two things basically did the same thing.
+- Hide Background Texture and the custom Party/RaidFrame background color are two settings that clash so they now have a warning and chat print to avoid confusion and you can shift click either box to force that setting to win and turn the other off.
+- Tweak Pixel Border on PartyFrames setting a bit.
+### Bugfix
+- Fix the right-click solid background on Party Frame Alpha not working with a custom Party/RaidFrame background color.
+- Fix Dispel Glow being the wrong size with Hide Combat Glow enabled.
+- Fix PlayerFrame being buggy with Big Healthbars settings while in vehicle.
+- Fix a lua error from the Interrupt Icon and interrupt castbar color.
+
+
 # BetterBlizzFrames 2.2.4b
 ## All versions
 ### New

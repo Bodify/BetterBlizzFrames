@@ -1105,7 +1105,7 @@ local function MakeClassicFrame(frame)
 
         function BBF.UpdateLevelUnderAttackIcon()
             local icon = contentContext.AttackIcon
-            local covered = icon:IsShown() and not db.hidePlayerAttackIcon and not db.hideCombatIcon and not BBF.IconTweakMoved("player", "Combat")
+            local covered = icon:IsShown() and not db.hideCombatIcon and not BBF.IconTweakMoved("player", "Combat")
             PlayerLevelText.bbfUnderAttackIcon = covered or nil
             PlayerLevelText:SetAlpha(covered and 0 or 1)
         end

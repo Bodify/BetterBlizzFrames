@@ -10,7 +10,8 @@ local hookedRaidFrameManager = false
 local hookedOgRaidFrameBg = false
 
 local function ApplyOgRaidFrameBg(frame)
-    local shown = not BetterBlizzFramesDB.hideOgRaidFrameBg
+    local db = BetterBlizzFramesDB
+    local shown = not db.hideOgRaidFrameBg or db.changePartyRaidFrameBackgroundColor
     frame.background:SetShown(shown)
     frame.powerBar.background:SetShown(shown)
 end
@@ -250,13 +251,13 @@ function BBF.UpdatePlayerStatusGlow()
     glow.bbfGlowChanging = nil
 end
 
-local attackIconHooked
+local combatIconHooked
 
-local function ApplyPlayerAttackIcon()
+local function ApplyPlayerCombatIcon()
     local contextual = PlayerFrame.PlayerFrameContent.PlayerFrameContentContextual
     local attackIcon = contextual.AttackIcon
     local cornerIcon = contextual.PlayerPortraitCornerIcon
-    if BetterBlizzFramesDB.hidePlayerAttackIcon then
+    if BetterBlizzFramesDB.hideCombatIcon then
         attackIcon:Hide()
         cornerIcon:Show()
     elseif PlayerFrame.inCombat or PlayerFrame.onHateList then
@@ -265,17 +266,17 @@ local function ApplyPlayerAttackIcon()
     end
 end
 
-function BBF.UpdatePlayerAttackIcon()
-    if not attackIconHooked then
-        if not BetterBlizzFramesDB.hidePlayerAttackIcon or not PlayerFrame_UpdateStatus then return end
-        attackIconHooked = true
+function BBF.UpdatePlayerCombatIcon()
+    if not combatIconHooked then
+        if not BetterBlizzFramesDB.hideCombatIcon or not PlayerFrame_UpdateStatus then return end
+        combatIconHooked = true
         hooksecurefunc("PlayerFrame_UpdateStatus", function()
-            if BetterBlizzFramesDB.hidePlayerAttackIcon then
-                ApplyPlayerAttackIcon()
+            if BetterBlizzFramesDB.hideCombatIcon then
+                ApplyPlayerCombatIcon()
             end
         end)
     end
-    ApplyPlayerAttackIcon()
+    ApplyPlayerCombatIcon()
 end
 
 function BBF.UpdateBagsBar()
@@ -403,7 +404,6 @@ function BBF.HideFrames()
         elseif changes.hideActionBarEquippedOverlay then
             HideElementFromActionBars(false, "Border")
         end
-        BBF.HideCompactUnitFrameBackgrounds()
 
         -- Hide target leader icon
         local targetLeaderIconAlpha = BetterBlizzFramesDB.hideTargetLeaderIcon and 0 or 1
@@ -446,9 +446,7 @@ function BBF.HideFrames()
         end
 
         -- Player Combat Icon
-        local playerCombatIconAlpha = BetterBlizzFramesDB.hideCombatIcon and 0 or 1
-        PlayerFrame.PlayerFrameContent.PlayerFrameContentContextual.AttackIcon:SetAlpha(playerCombatIconAlpha)
-        BBF.UpdatePlayerAttackIcon()
+        BBF.UpdatePlayerCombatIcon()
 
         -- Hide prestige (honor) icon on player unitframe
         --local prestigeBadgeAlpha = (BetterBlizzFramesDB.hidePrestigeBadge or BetterBlizzFramesDB.classicFrames) and 0 or 1
@@ -1521,17 +1519,7 @@ function BBF.HideFrames()
             end
         end
 
-        if BetterBlizzFramesDB.hideOgRaidFrameBg then
-            BBF.ForEachCompactFrame(ApplyOgRaidFrameBg)
-            if not hookedOgRaidFrameBg then
-                BBF.OnCompactFrameSetup(ApplyOgRaidFrameBg)
-                hookedOgRaidFrameBg = true
-            end
-            changes.hideOgRaidFrameBg = true
-        elseif changes.hideOgRaidFrameBg then
-            BBF.ForEachCompactFrame(ApplyOgRaidFrameBg)
-            changes.hideOgRaidFrameBg = nil
-        end
+        BBF.UpdateOgRaidFrameBg()
 
         if BetterBlizzFramesDB.hideExpansionLandingPageButton then
             hideElementByParent(ExpansionLandingPageMinimapButton)
@@ -2227,62 +2215,16 @@ end
 -- CompactPartyFrameMember2SelectionHighlight:SetParent(hiddenFrame)
 -- CompactPartyFrameMember3SelectionHighlight:SetParent(hiddenFrame)
 
-function BBF.HideCompactUnitFrameBackgrounds()
-    if BetterBlizzFramesDB.hideCompactUnitFrameBackground then
-        changes.hideCompactUnitFrameBackground = true
-        
-        -- Hide backgrounds on party frames
-        for i = 1, 5 do
-            local frame = _G["CompactPartyFrameMember"..i]
-            if frame then
-                if frame.background then
-                    frame.background:Hide()
-                end
-                if frame.powerBar and frame.powerBar.background then
-                    frame.powerBar.background:Hide()
-                end
-            end
+function BBF.UpdateOgRaidFrameBg()
+    if BetterBlizzFramesDB.hideOgRaidFrameBg then
+        BBF.ForEachCompactFrame(ApplyOgRaidFrameBg)
+        if not hookedOgRaidFrameBg then
+            BBF.OnCompactFrameSetup(ApplyOgRaidFrameBg)
+            hookedOgRaidFrameBg = true
         end
-        
-        -- Hide backgrounds on raid frames
-        for i = 1, 40 do
-            local frame = _G["CompactRaidFrame"..i]
-            if frame then
-                if frame.background then
-                    frame.background:Hide()
-                end
-                if frame.powerBar and frame.powerBar.background then
-                    frame.powerBar.background:Hide()
-                end
-            end
-        end
-    elseif changes.hideCompactUnitFrameBackground then
-        changes.hideCompactUnitFrameBackground = nil
-        
-        -- Show backgrounds on party frames
-        for i = 1, 5 do
-            local frame = _G["CompactPartyFrameMember"..i]
-            if frame then
-                if frame.background then
-                    frame.background:Show()
-                end
-                if frame.powerBar and frame.powerBar.background then
-                    frame.powerBar.background:Show()
-                end
-            end
-        end
-        
-        -- Show backgrounds on raid frames
-        for i = 1, 40 do
-            local frame = _G["CompactRaidFrame"..i]
-            if frame then
-                if frame.background then
-                    frame.background:Show()
-                end
-                if frame.powerBar and frame.powerBar.background then
-                    frame.powerBar.background:Show()
-                end
-            end
-        end
+        changes.hideOgRaidFrameBg = true
+    elseif changes.hideOgRaidFrameBg then
+        BBF.ForEachCompactFrame(ApplyOgRaidFrameBg)
+        changes.hideOgRaidFrameBg = nil
     end
 end

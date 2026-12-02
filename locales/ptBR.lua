@@ -120,6 +120,7 @@ L["Tooltip_Dark_Mode_UnitFrames_Desc"] = "Modo escuro para os quadros de jogador
 L["Dark_Mode_Elite_Texture"] = "Modo escuro: textura de elite"
 L["Dark_Mode_Minimap"] = "Modo escuro para o minimapa"
 L["Dark_Mode_Nameplate_Resource"] = "Modo escuro para o recurso da placa de identificação (pontos de combo etc.)\n\n(Se você usa esse mesmo recurso no BBP,\nele terá prioridade)"
+L["Dark_Mode_Nameplate_Border"] = "Modo escuro para a borda da placa de identificação.\n\nAs cores de borda do BBP têm prioridade."
 L["Dark_Mode_Objectives"] = "Modo escuro: objetivos"
 L["Dark_Mode_Tooltip"] = "Modo escuro: dica"
 L["Dark_Mode_Value"] = "Valor do modo escuro"
@@ -719,6 +720,7 @@ L["Minimap"] = "Minimapa"
 ---------------------------------------
 
 L["Nameplate_Resource"] = "Recurso na placa de identificação"
+L["Nameplate_Border"] = "Borda da placa de identificação"
 
 ---------------------------------------
 -- Import & Export
@@ -871,7 +873,7 @@ L["Tooltip_Hide_CD_Duration_Text_Desc"] = "Oculta o texto de CD no novo quadro d
 L["Tooltip_Hide_CD_Duration_Text_Extra"] = "Esta configuração será substituída pelo OmniCC, a menos que você crie uma regra para isso."
 L["Tooltip_Hide_Chat_Background"] = "Oculta o fundo e as abas do bate-papo, exceto ao passar o mouse."
 L["Tooltip_Hide_Chat_Buttons"] = "Oculta os botões do bate-papo. Eles ainda aparecem ao passar o mouse."
-L["Tooltip_Hide_Combat_Icon"] = "Oculta o ícone de combate no canto inferior direito do quadro do jogador.\n"
+L["Tooltip_Hide_Combat_Icon"] = "Oculta o ícone de combate/ataque no canto inferior direito do retrato do quadro do jogador.\n"
 L["Tooltip_Hide_Container_Border_Desc"] = "Oculta a borda grossa ao redor de todos os membros dos quadros de raide.\n\nObservação: é preciso ter \"Borda\" ativada nas configurações da Blizzard para os quadros de raide, senão isso não faz nada.\n\nAssim você pode manter \"Borda\" ativada nas configurações da Blizzard para ter uma borda fina ao redor de cada membro do grupo, mas remove a grossa que envolve todos."
 L["Tooltip_Hide_Corner_Icon"] = "Oculta o ícone de canto no quadro do jogador.\n"
 L["Tooltip_Hide_Dragon"] = "Oculta a textura de dragão de elite no alvo e no foco"
@@ -1009,6 +1011,7 @@ L["Tooltip_Hide_Party_RaidFrame_Background_Desc"] = "Oculta o fundo dos quadros 
 L["Tooltip_New_Role_Icons_Desc"] = "Substitui os ícones de função do grupo pelos mais modernos."
 L["Tooltip_Pixel_Border_RaidFrames_Desc"] = "Ativa a borda de pixel nos quadros de grupo e raide, remove a textura de fundo original e a substitui pela selecionada em Fonte e textura."
 L["Tooltip_Pixel_Border_RaidFrames_Title"] = "Borda de pixel nos quadros de raide"
+L["Tip_FrameSort"] = "Dica: Se quiser reorganizar os membros do grupo ou adicionar espaço entre eles, pegue o addon FrameSort!"
 L["Tooltip_Party_Frame_Range_Alpha_Solid_Bg"] = "Clique direito para alternar fundo sólido (nunca vai esmaecer como antes)"
 L["Tooltip_Zoom_ActionBar_Icons_Desc"] = "Dá um leve zoom nos ícones da barra de ações."
 
@@ -1174,8 +1177,9 @@ L["Hide_Leader_Icon"] = "Ocultar ícone de líder"
 L["Hide_Max_Level_Text"] = "Ocultar texto de nível máximo"
 L["Hide_Mana_Feedback"] = "Ocultar resposta de mana"
 L["Hide_Names"] = "Ocultar nomes"
-L["Hide_Attack_Icon"] = "Ocultar ícone de ataque"
-L["Tooltip_Hide_Attack_Icon_Desc"] = "Oculta o ícone de espadas de combate do quadro do jogador."
+L["Hide_Name"] = "Ocultar nome"
+L["Show_Second_Name"] = "Mostrar segundo nome"
+L["Tooltip_Show_Second_Name"] = "Força o segundo nome apesar de outras configurações da Blizzard ou do BBF."
 L["Hide_Prestige_Honor_Badge_PvP_Icon"] = "Ocultar insígnia de prestígio/honra e ícone JxJ"
 L["Hide_Prestige_Badge"] = "Ocultar insígnia de prestígio"
 L["Hide_PvP_Icon"] = "Ocultar ícone JxJ"
@@ -1482,7 +1486,6 @@ L["Disable_Castbar_Movement"] = "Desativar movimento da barra de lançamento"
 L["Disable_Castbar_Tweaks"] = "Desativar ajustes da barra de lançamento"
 L["Hide_All_Absorb_Glow"] = "Ocultar todo o brilho de absorção"
 L["Hide_Default_PartyFrames_Mana"] = "Ocultar mana dos quadros de grupo padrão"
-L["Hide_Party_RaidFrame_Background"] = "Ocultar fundo dos quadros de grupo/raide"
 L["New_Role_Icons"] = "Novos ícones de função"
 L["Better_Target_Highlight"] = "Destaque de alvo melhorado"
 L["Tooltip_Better_Target_Highlight"] = "Melhora o destaque do alvo selecionado nos quadros de grupo no estilo de raide com uma textura mais visível e personalizável.\n\n|cff32f795Clique direito para ajustar cor e textura.|r"
@@ -1544,9 +1547,10 @@ L["Dungeon_Queue_Popped_Time_Unknown"] = "A fila de masmorra foi chamada, mas n�
 -- Custom Color Section
 ---------------------------------------
 
-L["Hide_Bg"] = "Ocultar fundo"
-L["Hide_Compact_Frame_Backgrounds"] = "Ocultar fundos dos quadros compactos"
-L["Tooltip_Hide_Compact_Frame_Backgrounds"] = "Oculta as texturas de fundo nos quadros de grupo e raide."
+L["Hide_Background_Texture"] = "Ocultar textura de fundo"
+L["Tooltip_Raid_Bg_Custom_Is_On"] = "A textura de fundo personalizada está ativa. Shift-clique para desativá-la e usar isto no lugar."
+L["Tooltip_Raid_Bg_Hide_Is_On"] = "Ocultar textura de fundo está ativo. Shift-clique para desativá-lo e usar isto no lugar."
+L["Print_Raid_Bg_Conflict"] = "Quadros de grupo/raide: a textura de fundo personalizada está ativa, então Ocultar textura de fundo é ignorado."
 L["Custom_Color_Health_Mana"] = "Cor personalizada de vida/mana"
 L["Custom_Colors"] = "Cores personalizadas"
 L["Tooltip_Custom_Colors_Desc"] = "Ativa cores personalizadas para as barras de vida e mana."

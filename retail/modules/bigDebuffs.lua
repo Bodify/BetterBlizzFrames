@@ -275,7 +275,7 @@ local FRAME_KEYS = {
 }
 
 local function FrameEnabled(host)
-    local key = host.isParty and "bigDebuffsParty" or FRAME_KEYS[host.unit]
+    local key = host.isParty and "bigDebuffsParty" or host.isToT and "bigDebuffsToT" or FRAME_KEYS[host.unit]
     return BetterBlizzFramesDB[key] ~= false
 end
 
@@ -642,6 +642,89 @@ local function RefreshHost(unit, force)
     end
 end
 
+local TOT_UNITS = { "targettarget", "focustarget" }
+local TOT_TOKENS = { "player", "pet", "target", "focus" }
+local totWatcher
+local totWatching = false
+
+local function IsToT(tot, token)
+    local same = UnitIsUnit(tot, token)
+    return not issecretvalue(same) and same
+end
+
+local function ToTToken(tot)
+    if not UnitExists(tot) then return tot end
+    for _, token in ipairs(TOT_TOKENS) do
+        if IsToT(tot, token) then return token end
+    end
+    local prefix, count = "party", MAX_PARTY_MEMBERS
+    if IsInRaid() then
+        prefix, count = "raid", GetNumGroupMembers()
+    end
+    for i = 1, count do
+        local token = prefix .. i
+        if IsToT(tot, token) then return token end
+    end
+    local plate = C_NamePlate.GetNamePlateForUnit(tot, issecure())
+    return plate and plate.unitToken or tot
+end
+
+local function SyncToT(tot)
+    local host = hosts[tot]
+    if not host then return end
+    local unit = ToTToken(tot)
+    if host.unit ~= unit then
+        host.unit = unit
+        host.container:SetUnit(unit)
+    end
+    RefreshHost(tot, true)
+end
+
+local function SyncAllToT()
+    for _, tot in ipairs(TOT_UNITS) do
+        SyncToT(tot)
+    end
+end
+
+local function OnToTEvent(_, event, unit)
+    if event == "PLAYER_TARGET_CHANGED" then
+        SyncToT("targettarget")
+    elseif event == "PLAYER_FOCUS_CHANGED" then
+        SyncToT("focustarget")
+    elseif event == "UNIT_TARGET" then
+        SyncToT(unit .. "target")
+    elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+        for _, tot in ipairs(TOT_UNITS) do
+            local host = hosts[tot]
+            if host and (host.unit == unit or (host.unit == tot and UnitExists(tot))) then
+                SyncToT(tot)
+            end
+        end
+    else
+        SyncAllToT()
+    end
+end
+
+local function UpdateToTWatcher()
+    local on = hostsEnabled and BetterBlizzFramesDB.bigDebuffsToT and (hosts.targettarget or hosts.focustarget) and true or false
+    if on == totWatching then return end
+    totWatching = on
+    if not on then
+        totWatcher:UnregisterAllEvents()
+        return
+    end
+    totWatcher = totWatcher or CreateFrame("Frame")
+    totWatcher:SetScript("OnEvent", OnToTEvent)
+    totWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+    totWatcher:RegisterEvent("PLAYER_FOCUS_CHANGED")
+    totWatcher:RegisterEvent("GROUP_ROSTER_UPDATE")
+    totWatcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+    totWatcher:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+    totWatcher:RegisterUnitEvent("UNIT_TARGET", "target", "focus")
+    totWatcher:RegisterUnitEvent("UNIT_PET", "player")
+    SyncAllToT()
+end
+
 local unitWatcher
 
 local function CreateUnitWatcher()
@@ -748,6 +831,14 @@ local function BuildHosts()
             FocusFrame.TargetFrameContainer.PortraitMask)
     end
 
+    if not BBF.HasNoPortrait("target") then
+        CreateHost("targettarget", TargetFrameToT, TargetFrameToT.Portrait, TargetFrameToT.PortraitMask).isToT = true
+    end
+
+    if not BBF.HasNoPortrait("focus") then
+        CreateHost("focustarget", FocusFrameToT, FocusFrameToT.Portrait, FocusFrameToT.PortraitMask).isToT = true
+    end
+
     if not BBF.HasNoPortrait("pet") then
         CreateHost("pet", PetFrame,
             PetPortrait,
@@ -764,6 +855,7 @@ end
 function BBF.CreateBigDebuffs()
     if not BetterBlizzFramesDB.enableBigDebuffs then
         SetHostsEnabled(false)
+        UpdateToTWatcher()
         return
     end
 
@@ -786,6 +878,7 @@ function BBF.CreateBigDebuffs()
     end
 
     SetHostsEnabled(true)
+    UpdateToTWatcher()
 end
 
 function BBF.UpdateBigDebuffsSpellLists()
@@ -853,6 +946,7 @@ function BBF.ToggleBigDebuffsPreview(show)
 end
 
 function BBF.UpdateBigDebuffsFrames()
+    UpdateToTWatcher()
     for unit in pairs(hosts) do
         RefreshHost(unit, true)
     end

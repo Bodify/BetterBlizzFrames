@@ -716,6 +716,9 @@ function BBF.UpdateBigPlayerHealthbar()
     BBF.UpdatePlayerManaHeight()
     if IsEnabled() then
         EnsureHooks()
+        if not InCombatLockdown() then
+            BBF.UnregisterPlayerFrameArtEvents()
+        end
         Apply()
         RefreshHealthbarTexture()
         return
