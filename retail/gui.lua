@@ -7675,7 +7675,7 @@ local function guiGeneralTab()
                         BetterBlizzFramesDB.classicFramesClicked = true
 
                         box.cfCastbars:SetChecked((firstClick and true) or BetterBlizzFramesDB.classicCastbars or false)
-                        box.cfComboPoints:SetChecked(C_CVar.GetCVar("comboPointLocation") == "1" and true or false)
+                        box.cfComboPoints:SetChecked(BBF.LegacyCombosOn())
                         box.cfTextures:SetChecked(BetterBlizzFramesDB.changeUnitFrameHealthbarTexture or false)
                         box.cfHDElite:SetChecked(BetterBlizzFramesDB.classicFramesHDElite or false)
                         box.cfHDTextures:SetChecked(BetterBlizzFramesDB.classicFramesHDTextures or false)
@@ -7706,9 +7706,8 @@ local function guiGeneralTab()
                         end
 
                         local comboPointsEnabled = box.cfComboPoints:GetChecked()
-                        BBF.ChangesOnReload["comboPointLocation"] = comboPointsEnabled and "1" or nil
-                        BBF.ChangesOnReload["enableLegacyComboPoints"] = comboPointsEnabled and true or nil
-                        BBF.ChangesOnReload["legacyCombosTurnedOff"] = comboPointsEnabled and nil or true
+                        BBF.ChangesOnReload["enableLegacyComboPoints"] = comboPointsEnabled
+                        BBF.ChangesOnReload["legacyCombosTurnedOff"] = not comboPointsEnabled
 
                         local statusBarsEnabled = box.cfTextures:GetChecked()
                         BBF.ChangesOnReload["changeUnitFrameHealthbarTexture"] = statusBarsEnabled or false
@@ -7758,9 +7757,6 @@ local function guiGeneralTab()
                                     if BBF.ChangesOnReload then
                                         for key, value in pairs(BBF.ChangesOnReload) do
                                             BetterBlizzFramesDB[key] = value
-                                            if key == "comboPointLocation" and value ~= nil and not InCombatLockdown() then
-                                                C_CVar.SetCVar("comboPointLocation", value)
-                                            end
                                         end
                                     end
                                     C_AddOns.DisableAddOn("ClassicFrames")
@@ -7783,7 +7779,6 @@ local function guiGeneralTab()
             db.classicCastbarsParty = false
             db.changeUnitFrameHealthbarTexture = false
             db.changeUnitFrameManabarTexture = false
-            db.comboPointLocation = nil
             db.targetToTXPos = -1
             db.targetToTYPos = 17
             db.focusToTXPos = -1
@@ -7797,9 +7792,6 @@ local function guiGeneralTab()
             db.playerCastBarWidth = 205
             db.playerCastBarHeight = 12.5
             db.hidePlayerHealthLossAnim = nil
-            if not InCombatLockdown() then
-                C_CVar.SetCVar("comboPointLocation", "2")
-            end
             BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end
     end)
@@ -14985,7 +14977,7 @@ local function guiCustomCode()
     discordLinkEditBox:SetSize(180, 20)
     discordLinkEditBox:SetAutoFocus(false)
     discordLinkEditBox:SetFontObject("ChatFontSmall")
-    discordLinkEditBox:SetText("https://discord.gg/cjqVaEMm25")
+    discordLinkEditBox:SetText(BBF.DISCORD_LINK)
     discordLinkEditBox:SetCursorPosition(0)
     discordLinkEditBox:ClearFocus()
     discordLinkEditBox:SetScript("OnEscapePressed", function(self)
@@ -14993,7 +14985,7 @@ local function guiCustomCode()
     end)
 
     discordLinkEditBox:SetScript("OnTextChanged", function(self)
-        self:SetText("https://discord.gg/cjqVaEMm25")
+        self:SetText(BBF.DISCORD_LINK)
     end)
     discordLinkEditBox:SetScript("OnCursorChanged", function() end)
     discordLinkEditBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
@@ -15017,7 +15009,7 @@ local function guiCustomCode()
     boxOne:SetSize(180, 20)
     boxOne:SetAutoFocus(false)
     boxOne:SetFontObject("ChatFontSmall")
-    boxOne:SetText("https://patreon.com/bodifydev")
+    boxOne:SetText(BBF.PATREON_LINK)
     boxOne:SetCursorPosition(0)
     boxOne:ClearFocus()
     boxOne:SetScript("OnEscapePressed", function(self)
@@ -15025,7 +15017,7 @@ local function guiCustomCode()
     end)
 
     boxOne:SetScript("OnTextChanged", function(self)
-        self:SetText("https://patreon.com/bodifydev")
+        self:SetText(BBF.PATREON_LINK)
     end)
     boxOne:SetScript("OnCursorChanged", function() end)
     boxOne:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
@@ -15049,14 +15041,14 @@ local function guiCustomCode()
     boxTwo:SetSize(180, 20)
     boxTwo:SetAutoFocus(false)
     boxTwo:SetFontObject("ChatFontSmall")
-    boxTwo:SetText("https://paypal.me/bodifydev")
+    boxTwo:SetText(BBF.PAYPAL_LINK)
     boxTwo:SetCursorPosition(0)
     boxTwo:ClearFocus()
     boxTwo:SetScript("OnEscapePressed", function(self)
         self:ClearFocus()
     end)
     boxTwo:SetScript("OnTextChanged", function(self)
-        self:SetText("https://paypal.me/bodifydev")
+        self:SetText(BBF.PAYPAL_LINK)
     end)
     boxTwo:SetScript("OnCursorChanged", function() end)
     boxTwo:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
@@ -15241,7 +15233,7 @@ local function guiSupport()
     discordLinkEditBox:SetSize(180, 20)
     discordLinkEditBox:SetAutoFocus(false)
     discordLinkEditBox:SetFontObject("ChatFontNormal")
-    discordLinkEditBox:SetText("https://discord.gg/cjqVaEMm25")
+    discordLinkEditBox:SetText(BBF.DISCORD_LINK)
     discordLinkEditBox:SetCursorPosition(0) -- Places cursor at start of the text
     discordLinkEditBox:ClearFocus() -- Removes focus from the EditBox
     discordLinkEditBox:SetScript("OnEscapePressed", function(self)
@@ -15250,7 +15242,7 @@ local function guiSupport()
 
     -- Make the EditBox text selectable and readonly
     discordLinkEditBox:SetScript("OnTextChanged", function(self)
-        self:SetText("https://discord.gg/cjqVaEMm25")
+        self:SetText(BBF.DISCORD_LINK)
     end)
     --discordLinkEditBox:HighlightText() -- Highlights the text for easy copying
     discordLinkEditBox:SetScript("OnCursorChanged", function() end) -- Prevents cursor changes
@@ -15279,7 +15271,7 @@ local function guiSupport()
     boxOne:SetSize(180, 20)
     boxOne:SetAutoFocus(false)
     boxOne:SetFontObject("ChatFontNormal")
-    boxOne:SetText("https://patreon.com/bodifydev")
+    boxOne:SetText(BBF.PATREON_LINK)
     boxOne:SetCursorPosition(0) -- Places cursor at start of the text
     boxOne:ClearFocus() -- Removes focus from the EditBox
     boxOne:SetScript("OnEscapePressed", function(self)
@@ -15288,7 +15280,7 @@ local function guiSupport()
 
     -- Make the EditBox text selectable and readonly
     boxOne:SetScript("OnTextChanged", function(self)
-        self:SetText("https://patreon.com/bodifydev")
+        self:SetText(BBF.PATREON_LINK)
     end)
     --boxOne:HighlightText() -- Highlights the text for easy copying
     boxOne:SetScript("OnCursorChanged", function() end) -- Prevents cursor changes
@@ -15309,7 +15301,7 @@ local function guiSupport()
     boxTwo:SetSize(180, 20)
     boxTwo:SetAutoFocus(false)
     boxTwo:SetFontObject("ChatFontNormal")
-    boxTwo:SetText("https://paypal.me/bodifydev")
+    boxTwo:SetText(BBF.PAYPAL_LINK)
     boxTwo:SetCursorPosition(0) -- Places cursor at start of the text
     boxTwo:ClearFocus() -- Removes focus from the EditBox
     boxTwo:SetScript("OnEscapePressed", function(self)
@@ -15318,7 +15310,7 @@ local function guiSupport()
 
     -- Make the EditBox text selectable and readonly
     boxTwo:SetScript("OnTextChanged", function(self)
-        self:SetText("https://paypal.me/bodifydev")
+        self:SetText(BBF.PAYPAL_LINK)
     end)
     --boxTwo:HighlightText() -- Highlights the text for easy copying
     boxTwo:SetScript("OnCursorChanged", function() end) -- Prevents cursor changes

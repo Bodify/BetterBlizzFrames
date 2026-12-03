@@ -504,22 +504,16 @@ function BBF.DarkmodeFrames(bypass)
         rogueComboActive = 0.15
     end
 
-    if ComboFrame then
+    if BBF.LegacyComboFrame then
         local legacyComboColor = color25
         if BetterBlizzFramesDB.legacyComboColor then
             legacyComboColor = legacyComboColor + BetterBlizzFramesDB.legacyComboColor
         end
-        for i = 1, 9 do
-            local point = _G["ComboPoint"..i]
-            if point and point:GetNumRegions() then
-                for j = 1, point:GetNumRegions() do
-                    local region = select(j, point:GetRegions())
-                    if region and region:IsObjectType("Texture") then
-                        local layer = region:GetDrawLayer()
-                        if layer == "BACKGROUND" then
-                            region:SetVertexColor(legacyComboColor, legacyComboColor, legacyComboColor)
-                        end
-                    end
+        for _, point in ipairs(BBF.LegacyComboFrame.ComboPoints) do
+            for j = 1, point:GetNumRegions() do
+                local region = select(j, point:GetRegions())
+                if region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then
+                    region:SetVertexColor(legacyComboColor, legacyComboColor, legacyComboColor)
                 end
             end
         end

@@ -134,6 +134,7 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
 
     if CastStopEvents[event] then
         if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+            self.channelDone = event == "UNIT_SPELLCAST_CHANNEL_STOP" and interruptedByOrCastBarID == nil and (self.channelDone or not self.stoppedCast)
             self.stoppedCast = true
             if interruptedByOrCastBarID ~= nil then
                 self.wasKicked = true
@@ -142,6 +143,8 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
     elseif CastStartEvents[event] then
         self.wasKicked = nil
         self.stoppedCast = nil
+        self.channelDone = nil
+        self.lastNotInterruptible = nil
     end
 
     local stoppedCast = self.stoppedCast
@@ -157,6 +160,20 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
         isAttackable = UnitCanAttack("player", unitToken)
     end
 
+    if notInterruptible ~= nil then
+        self.lastNotInterruptible = notInterruptible
+    end
+
+    local kickNotReady = castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable
+    if kickNotReady then
+        if notInterruptible == nil then
+            notInterruptible = self.lastNotInterruptible
+        end
+        if self.channelDone then
+            stoppedCast = nil
+        end
+    end
+
     if not self.textureChangedNeedsColor then
         if stoppedCast then
             castBarTexture:SetDesaturated(false)
@@ -167,8 +184,8 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
             if castBarTexture then
                 castBarTexture:SetDesaturated(true)
             end
-            if castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable then
-                if colors.colorInterruptNotReady and (self.casting or self.channeling) and notInterruptible ~= nil then
+            if kickNotReady then
+                if colors.colorInterruptNotReady and notInterruptible ~= nil then
                     castBarTexture:SetVertexColorFromBoolean(
                         notInterruptible,
                         colors.colorUninterruptable,
@@ -209,11 +226,11 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
                 self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
             end
             self.changedBarColor = true
-        elseif castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable then
+        elseif kickNotReady then
             if castBarTexture then
                 castBarTexture:SetDesaturated(true)
             end
-            if (self.casting or self.channeling) and notInterruptible ~= nil then
+            if notInterruptible ~= nil then
                 castBarTexture:SetVertexColorFromBoolean(
                     notInterruptible,
                     colors.colorDefaultUninterruptable,
@@ -237,7 +254,7 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
             return
         end
         if colors.enabled then
-            if castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable then
+            if kickNotReady then
                 if notInterruptible ~= nil then
                     castBarTexture:SetVertexColorFromBoolean(
                         notInterruptible,
@@ -271,8 +288,8 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
                 self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
             end
         else
-            if castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable then
-                if (self.casting or self.channeling) and notInterruptible ~= nil then
+            if kickNotReady then
+                if notInterruptible ~= nil then
                     castBarTexture:SetVertexColorFromBoolean(
                         notInterruptible,
                         colors.colorDefaultUninterruptable,

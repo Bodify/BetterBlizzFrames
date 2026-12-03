@@ -89,9 +89,8 @@ local function CreateBar(name, parent)
 end
 
 local function LegacyOwnsDisplay()
-    return BetterBlizzFramesDB.enableLegacyComboPoints
+    return BBF.LegacyCombosOn()
         and BetterBlizzFramesDB.enableLegacyComboPointsMulticlass
-        and C_CVar.GetCVar("comboPointLocation") == "1"
         and not BetterBlizzFramesDB.ignoreHunterLegacyCombos
 end
 
@@ -240,11 +239,10 @@ function BBF.HunterLegacyTipOfSpear()
     if UnitClassBase("player") ~= "HUNTER" then return end
     if legacyActive then return end
     if not LegacyOwnsDisplay() then return end
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyComboFrame then return end
 
     local function UpdateHunterLegacyCombo()
-        local frame = ComboFrame
-        if not frame.ComboPoints then return end
+        local frame = BBF.LegacyComboFrame
 
         local stacks = GetSpecialization() == SURVIVAL_SPEC_INDEX and GetStacks() or 0
         local showAlways = BetterBlizzFramesDB.alwaysShowLegacyComboPoints
@@ -276,7 +274,7 @@ function BBF.HunterLegacyTipOfSpear()
         BBF.CancelAllFades(frame)
     end
 
-    hooksecurefunc("ComboFrame_Update", UpdateHunterLegacyCombo)
+    BBF.HookLegacyComboUpdate(UpdateHunterLegacyCombo)
 
     local auraWatch = CreateFrame("Frame")
     auraWatch:RegisterUnitEvent("UNIT_AURA", "player")

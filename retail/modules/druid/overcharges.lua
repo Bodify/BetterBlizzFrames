@@ -111,7 +111,7 @@ function BBF.DruidBlueComboPoints()
     end
 
     local function BlueLegacyDruidPoints(aura)
-        local frame = ComboFrame
+        local frame = BBF.LegacyComboFrame
         if not frame or not frame.ComboPoints then return end
         local comboIndex = frame.startComboPointIndex or 2
 
@@ -155,7 +155,7 @@ function BBF.DruidBlueComboPoints()
     end
 
     druid.auraWatch = CreateFrame("Frame")
-    if BetterBlizzFramesDB.legacyBlueComboPoints and C_CVar.GetCVar("comboPointLocation") == "1" and ComboFrame then
+    if BetterBlizzFramesDB.legacyBlueComboPoints and BBF.LegacyCombosOn() then
         druid.auraWatch:SetScript("OnEvent", function()
             local aura = C_UnitAuras.GetPlayerAuraBySpellID(405189)
             local prd = GetPrdComboPoints()

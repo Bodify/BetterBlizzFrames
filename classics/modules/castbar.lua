@@ -691,6 +691,10 @@ function BBF.CastbarRecolorWidgets()
                         channeling = true
                     end
 
+                    if name then
+                        self.kickColor = nil
+                    end
+
                     if name and not notInterruptible then
                         if castBarRecolorInterrupt then
                             for _, interruptSpellID in ipairs(interruptSpellIDs) do
@@ -701,10 +705,12 @@ function BBF.CastbarRecolorWidgets()
                                 if cooldownRemaining > 0 and cooldownRemaining > castRemaining then
                                     targetSpellBarTexture:SetDesaturated(true)
                                     self:SetStatusBarColor(unpack(castBarNoInterruptColor))
+                                    self.kickColor = castBarNoInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarNoInterruptColor))
                                 elseif cooldownRemaining > 0 and cooldownRemaining <= castRemaining then
                                     targetSpellBarTexture:SetDesaturated(true)
                                     self:SetStatusBarColor(unpack(castBarDelayedInterruptColor))
+                                    self.kickColor = castBarDelayedInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarDelayedInterruptColor))
                                 else
                                     if targetCastbarEdgeHighlight then
@@ -761,6 +767,9 @@ function BBF.CastbarRecolorWidgets()
                             resetCastbarColor(self, channeling)
                             self.Spark:SetVertexColor(1,1,1)
                         end
+                    elseif not name and castBarRecolorInterrupt and self.kickColor and self.barType ~= "interrupted" then
+                        targetSpellBarTexture:SetDesaturated(true)
+                        self:SetStatusBarColor(unpack(self.kickColor))
                     else
                         targetSpellBarTexture:SetDesaturated(false)
                         resetCastbarColor(self, channeling)
@@ -791,6 +800,10 @@ function BBF.CastbarRecolorWidgets()
                         channeling = true
                     end
 
+                    if name then
+                        self.kickColor = nil
+                    end
+
                     if name then--and not notInterruptible then
                         if castBarRecolorInterrupt then
                             for _, interruptSpellID in ipairs(interruptSpellIDs) do
@@ -801,10 +814,12 @@ function BBF.CastbarRecolorWidgets()
                                 if cooldownRemaining > 0 and cooldownRemaining > castRemaining then
                                     focusSpellBarTexture:SetDesaturated(true)
                                     self:SetStatusBarColor(unpack(castBarNoInterruptColor))
+                                    self.kickColor = castBarNoInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarNoInterruptColor))
                                 elseif cooldownRemaining > 0 and cooldownRemaining <= castRemaining then
                                     focusSpellBarTexture:SetDesaturated(true)
                                     self:SetStatusBarColor(unpack(castBarDelayedInterruptColor))
+                                    self.kickColor = castBarDelayedInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarDelayedInterruptColor))
                                 else
                                     if focusCastbarEdgeHighlight then
@@ -865,6 +880,9 @@ function BBF.CastbarRecolorWidgets()
                             resetCastbarColor(self, channeling)
                             self.Spark:SetVertexColor(1,1,1)
                         end
+                    elseif not name and castBarRecolorInterrupt and self.kickColor and self.barType ~= "interrupted" then
+                        focusSpellBarTexture:SetDesaturated(true)
+                        self:SetStatusBarColor(unpack(self.kickColor))
                     else
                         focusSpellBarTexture:SetDesaturated(false)
                         resetCastbarColor(self, channeling)

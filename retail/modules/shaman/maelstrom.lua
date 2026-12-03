@@ -89,9 +89,8 @@ local function CreateBar(name, parent)
 end
 
 local function LegacyOwnsDisplay()
-    return BetterBlizzFramesDB.enableLegacyComboPoints
+    return BBF.LegacyCombosOn()
         and BetterBlizzFramesDB.enableLegacyComboPointsMulticlass
-        and C_CVar.GetCVar("comboPointLocation") == "1"
         and not BetterBlizzFramesDB.ignoreShamanLegacyCombos
 end
 
@@ -295,11 +294,10 @@ function BBF.ShamanLegacyMaelstrom()
     if UnitClassBase("player") ~= "SHAMAN" then return end
     if legacyActive then return end
     if not LegacyOwnsDisplay() then return end
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyComboFrame then return end
 
     local function UpdateShamanLegacyCombo()
-        local frame = ComboFrame
-        if not frame.ComboPoints then return end
+        local frame = BBF.LegacyComboFrame
 
         local stacks = GetSpecialization() == ENHANCEMENT_SPEC_INDEX and GetStacks() or 0
         local showAlways = BetterBlizzFramesDB.alwaysShowLegacyComboPoints
@@ -346,7 +344,7 @@ function BBF.ShamanLegacyMaelstrom()
         BBF.CancelAllFades(frame)
     end
 
-    hooksecurefunc("ComboFrame_Update", UpdateShamanLegacyCombo)
+    BBF.HookLegacyComboUpdate(UpdateShamanLegacyCombo)
 
     local auraWatch = CreateFrame("Frame")
     auraWatch:RegisterUnitEvent("UNIT_AURA", "player")

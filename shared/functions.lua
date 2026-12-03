@@ -296,14 +296,13 @@ function BBF.UIFrameFade_OnUpdate(self, elapsed)
 					fadeInfo.fadeHoldTime = fadeInfo.fadeHoldTime - elapsed;
 				else
 					tDeleteItem(fadeFrames, frame);
+					frame.BBF_fadeInfo = nil;
 
 					local finishedFunc = fadeInfo.finishedFunc;
 					if finishedFunc then
 						fadeInfo.finishedFunc = nil;
 						finishedFunc(fadeInfo.finishedArg1, fadeInfo.finishedArg2, fadeInfo.finishedArg3, fadeInfo.finishedArg4);
 					end
-
-					frame.BBF_fadeInfo = nil;
 				end
 			end
 

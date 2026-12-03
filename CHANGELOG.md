@@ -1,3 +1,24 @@
+# BetterBlizzFrames 2.2.4d
+## All versions
+### Tweak
+- Updated the Discord invite link.
+### Bugfix
+- Interrupt CD Color: Fix castbars flashing their default color when a cast ends while your interrupt is on cooldown.
+- Fix the shine on legacy combo points getting stuck instead of fading out.
+## Retail & Forever
+### Bugfix
+- Interrupt CD Color: Fix uninterruptible casts changing to the interrupt color when they end.
+- Big Debuffs: Fix issues with Target of Target.
+## Retail
+### Tweak
+- Legacy Combo Points: Blizzard removed these in 12.1.7 so BBF now has its own version of them instead and all the settings ported over.
+### Bugfix
+- Fix Interrupt CD Color and Interrupt Icon not working after 12.1.7.
+## Forever
+### Bugfix
+- Show Second Name (for PlayerFrame): Now also shows your second name on Target and FocusFrame when targeting/focusing yourself.
+
+
 # BetterBlizzFrames 2.2.4c
 ## Forever
 ### New

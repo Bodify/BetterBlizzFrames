@@ -146,6 +146,9 @@ local function UpdateInterruptTracking()
         playerKick = GetInterruptSpell()
     end
     if playerKick then
+        if kickOnCooldown and not C_Spell.GetSpellCooldown(playerKick).isActive then
+            kickOnCooldown = false
+        end
         if kickOnCooldown then
             BBF.interruptTrackingIcon.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
         else
@@ -171,13 +174,11 @@ end
 local cooldownFrame = CreateFrame("Frame")
 cooldownFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 cooldownFrame:RegisterEvent("SPELL_UPDATE_USABLE")
-cooldownFrame:SetScript("OnEvent", function(self, event, spellID)
+cooldownFrame:SetScript("OnEvent", function(self, event, spellID, baseSpellID)
     if event == "SPELL_UPDATE_COOLDOWN" then
-        if not playerKick or spellID ~= playerKick then return end
+        if not playerKick or (spellID ~= playerKick and baseSpellID ~= playerKick) then return end
         local info = C_Spell.GetSpellCooldown(playerKick)
-        if not info.isActive then
-            kickOnCooldown = false
-        elseif info.isOnGCD == false then
+        if info.isActive and not info.isOnGCD then
             kickOnCooldown = true
         end
         UpdateInterruptTracking()

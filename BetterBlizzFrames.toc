@@ -44,6 +44,7 @@ shared\skullIcon.lua
 shared\levelTweaks.lua
 shared\textArea.lua
 
+retail\modules\legacyComboFrame.lua
 retail\modules\darkmode.lua
 retail\modules\classicFrames.lua
 retail\modules\nameFix.lua

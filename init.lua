@@ -5,6 +5,9 @@ BBF = BBF or {}
 BBA = BBA or {}
 
 BBF.ICON_NAME = "|A:gmchat-icon-blizz:16:16|a Better|cff00c0ffBlizz|rFrames"
+BBF.DISCORD_LINK = "https://discord.gg/2srBGpKEsp"
+BBF.PATREON_LINK = "https://patreon.com/bodifydev"
+BBF.PAYPAL_LINK = "https://paypal.me/bodifydev"
 
 -- Initialize locale table (will be populated by locale files)
 BBF.L = BBF.L or {}

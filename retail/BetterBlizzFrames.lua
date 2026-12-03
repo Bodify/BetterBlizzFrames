@@ -978,7 +978,7 @@ local function NewsUpdateMessage()
     DEFAULT_CHAT_FRAME:AddMessage("   Fixed Overshields for PlayerFrame/TargetFrame etc after Blizzard change.")
     DEFAULT_CHAT_FRAME:AddMessage("   A lot of behind the scenes Name logic changed. Should now work better and be happier with other addons.")
 
-    DEFAULT_CHAT_FRAME:AddMessage("|A:GarrisonTroops-Health:16:16|a Patreon link: www.patreon.com/bodydev")
+    DEFAULT_CHAT_FRAME:AddMessage("|A:GarrisonTroops-Health:16:16|a Patreon link: " .. BBF.PATREON_LINK)
 end
 
 -- added minimap hider and auto hider
@@ -3032,7 +3032,7 @@ end
 
 function BBF.ClassColorLegacyCombos()
     if not (BetterBlizzFramesDB.enableLegacyComboPointsMulticlass and BetterBlizzFramesDB.legacyMulticlassComboClassColor) then return end
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyComboFrame or not BBF.LegacyComboFrame.ComboPoints then return end
 
     local startIndex = GetLegacyComboStartIndex()
     if not startIndex then return end
@@ -3041,7 +3041,7 @@ function BBF.ClassColorLegacyCombos()
     local powerType = legacyComboPowerTypes[class]
     if not powerType then return end
 
-    local frame = ComboFrame
+    local frame = BBF.LegacyComboFrame
     local comboIndex = startIndex
     local maxPoints = UnitPowerMax("player", powerType)
 
@@ -3115,8 +3115,7 @@ end
 
 function BBF.GenericLegacyComboSupport()
     if not BetterBlizzFramesDB.enableLegacyComboPointsMulticlass then return end
-    if C_CVar.GetCVar("comboPointLocation") ~= "1" then return end
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyCombosOn() or not BBF.LegacyComboFrame then return end
     local class = UnitClassBase("player")
     local supported = {
         MONK = true, DEATHKNIGHT = true, EVOKER = true,
@@ -3128,20 +3127,6 @@ function BBF.GenericLegacyComboSupport()
     if not enabled then return end
 
     local lastComboPoints = 0
-
-    local function ComboPointShineFadeIn(frame)
-        local fadeInfo = {
-            mode = "IN",
-            timeToFade = COMBOFRAME_SHINE_FADE_IN,
-            finishedFunc = ComboPointShineFadeOut,
-            finishedArg1 = frame,
-        }
-        BBF.UIFrameFade(frame, fadeInfo)
-    end
-
-    local function ComboPointShineFadeOut(frame)
-        BBF.UIFrameFadeOut(frame, COMBOFRAME_SHINE_FADE_OUT)
-    end
 
     local showAlways = BetterBlizzFramesDB.alwaysShowLegacyComboPoints
 
@@ -3167,7 +3152,7 @@ function BBF.GenericLegacyComboSupport()
             maxComboPoints = UnitPowerMax("player", powerType)
         end
 
-        local frame = ComboFrame
+        local frame = BBF.LegacyComboFrame
         local comboIndex = GetLegacyComboStartIndex()
         if not comboIndex then return end
 
@@ -3200,8 +3185,8 @@ function BBF.GenericLegacyComboSupport()
                     if highlight and shine then
                         local fadeInfo = {
                             mode = "IN",
-                            timeToFade = COMBOFRAME_HIGHLIGHT_FADE_IN,
-                            finishedFunc = ComboPointShineFadeIn,
+                            timeToFade = BBF.LEGACY_COMBO_HIGHLIGHT_FADE_IN,
+                            finishedFunc = BBF.LegacyComboShineFadeIn,
                             finishedArg1 = shine,
                         }
                         BBF.UIFrameFade(highlight, fadeInfo)
@@ -3224,7 +3209,7 @@ function BBF.GenericLegacyComboSupport()
         lastComboPoints = comboPoints
     end
 
-    hooksecurefunc("ComboFrame_Update", UpdateGenericLegacyCombo)
+    BBF.HookLegacyComboUpdate(UpdateGenericLegacyCombo)
 
     -- Special handling for Death Knight rune updates
     if class == "DEATHKNIGHT" then
@@ -3239,7 +3224,7 @@ end
 
 
 function BBF.UpdateLegacyComboPosition()
-    if not ComboFrame then return end
+    if not BBF.LegacyComboFrame then return end
     local db = BetterBlizzFramesDB
     local x = db.legacyComboXPos
     local y = db.legacyComboYPos
@@ -3248,28 +3233,25 @@ function BBF.UpdateLegacyComboPosition()
     local extraOffsetY = not db.classicFrames and 2.5 or 0
     local extraOffsetX = not db.classicFrames and -5 or 0
 
-    ComboFrame:ClearAllPoints()
-    ComboFrame:SetPoint("TOPRIGHT", TargetFrame, "TOPRIGHT", x+extraOffsetX, y+extraOffsetY)
-    ComboFrame:SetScale(scale)
-    if ComboFrame:GetParent() == TargetFrame then
-        BBF.RaiseAboveTargetArt(ComboFrame, "HIGH")
+    BBF.LegacyComboFrame:ClearAllPoints()
+    BBF.LegacyComboFrame:SetPoint("TOPRIGHT", TargetFrame, "TOPRIGHT", x+extraOffsetX, y+extraOffsetY)
+    BBF.LegacyComboFrame:SetScale(scale)
+    if BBF.LegacyComboFrame:GetParent() == TargetFrame then
+        BBF.RaiseAboveTargetArt(BBF.LegacyComboFrame, "HIGH")
     end
 end
 
 function BBF.FixLegacyComboPointsLocation()
-    if BetterBlizzFramesDB.legacyCombosTurnedOff and not BetterBlizzFramesDB.enableLegacyComboPoints then
-        C_CVar.SetCVar("comboPointLocation", "2")
-        return
+    local db = BetterBlizzFramesDB
+    if db.comboPointLocation == "1" and not db.legacyCombosTurnedOff then
+        db.enableLegacyComboPoints = true
     end
-    if BetterBlizzFramesDB.enableLegacyComboPoints then
-        C_CVar.SetCVar("comboPointLocation", "1")
-    elseif BetterBlizzFramesDB.comboPointLocation then
-        C_CVar.SetCVar("comboPointLocation", BetterBlizzFramesDB.comboPointLocation)
-    end
-    if C_CVar.GetCVar("comboPointLocation") == "1" and ComboFrame then
-        ComboFrame:SetParent(TargetFrame)
-        ComboFrame:SetFrameStrata("HIGH")
+    db.comboPointLocation = nil
+    if BBF.LegacyCombosOn() then
+        BBF.EnableLegacyComboFrame()
         BBF.UpdateLegacyComboPosition()
+    else
+        BBF.DisableLegacyComboFrame()
     end
 end
 
@@ -3281,8 +3263,8 @@ function BBF.AlwaysShowLegacyComboPoints()
     if class ~= "ROGUE" and class ~= "DRUID" then return end
     local function UpdateLegacyComboFrame()
         if not BetterBlizzFramesDB.alwaysShowLegacyComboPoints then return end
-        local frame = ComboFrame
-        local comboPoints = GetComboPoints("player", "target")
+        local frame = BBF.LegacyComboFrame
+        local comboPoints = BBF.GetLegacyComboPoints()
         local maxComboPoints = UnitPowerMax("player", Enum.PowerType.ComboPoints)
         frame:Show()
         frame:SetAlpha(1)
@@ -3298,8 +3280,8 @@ function BBF.AlwaysShowLegacyComboPoints()
             end
         end
     end
-    if C_CVar.GetCVar("comboPointLocation") == "1" and ComboFrame then
-        hooksecurefunc("ComboFrame_Update", UpdateLegacyComboFrame)
+    if BBF.LegacyCombosOn() and BBF.LegacyComboFrame then
+        BBF.HookLegacyComboUpdate(UpdateLegacyComboFrame)
         UpdateLegacyComboFrame()
         BBF.alwaysShowLegacyComboHooked = true
     end
@@ -3308,7 +3290,7 @@ end
 local function UpdateLegacyComboActiveOnly(frame)
     if not frame or not frame.ComboPoints or not frame.maxComboPoints then return end
     local db = BetterBlizzFramesDB
-    local comboPoints = GetComboPoints("player", "target")
+    local comboPoints = BBF.GetLegacyComboPoints()
     local comboIndex = frame.startComboPointIndex or 2
     for i = 1, frame.maxComboPoints do
         local point = frame.ComboPoints[comboIndex]
@@ -3320,19 +3302,19 @@ local function UpdateLegacyComboActiveOnly(frame)
 end
 
 function BBF.LegacyComboActiveOnly()
-    if not ComboFrame or C_CVar.GetCVar("comboPointLocation") ~= "1" then return end
+    if not BBF.LegacyComboFrame or not BBF.LegacyCombosOn() then return end
     local class = UnitClassBase("player")
     if class ~= "ROGUE" and class ~= "DRUID" then return end
     if not BBF.legacyComboActiveOnlyHooked then
         if not BetterBlizzFramesDB.legacyComboActiveOnly then return end
         BBF.legacyComboActiveOnlyHooked = true
-        hooksecurefunc("ComboFrame_Update", function(frame)
+        BBF.HookLegacyComboUpdate(function(frame)
             if BetterBlizzFramesDB.legacyComboActiveOnly then
                 UpdateLegacyComboActiveOnly(frame)
             end
         end)
     end
-    UpdateLegacyComboActiveOnly(ComboFrame)
+    UpdateLegacyComboActiveOnly(BBF.LegacyComboFrame)
 end
 
 local HD_COMBO_POINT = "Interface\\AddOns\\BetterBlizzFrames\\media\\classicTextures\\MoTextures\\ComboPoint.png"
@@ -3342,9 +3324,9 @@ local function LegacyComboPointTexture()
 end
 
 function BBF.HDLegacyComboPoints()
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyComboFrame or not BBF.LegacyComboFrame.ComboPoints then return end
     if not (BBF.ClassicHDTexturesActive and BBF.ClassicHDTexturesActive()) then return end
-    for _, point in ipairs(ComboFrame.ComboPoints) do
+    for _, point in ipairs(BBF.LegacyComboFrame.ComboPoints) do
         for i = 1, point:GetNumRegions() do
             local region = select(i, point:GetRegions())
             if region and region:IsObjectType("Texture") and region:GetDrawLayer() == "BACKGROUND" then
@@ -3364,9 +3346,9 @@ function BBF.HDLegacyComboPoints()
 end
 
 function BBF.ApplyLegacyBlueCombos(isEnabled)
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
+    if not BBF.LegacyComboFrame or not BBF.LegacyComboFrame.ComboPoints then return end
 
-    local frame = ComboFrame
+    local frame = BBF.LegacyComboFrame
     local comboIndex = 1--frame.startComboPointIndex or 2
     local maxPoints = UnitPowerMax("player", Enum.PowerType.Chi)
 
@@ -3393,11 +3375,11 @@ end
 
 function BBF.LegacyBlueCombos()
     if not BetterBlizzFramesDB.legacyBlueComboPoints then return end
-    if C_CVar.GetCVar("comboPointLocation") ~= "1" then return end
+    if not BBF.LegacyCombosOn() then return end
     local class = UnitClassBase("player")
     if class == "ROGUE" then
         local function BlueLegacyComboRogue()
-            local frame = ComboFrame
+            local frame = BBF.LegacyComboFrame
             if not frame or not frame.ComboPoints then return end
 
             local chargedPowerPoints = GetUnitChargedPowerPoints("player") or {}
@@ -3427,7 +3409,7 @@ function BBF.LegacyBlueCombos()
                 end
             end
         end
-        if ComboFrame then hooksecurefunc("ComboFrame_Update", BlueLegacyComboRogue) end
+        BBF.HookLegacyComboUpdate(BlueLegacyComboRogue)
     elseif class == "DRUID" then
         BBF.DruidBlueComboPoints()
     end
@@ -3477,16 +3459,19 @@ function BBF.InstantComboPoints()
     end
 
     local function UpdateLegacyComboFrame()
-        local frame = ComboFrame
+        local frame = BBF.LegacyComboFrame
         if not frame or not frame.ComboPoints then return end
 
-        local comboPoints = GetComboPoints("player", "target")
+        local comboPoints = BBF.GetLegacyComboPoints()
         local maxComboPoints = UnitPowerMax("player", Enum.PowerType.ComboPoints)
         local showAlways = BetterBlizzFramesDB.alwaysShowLegacyComboPoints or false
+        local customShown = showAlways or BetterBlizzFramesDB.legacyComboActiveOnly
 
         BBF.CancelAllFades(frame)
         frame:SetAlpha(1)
-        frame:Show()
+        if showAlways then
+            frame:Show()
+        end
 
         local comboIndex = frame.startComboPointIndex or 2
 
@@ -3497,21 +3482,16 @@ function BBF.InstantComboPoints()
                 BBF.CancelAllFades(point.Shine)
                 BBF.CancelAllFades(point)
 
-                point:SetAlpha(1)
                 point.Highlight:SetAlpha(i <= comboPoints and 1 or 0)
                 point.Shine:SetAlpha(0)
 
-                point:SetShown(BBF.LegacyComboPointShown(i, comboPoints, maxComboPoints, showAlways, frame.extraComboPoints))
+                if customShown then
+                    point:SetShown(BBF.LegacyComboPointShown(i, comboPoints, maxComboPoints, showAlways, frame.extraComboPoints))
+                end
 
                 comboIndex = comboIndex + 1
             end
         end
-
-        if comboPoints == 0 and not showAlways then
-            frame:Hide()
-        end
-
-        BBF.CancelAllFades(frame)
     end
 
     local function UpdateDruidComboPoints(self)
@@ -3624,11 +3604,11 @@ function BBF.InstantComboPoints()
     elseif class == "ROGUE" then
         hooksecurefunc(RogueComboPointBarFrame, "UpdatePower", UpdateRogueComboPoints)
         if not BBP then hooksecurefunc(prdClassFrame, "UpdatePower", UpdateRogueComboPoints) end
-        if C_CVar.GetCVar("comboPointLocation") == "1" and ComboFrame then hooksecurefunc("ComboFrame_Update", UpdateLegacyComboFrame) end
+        if BBF.LegacyCombosOn() and BBF.LegacyComboFrame then BBF.HookLegacyComboUpdate(UpdateLegacyComboFrame) end
     elseif class == "DRUID" then
         hooksecurefunc(DruidComboPointBarFrame, "UpdatePower", UpdateDruidComboPoints)
         if not BBP then hooksecurefunc(prdClassFrame, "UpdatePower", UpdateDruidComboPoints) end
-        if C_CVar.GetCVar("comboPointLocation") == "1" and ComboFrame then hooksecurefunc("ComboFrame_Update", UpdateLegacyComboFrame) end
+        if BBF.LegacyCombosOn() and BBF.LegacyComboFrame then BBF.HookLegacyComboUpdate(UpdateLegacyComboFrame) end
     elseif class == "MAGE" then
         hooksecurefunc(MageArcaneChargesFrame, "UpdatePower", UpdateArcaneCharges)
         if not BBP then hooksecurefunc(prdClassFrame, "UpdatePower", UpdateArcaneCharges) end
