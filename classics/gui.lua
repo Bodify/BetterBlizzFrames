@@ -228,6 +228,18 @@ local function SearchCategoryOf(widget)
     return GetSearchCategory(widget:GetParent())
 end
 
+local function HidePopupWithAnchor(popup, anchor)
+    if not anchor.bbfPopups then
+        anchor.bbfPopups = {}
+        anchor:HookScript("OnHide", function(self)
+            for other in pairs(self.bbfPopups) do
+                other:Hide()
+            end
+        end)
+    end
+    anchor.bbfPopups[popup] = true
+end
+
 local function KeepPopupInSettings(popup, panel, strata, owner)
     strata = strata or "DIALOG"
     popup:SetParent(UIParent)
@@ -257,6 +269,9 @@ local function KeepPopupInSettings(popup, panel, strata, owner)
     end
     settingsPopups[popup] = panel
     popupOwners[popup] = owner
+    if owner then
+        HidePopupWithAnchor(popup, owner)
+    end
 end
 
 local function RecolorEntireAuraWhitelist(r, g, b, a)
@@ -4263,8 +4278,11 @@ local function ShowSettingsPopup(f, anchor)
         f:Hide()
         return
     end
-    if anchor and not popupOwners[f] and anchor:GetObjectType() == "CheckButton" then
-        popupOwners[f] = anchor
+    if anchor then
+        if not popupOwners[f] and anchor:GetObjectType() == "CheckButton" then
+            popupOwners[f] = anchor
+        end
+        HidePopupWithAnchor(f, anchor)
     end
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", anchor or BetterBlizzFrames, "BOTTOMLEFT", 0, -6)
@@ -7884,31 +7902,43 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 200)
-        local color = f.Add(CreateCheckbox("unitFrameFontColor", L["Color"], f))
+        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 248)
+        local color = f.Add(CreateCheckbox("unitFrameFontColor", L["FontTexture_Color_Text"], f))
         color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
-        CreateTooltipTwo(color, L["Color"], L["Tooltip_UnitFrame_Font_Color_Desc"])
-        color:HookScript("OnClick", function() BBF.FontColors() end)
-        color:SetScript("OnMouseDown", function(self, button)
-            if button == "RightButton" then
-                OpenColorOptions(BetterBlizzFramesDB.unitFrameFontColorRGB, BBF.FontColors)
-            end
+        CreateTooltipTwo(color, L["FontTexture_Color_Text"], L["Tooltip_UnitFrame_Font_Color_Desc"])
+        color:HookScript("OnClick", function()
+            BBF.FontColors()
+            f.Refresh()
         end)
-        local colorLvl = f.Add(CreateCheckbox("unitFrameFontColorLvl", L["FontTexture_Color_Level"], f))
-        colorLvl:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
-        CreateTooltipTwo(colorLvl, L["FontTexture_Color_Level"], L["Tooltip_Color_Level_Font_Desc"])
-        colorLvl:HookScript("OnClick", function() BBF.FontColors() end)
+        local _, outline = AddFontDropdowns(f, "unitFrame", -38)
+        f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
+            BBF.SetCustomFonts()
+        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        local levelHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        levelHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -156)
+        levelHeader:SetFont(fontLarge, 14)
+        levelHeader:SetTextColor(1, 1, 1)
+        levelHeader:SetText(L["FontTexture_Level_Text_Header"])
         local levelFont = f.Add(CreateCheckbox("changeUnitFrameFontLevel", L["Tooltip_Change_UnitFrame_Level_Font_Desc"], f))
-        levelFont:SetPoint("TOPLEFT", color, "BOTTOMLEFT", 0, -2)
+        levelFont:SetPoint("TOPLEFT", levelHeader, "BOTTOMLEFT", -4, -4)
         CreateTooltipTwo(levelFont, L["Tooltip_Change_UnitFrame_Level_Font_Desc"], L["Tooltip_Change_UnitFrame_Level_Font_Etc_Desc"])
         levelFont:HookScript("OnClick", function(self)
             BBF.SetCustomFonts()
             ReloadWhenOff(self)
         end)
-        local _, outline = AddFontDropdowns(f, "unitFrame", -68)
-        f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        local colorLvl = f.Add(CreateCheckbox("unitFrameFontColorLvl", L["Color"], f))
+        colorLvl:SetPoint("TOPLEFT", levelFont, "BOTTOMLEFT", 0, -2)
+        CreateTooltipTwo(colorLvl, L["Color"], L["Tooltip_Level_Font_Color_Desc"])
+        colorLvl:HookScript("OnClick", function()
+            BBF.FontColors()
+            f.Refresh()
+        end)
+        local swatch = f.Add(CreateColorBox(f, "unitFrameFontColorRGB", "", BBF.FontColors), function() return color:GetChecked() or colorLvl:GetChecked() end)
+        swatch:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
+        local keepDifficulty = f.Add(CreateCheckbox("unitFrameFontColorLvlDifficulty", L["FontTexture_Keep_Difficulty_Colors"], f), function() return colorLvl:GetChecked() end)
+        keepDifficulty:SetPoint("LEFT", colorLvl.Text, "RIGHT", 0, 0)
+        CreateTooltipTwo(keepDifficulty, L["FontTexture_Keep_Difficulty_Colors"], L["Tooltip_Keep_Difficulty_Colors_Desc"])
+        keepDifficulty:HookScript("OnClick", function() BBF.FontColors() end)
         f.Refresh()
     end
 

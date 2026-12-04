@@ -1526,6 +1526,12 @@ end
 
 -- FIX FOR CLASSIC
 
+local function ColorTargetLevelText(frame)
+    local db = BetterBlizzFramesDB
+    if db.unitFrameFontColorLvlDifficulty and UnitLevel(frame.unit) ~= UnitLevel("player") then return end
+    frame.levelText:SetVertexColor(unpack(db.unitFrameFontColorRGB))
+end
+
 function BBF.FontColors()
     local db = BetterBlizzFramesDB
     if db.changeUnitFrameFont and db.unitFrameFontColor then
@@ -1542,31 +1548,26 @@ function BBF.FontColors()
                 frame.bbfName:SetVertexColor(unpack(color))
             end
         end
-        if db.unitFrameFontColorLvl then
-            PlayerLevelText:SetVertexColor(unpack(color))
-            TargetFrame.levelText:SetVertexColor(unpack(color))
-            FocusFrame.levelText:SetVertexColor(unpack(color))
-            if not BBF.UnitFrameFontColorHook then
-                hooksecurefunc(PlayerLevelText, "SetVertexColor", function(self, r, g, b, a)
-                    if self.changing then return end
-                    self.changing = true
-                    PlayerLevelText:SetVertexColor(unpack(BetterBlizzFramesDB.unitFrameFontColorRGB))
-                    self.changing = false
-                end)
-                if TargetFrame_CheckLevel then
-                    hooksecurefunc("TargetFrame_CheckLevel", function(self)
-                        self.levelText:SetVertexColor(unpack(BetterBlizzFramesDB.unitFrameFontColorRGB))
-                    end)
-                else
-                    hooksecurefunc(TargetFrame, "CheckLevel", function(self)
-                        self.levelText:SetVertexColor(unpack(BetterBlizzFramesDB.unitFrameFontColorRGB))
-                    end)
-                    hooksecurefunc(FocusFrame, "CheckLevel", function(self)
-                        self.levelText:SetVertexColor(unpack(BetterBlizzFramesDB.unitFrameFontColorRGB))
-                    end)
-                end
-                BBF.UnitFrameFontColorHook = true
+    end
+    if db.changeUnitFrameFont and db.unitFrameFontColorLvl then
+        local color = db.unitFrameFontColorRGB
+        PlayerLevelText:SetVertexColor(unpack(color))
+        ColorTargetLevelText(TargetFrame)
+        ColorTargetLevelText(FocusFrame)
+        if not BBF.UnitFrameFontColorHook then
+            hooksecurefunc(PlayerLevelText, "SetVertexColor", function(self, r, g, b, a)
+                if self.changing then return end
+                self.changing = true
+                PlayerLevelText:SetVertexColor(unpack(BetterBlizzFramesDB.unitFrameFontColorRGB))
+                self.changing = false
+            end)
+            if TargetFrame_CheckLevel then
+                hooksecurefunc("TargetFrame_CheckLevel", ColorTargetLevelText)
+            else
+                hooksecurefunc(TargetFrame, "CheckLevel", ColorTargetLevelText)
+                hooksecurefunc(FocusFrame, "CheckLevel", ColorTargetLevelText)
             end
+            BBF.UnitFrameFontColorHook = true
         end
     end
 

@@ -159,7 +159,7 @@ local PLAYER_LEVEL_R, PLAYER_LEVEL_G, PLAYER_LEVEL_B = 1.0, 0.82, 0.0
 local function BBFOwnsLevelColor()
     local db = BetterBlizzFramesDB
     if not db then return false end
-    if db.changeUnitFrameFont and db.unitFrameFontColor and db.unitFrameFontColorLvl then return true end
+    if db.changeUnitFrameFont and db.unitFrameFontColorLvl then return true end
     if db.classColorTargetNames and db.classColorLevelText then return true end
     return false
 end
