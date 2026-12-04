@@ -1,5 +1,7 @@
 # BetterBlizzFrames 2.2.4e
 ## All versions
+### New
+- Change UnitFrame Font: New "Keep difficulty colors" for the level color setting and added shortcuts to the level text nudge settings incase the level text does not fit perfectly in the circle after the font change.
 ### Bugfix
 - Castbar target names no longer get class colored when the target is an NPC.
 - Hide Max Level Text: Fix the level text not coming back when turning it off again after toggling it on (needed reload before).
