@@ -5044,34 +5044,35 @@ local function guiGeneralTab()
             }
 
             local previousCheckbox
-            for i, classData in ipairs(classes) do
-                local classCheckbox = CreateFrame("CheckButton", nil, classOptionsFrame, "UICheckButtonTemplate")
-                classCheckbox:SetSize(24, 24)
+            local shownClasses = 0
+            for _, classData in ipairs(classes) do
                 local localizedClassName = GetClassInfo(classData.classID)
-                classCheckbox.Text:SetText(string.format(L["Ignore_Class"], localizedClassName))
+                if localizedClassName and classData.color then
+                    local classCheckbox = CreateFrame("CheckButton", nil, classOptionsFrame, "UICheckButtonTemplate")
+                    classCheckbox:SetSize(24, 24)
+                    classCheckbox.Text:SetText(string.format(L["Ignore_Class"], localizedClassName))
 
-                -- Set the color of the checkbox label to the class color
-                local r, g, b = classData.color.r, classData.color.g, classData.color.b
-                classCheckbox.Text:SetTextColor(r, g, b)
+                    local r, g, b = classData.color.r, classData.color.g, classData.color.b
+                    classCheckbox.Text:SetTextColor(r, g, b)
 
-                -- Position the checkboxes
-                if i == 1 then
-                    classCheckbox:SetPoint("TOPLEFT", classOptionsFrame, "TOPLEFT", 10, -30)
-                else
-                    classCheckbox:SetPoint("TOPLEFT", previousCheckbox, "BOTTOMLEFT", 0, 3)
+                    if not previousCheckbox then
+                        classCheckbox:SetPoint("TOPLEFT", classOptionsFrame, "TOPLEFT", 10, -30)
+                    else
+                        classCheckbox:SetPoint("TOPLEFT", previousCheckbox, "BOTTOMLEFT", 0, 3)
+                    end
+
+                    classCheckbox:SetChecked(BetterBlizzFramesDB[classData.var])
+
+                    classCheckbox:SetScript("OnClick", function(self)
+                        BetterBlizzFramesDB[classData.var] = self:GetChecked() or nil
+                        BBF.HideFrames()
+                    end)
+
+                    previousCheckbox = classCheckbox
+                    shownClasses = shownClasses + 1
                 end
-
-                -- Set the state from the DB
-                classCheckbox:SetChecked(BetterBlizzFramesDB[classData.var])
-
-                -- Save the state back to the DB when toggled
-                classCheckbox:SetScript("OnClick", function(self)
-                    BetterBlizzFramesDB[classData.var] = self:GetChecked() or nil
-                    BBF.HideFrames()
-                end)
-
-                previousCheckbox = classCheckbox
             end
+            classOptionsFrame:SetHeight(42 + 21 * shownClasses)
             classOptionsFrame:Show()
         else
             -- Toggle visibility of the frame when the function is called
@@ -5805,8 +5806,12 @@ local function guiGeneralTab()
     local hideLevelTextAlways = CreateCheckbox("hideLevelTextAlways", L["Always"], hideOptionsHolder, nil, BBF.HideFrames)
     hideLevelTextAlways:SetPoint("LEFT", hideLevelText.Text, "RIGHT", 0, 0)
     CreateTooltip(hideLevelTextAlways, L["Tooltip_Always"])
+    hideLevelTextAlways:HookScript("OnClick", function()
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
+    end)
 
     hideLevelText:HookScript("OnClick", function(self)
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         if self:GetChecked() then
             hideLevelTextAlways:Enable()
             hideLevelTextAlways:Show()

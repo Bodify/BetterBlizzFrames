@@ -6639,7 +6639,7 @@ local function guiGeneralTab()
     hidePlayerLevelText:SetPoint("TOPLEFT", BetterBlizzFrames.playerFrameHidden, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hidePlayerLevelText, L["Hide_Player_Level"], L["Tooltip_Hide_Player_Level"])
     hidePlayerLevelText:HookScript("OnClick", function()
-        if BetterBlizzFramesDB.classicFrames or BetterBlizzFramesDB.noPortraitModes then
+        if BetterBlizzFramesDB.classicFrames then
             BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end
     end)
@@ -7692,6 +7692,7 @@ local function guiGeneralTab()
                 { key = "classicFramesBronzeTintUnitFrames", label = L["Dark_Mode_UnitFrames"], parent = "classicFramesBronzeTint", onChange = BBF.RefreshBronzeTint },
                 { key = "classicFramesBronzeTintCastbars", label = L["Castbars"], parent = "classicFramesBronzeTint", onChange = BBF.RefreshBronzeTint },
                 { key = "classicFramesBronzeTintMinimap", label = L["Minimap"], parent = "classicFramesBronzeTint", onChange = BBF.RefreshBronzeTint },
+                { key = "classicFramesBronzeTintBuffs", label = L["Player_Buffs"], parent = "classicFramesBronzeTint", onChange = BBF.RefreshBronzeTint },
                 { key = "classicFramesHDElite", label = L["HD_Elite_Dragons"], title = L["Classic_Frames_HD_Elite"], desc = L["Tooltip_Classic_Frames_HD_Elite_Desc"] },
                 { key = "classicFramesHDTextures", label = L["HD_Textures_By_Mo"], title = L["Classic_Frames_HD_Textures"], desc = L["Tooltip_Classic_Frames_HD_Textures_Desc"] },
                 { key = "bronzeEliteDragons", label = L["Bronze_Tint_Elite_Dragons"], title = L["Bronze_Tint_Elite_Dragons"], desc = L["Tooltip_Bronze_Tint_Elite_Dragons_Desc"] },
@@ -14523,6 +14524,7 @@ local function guiMisc()
         { key = "classicFramesBronzeTintUnitFrames", label = L["Dark_Mode_UnitFrames"], onChange = BBF.RefreshBronzeTint },
         { key = "classicFramesBronzeTintCastbars", label = L["Castbars"], onChange = BBF.RefreshBronzeTint },
         { key = "classicFramesBronzeTintMinimap", label = L["Minimap"], onChange = BBF.RefreshBronzeTint },
+        { key = "classicFramesBronzeTintBuffs", label = L["Player_Buffs"], tooltip = L["Tooltip_Bronze_Player_Buffs_Desc"], onChange = BBF.RefreshBronzeTint },
     }, 165)
     bronzeTintOptions.searchParentKey = "classicFramesBronzeTint"
     bronzeTintOptions.searchExtraTerms = { L["Extra_Bronze_Tints"] }

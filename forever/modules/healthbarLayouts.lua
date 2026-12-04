@@ -215,8 +215,8 @@ local MASK_PER_PX = 1.6
 local MASK_TOP = 0.1875
 -- Without Big Healthbar: same as the PlayerFrame (bar 3 higher and 38 tall, player mask 60 at 11).
 local plainNoManaLayout = {
-    point = { "TOPLEFT", "LEFT", 20, 12 }, width = 127, height = 38, glowOffset = -7, hideMana = true, noMana = true,
-    mask = { atlas = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", x = -2, y = 11, width = 130, height = 60 },
+    point = { "TOPLEFT", "LEFT", 20, 12 }, width = 128, height = 38, glowOffset = -7, hideMana = true, noMana = true,
+    mask = { atlas = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", x = -2, y = 11, width = 131, height = 60 },
 }
 local noManaLayouts = {}
 

@@ -31,6 +31,7 @@ BBF.isRetail = BBF.isForever or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 BBF.isMainline = BBF.isMidnight or BBF.isForever
 BBF.isMoP = gameVersion:match("^5%.")
 BBF.isTBC = gameVersion:match("^2%.")
+BBF.isWrath = gameVersion:match("^3%.")
 BBF.isEra = not BBF.isForever and gameVersion:match("^1%.")
 
 local function CreateOverlayFrame(frame)

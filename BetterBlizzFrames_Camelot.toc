@@ -46,6 +46,7 @@ shared\levelTweaks.lua
 forever\modules\retailTextures.lua
 shared\textArea.lua
 forever\modules\camelotFrames.lua
+forever\modules\bronzeBuffs.lua
 forever\modules\legacyComboFrame.lua
 forever\modules\darkmode.lua
 forever\modules\classicFrames.lua

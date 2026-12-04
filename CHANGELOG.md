@@ -1,3 +1,25 @@
+# BetterBlizzFrames 2.2.4e
+## All versions
+### Bugfix
+- Castbar target names no longer get class colored when the target is an NPC.
+- Hide Max Level Text: Fix the level text not coming back when turning it off again after toggling it on (needed reload before).
+## Retail & Forever
+### Bugfix
+- Fix the right-click solid background on Party Frame Alpha removing the transparency of a custom Party/RaidFrame background color.
+## Retail
+### Bugfix
+- Misc: Legacy Combo Points: Fix the last three combo points being faded a bit.
+## Forever
+### New
+- Misc: Extra Bronze Tints: "Player Buffs". Uses the ActionBar border on your buffs top right.
+### Tweak
+- Minor pixel tweaks to the Player and Target health bar, name and text with hidden mana bars.
+- Fix PlayerFrame name being in wrong position when hide mana was enabled.
+## Classic
+### Bugfix
+- Fix a lua error when opening the class options for Hide Resource/Power due to checking classes that dont exist there.
+
+
 # BetterBlizzFrames 2.2.4d
 ## All versions
 ### Tweak

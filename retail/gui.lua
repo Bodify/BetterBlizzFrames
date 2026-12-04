@@ -6553,7 +6553,7 @@ local function guiGeneralTab()
     hidePlayerLevelText:SetPoint("TOPLEFT", BetterBlizzFrames.playerFrameHidden, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hidePlayerLevelText, L["Hide_Player_Level"], L["Tooltip_Hide_Player_Level"])
     hidePlayerLevelText:HookScript("OnClick", function()
-        if BetterBlizzFramesDB.classicFrames or BetterBlizzFramesDB.noPortraitModes then
+        if BetterBlizzFramesDB.classicFrames then
             BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end
     end)

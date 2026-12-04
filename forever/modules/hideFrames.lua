@@ -10,8 +10,7 @@ local hookedRaidFrameManager = false
 local hookedOgRaidFrameBg = false
 
 local function ApplyOgRaidFrameBg(frame)
-    local db = BetterBlizzFramesDB
-    local shown = not db.hideOgRaidFrameBg or db.changePartyRaidFrameBackgroundColor
+    local shown = not BetterBlizzFramesDB.hideOgRaidFrameBg
     frame.background:SetShown(shown)
     frame.powerBar.background:SetShown(shown)
 end
@@ -880,6 +879,13 @@ function BBF.HideFrames()
 
         -- Hide Player level text
         BBF.UpdateAlwaysHiddenLevelText()
+        if changes.hideLevelTextAlways and not (db.hideLevelText and db.hideLevelTextAlways) then
+            changes.hideLevelTextAlways = nil
+            for _, frame in ipairs({ TargetFrame, FocusFrame }) do
+                frame.TargetFrameContent.TargetFrameContentMain.LevelText:SetAlpha(1)
+                frame.TargetFrameContent.TargetFrameContentContextual.HighLevelTexture:SetAlpha(1)
+            end
+        end
         if BetterBlizzFramesDB.hideLevelText then
             changes.hideLevelText = true
             if classicFrames and not BBF.classicFramesLevelHide then
@@ -916,6 +922,7 @@ function BBF.HideFrames()
                 BBF.classicFramesLevelHide = true
             end
             if BetterBlizzFramesDB.hideLevelTextAlways then
+                changes.hideLevelTextAlways = true
                 PlayerLevelText:SetParent(hiddenFrame)
                 TargetFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetAlpha(0)
                 FocusFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetAlpha(0)
@@ -929,6 +936,8 @@ function BBF.HideFrames()
                             PlayerLevelText:SetParent(hiddenFrame)
                         end)
                     end
+                elseif PlayerLevelText:GetParent() == hiddenFrame and not PlayerFrame.ClassicFrame and not PlayerFrame.noPortraitMode then
+                    PlayerLevelText:SetParent(PlayerFrame.PlayerFrameContent.PlayerFrameContentMain)
                 end
                 if UnitLevel("target") == GetMaxLevelForPlayerExpansion() then
                     --TargetFrame.TargetFrameContent.TargetFrameContentMain.LevelText:SetParent(hiddenFrame)
@@ -956,6 +965,9 @@ function BBF.HideFrames()
                 changes.hidePlayerLevelText = nil
                 PlayerLevelText:SetParent(PlayerFrame.PlayerFrameContent.PlayerFrameContentMain)
             end
+        end
+        if PlayerFrame.noPortraitMode then
+            BBF.UpdateNoPortraitPlayerLevel()
         end
 
         -- Hide "Party" text above party raid frames

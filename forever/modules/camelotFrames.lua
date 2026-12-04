@@ -943,6 +943,7 @@ function BBF.UpdateBronzeTint()
         end
     end
     BBF.UpdateClassicHDTextureColors()
+    BBF.UpdateBronzeBuffs()
 end
 
 local bagSlotNames = {"MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot"}

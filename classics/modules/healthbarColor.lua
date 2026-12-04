@@ -492,7 +492,7 @@ end
 local biggerHealthbarHooked
 local frameTextureHooked
 local hideManabarHooked
-local maxLvl = BBF.isMoP and 90 or BBF.isTBC and 70 or 85
+local maxLvl = BBF.isEra and 60 or BBF.isTBC and 70 or BBF.isWrath and 80 or BBF.isMoP and 90 or 85
 
 local bigNoManaTexture = "Interface\\Addons\\BetterBlizzFrames\\media\\classicTextures\\NoManas\\UI-TargetingFrame-Big-NoMana.png"
 local bigNoLevelNoManaTexture = "Interface\\Addons\\BetterBlizzFrames\\media\\classicTextures\\NoManas\\UI-TargetingFrame-NoLevel-Big-NoMana.png"

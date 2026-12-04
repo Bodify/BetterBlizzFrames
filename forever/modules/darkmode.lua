@@ -921,6 +921,7 @@ function BBF.DarkmodeFrames(bypass)
 
 
 
+    BBF.UpdateBronzeBuffs()
     BBF.StyleToggleAuraIcon()
     BBF.DarkModeBuffCollapseButton()
 

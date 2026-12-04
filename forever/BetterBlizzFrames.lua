@@ -215,6 +215,7 @@ local defaultSettings = {
     darkerBronzeUnitFrames = false,
     classicFramesBronzeTintCastbars = true,
     classicFramesBronzeTintMinimap = true,
+    classicFramesBronzeTintBuffs = false,
     removeBronzeTintActionBars = true,
     removeBronzeTintCastbars = true,
     hideGroupIndicator = false,
@@ -2778,12 +2779,14 @@ end
 local function KeepTextureSolid(texture)
     if not texture then return end
     texture:SetIgnoreParentAlpha(true)
-    texture:SetAlpha(1)
 end
 
 local function KeepRangeBackgroundSolid(frame)
     if not BetterBlizzFramesDB.partyFrameRangeAlphaSolidBackground then return end
-    KeepTextureSolid(frame.background)
+    if frame.background then
+        KeepTextureSolid(frame.background)
+        frame.background:SetAlpha(1)
+    end
     KeepTextureSolid(frame.bbfHealthBackground)
     KeepTextureSolid(frame.bbfManaBackground)
 end
@@ -6497,10 +6500,6 @@ First:SetScript("OnEvent", function(_, event, addonName)
         if BetterBlizzFramesDB.enableLoCFrame == nil and (BetterBlizzFramesDB.hideLossOfControlFrameBg or BetterBlizzFramesDB.hideLossOfControlFrameLines) then
             BetterBlizzFramesDB.enableLoCFrame = true
             BBF.locTweaksMigrated = true
-        end
-
-        if BetterBlizzFramesDB.hideOgRaidFrameBg and BetterBlizzFramesDB.changePartyRaidFrameBackgroundColor then
-            BBF.Print(L["Print_Raid_Bg_Conflict"])
         end
 
         if not BetterBlizzFramesDB.updatePopup220 then

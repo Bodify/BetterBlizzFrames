@@ -2289,10 +2289,7 @@ local function GetCastbarTargetName(unit)
     local name = UnitSpellTargetName(unit)
     if not name then return end
 
-    local class = UnitSpellTargetClass(unit)
-    if not class then
-        class = UnitClassBase(unit .. "target")
-    end
+    local class = UnitIsPlayer(unit .. "target") and UnitSpellTargetClass(unit)
     return name, class
 end
 

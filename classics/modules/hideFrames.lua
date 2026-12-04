@@ -34,7 +34,7 @@ end
 local bagButtonsHooked = false
 local keybindAlphaChanged = false
 local PlayerStatusTextureParent
-local maxLvl = BBF.isMoP and 90 or BBF.isTBC and 70 or 85
+local maxLvl = BBF.isEra and 60 or BBF.isTBC and 70 or BBF.isWrath and 80 or BBF.isMoP and 90 or 85
 
 local changes = {}
 local originalParents = {}
@@ -161,17 +161,23 @@ end
 
 local function UpdatePlayerLevelTextVisibility()
     local hide, always = BBF.PlayerLevelHideFlags()
-    if not hide then return end
     if always then
+        originalParents[PlayerLevelText] = originalParents[PlayerLevelText] or PlayerLevelText:GetParent()
         PlayerLevelText:SetAlpha(0)
         PlayerLevelText:SetParent(BBF.hiddenFrame)
     else
-        PlayerLevelText:SetAlpha(UnitLevel("player") == maxLvl and 0 or 1)
+        if originalParents[PlayerLevelText] then
+            PlayerLevelText:SetParent(originalParents[PlayerLevelText])
+        end
+        PlayerLevelText:SetAlpha(hide and UnitLevel("player") == maxLvl and 0 or 1)
     end
 end
 
+local levelTextChanged = {}
+
 local function UpdateLevelTextVisibility(unitFrame, unit)
     if BetterBlizzFramesDB.hideLevelText then
+        levelTextChanged[unit] = true
         if BetterBlizzFramesDB.hideLevelTextAlways then
             unitFrame:SetAlpha(0)
             if unit == "player" then
@@ -184,6 +190,9 @@ local function UpdateLevelTextVisibility(unitFrame, unit)
         else
             unitFrame:SetAlpha(1)
         end
+    elseif levelTextChanged[unit] then
+        levelTextChanged[unit] = nil
+        unitFrame:SetAlpha(1)
     end
 end
 

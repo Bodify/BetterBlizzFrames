@@ -11,9 +11,9 @@ local POINT_OFFSETS = {
     { 12, -19 },
     { 14, -30 },
     { 12, -41 },
-    { 24, -33, 0.6 },
-    { 24, -22, 0.6 },
-    { 20, -12, 0.6 },
+    { 24, -33 },
+    { 24, -22 },
+    { 20, -12 },
 }
 
 BBF.LEGACY_COMBO_HIGHLIGHT_FADE_IN = HIGHLIGHT_FADE_IN
@@ -59,7 +59,6 @@ local function CreateLegacyComboFrame()
         local point = CreateFrame("Frame", nil, frame)
         point:SetSize(12, 12)
         point:SetPoint("TOPRIGHT", frame, "TOPRIGHT", offset[1], offset[2])
-        point:SetAlpha(offset[3] or 1)
 
         local bg = point:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture(COMBO_TEXTURE)

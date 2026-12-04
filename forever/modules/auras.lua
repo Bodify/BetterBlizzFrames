@@ -310,6 +310,7 @@ function BBF.UpdateUserAuraSettings()
     end
     S.masque = S.masqueLib or nil
     S.legacyBorder = db.auraLegacyBorder and true or false
+    S.bronzeBorder = BBF.BronzeBuffsActive()
     if S.pixelBorder then
         S.darkColor = 0
     elseif S.darkBorder then
@@ -755,17 +756,24 @@ local function ApplyPurgeArt(texture, mode, recolor)
     texture:SetDesaturated(mode == "glow" and recolor and true or false)
 end
 
-local function ApplyBorderArt(texture, pixelBorder)
+local function ApplyBorderArt(texture, pixelBorder, bronzeBorder)
     if pixelBorder then
         texture:SetAtlas(PIXEL_BORDER_ATLAS)
         texture:SetDesaturated(true)
+    elseif bronzeBorder then
+        texture:SetAtlas(BBF.BRONZE_BUFF_ATLAS)
+        texture:SetDesaturated(false)
     else
         texture:SetAtlas(BORDER_ATLAS)
         texture:SetDesaturated(false)
     end
 end
 
-local function ApplyBorderGeometry(texture, anchor, pixelBorder, borderInset)
+local function ApplyBorderGeometry(texture, anchor, pixelBorder, borderInset, bronzeBorder)
+    if bronzeBorder then
+        BBF.PlaceBronzeBuffBorder(texture, anchor)
+        return
+    end
     local inset = pixelBorder and PIXEL_BORDER_INSET or (borderInset or BORDER_INSET)
     texture:ClearAllPoints()
     texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -inset, inset)
@@ -833,7 +841,7 @@ local function ApplyDispelRegistrations(button, style)
         tostring(style.purgeGlowAlways), tostring(style.purgeFriendly),
         tostring(style.purgeEnrage) .. tostring(style.ownPurgeKey),
         pc and string.format("%.3f,%.3f,%.3f,%.3f", pc[1], pc[2], pc[3], pc[4] or 1) or "false",
-        tostring(style.darkColor), tostring(ownBorderHarmful))
+        tostring(style.darkColor), tostring(ownBorderHarmful) .. tostring(style.bronzeBorder))
     if button.bbfDispelSignature == signature then return end
     button.bbfDispelSignature = signature
 
@@ -848,7 +856,7 @@ local function ApplyDispelRegistrations(button, style)
                 showWhenHelpful = true,
                 showWithoutDispelType = true,
                 customDispelAssetMap = UniformDispelMap({
-                    asset = style.pixelBorder and PIXEL_BORDER_ATLAS or BORDER_ATLAS,
+                    asset = style.pixelBorder and PIXEL_BORDER_ATLAS or style.bronzeBorder and BBF.BRONZE_BUFF_ATLAS or BORDER_ATLAS,
                 }),
                 customDispelColorMap = UniformDispelMap(CreateColor(c, c, c, 1)),
             })
@@ -996,7 +1004,7 @@ function H.EnsureButtonRegions(button, style)
     if not overlay then return end
     if style.drawBorder and not button.bbfBorder then
         local ownBorder = overlay:CreateTexture(nil, "OVERLAY", nil, 5)
-        ApplyBorderArt(ownBorder, style.pixelBorder)
+        ApplyBorderArt(ownBorder, style.pixelBorder, style.bronzeBorder)
         ownBorder:Hide()
         button.bbfBorder = ownBorder
     end
@@ -1009,8 +1017,11 @@ function H.EnsureButtonRegions(button, style)
 end
 
 function H.ApplyIconMask(button, icon, on)
-    local mask = button.bbfIconMask
-    if on then
+    local mask
+    if on == "bronze" then
+        mask = button.bbfBronzeMask or BBF.CreateBronzeBuffMask(button, icon)
+    elseif on then
+        mask = button.bbfIconMask
         if not mask then
             mask = button:CreateMaskTexture()
             mask:SetTexture("Interface\\Common\\common-iconmask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -1018,19 +1029,13 @@ function H.ApplyIconMask(button, icon, on)
             mask:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0.5, -0.5)
             button.bbfIconMask = mask
         end
-        if not button.bbfIconMasked then
-            button.bbfIconMasked = true
-            icon:AddMaskTexture(mask)
-            if button.bbfEnchantIcon then
-                button.bbfEnchantIcon:AddMaskTexture(mask)
-            end
-        end
-    elseif button.bbfIconMasked then
-        button.bbfIconMasked = nil
-        icon:RemoveMaskTexture(mask)
-        if button.bbfEnchantIcon then
-            button.bbfEnchantIcon:RemoveMaskTexture(mask)
-        end
+    end
+    local current = button.bbfIconMasked
+    if current == mask then return end
+    button.bbfIconMasked = mask
+    for _, texture in ipairs({ icon, button.bbfEnchantIcon }) do
+        if current then texture:RemoveMaskTexture(current) end
+        if mask then texture:AddMaskTexture(mask) end
     end
 end
 
@@ -1116,7 +1121,7 @@ local function ApplyMutableStyle(button, style)
     end
 
     if button.bbfBorder then
-        ApplyBorderGeometry(button.bbfBorder, iconAnchor, style.pixelBorder, style.borderInset)
+        ApplyBorderGeometry(button.bbfBorder, iconAnchor, style.pixelBorder, style.borderInset, style.bronzeBorder)
     end
     if button.bbfDispel then
         local hadMasqueBorder = button.bbfMasqueBorder
@@ -1663,10 +1668,11 @@ local function BuildStyle(tier, sizes, isPlayer, cfg, into)
         and PLAYER_BUFF_BORDER_INSET or BORDER_INSET
     t.legacyBorder = legacyBorder
     t.showDispelType = cfg.showDispelType
-    t.drawBorder = (S.pixelBorder or S.darkBorder) and not S.masque and true or false
+    t.bronzeBorder = (isPlayer and not cfg.harmful and S.bronzeBorder) and true or false
+    t.drawBorder = (S.pixelBorder or S.darkBorder or t.bronzeBorder) and not S.masque and true or false
     t.cropIcon = (S.pixelBorder or (S.darkBorder and (not cfg.harmful or S.removeDebuffBorder)))
         and not S.masque and true or false
-    t.iconMask = (isPlayer and not cfg.harmful and S.darkBorder and not S.pixelBorder and not S.masque) and true or false
+    t.iconMask = t.bronzeBorder and "bronze" or (isPlayer and not cfg.harmful and S.darkBorder and not S.pixelBorder and not S.masque) and true or false
     t.darkColor = S.darkColor
     t.purgeGlow = cfg.purgeGlow
     t.purgeHidden = cfg.purgeHidden
@@ -3337,7 +3343,7 @@ function BBF.StyleToggleAuraIcon()
 
     local texture = button.Icon
     local masqueGroup = BBF.GetAuraMasqueGroup("Player Buffs")
-    local drawBorder = (S.pixelBorder or S.darkBorder) and not masqueGroup and true or false
+    local drawBorder = (S.pixelBorder or S.darkBorder or S.bronzeBorder) and not masqueGroup and true or false
 
     local border = button.bbfBorder
     if not border then
@@ -3345,8 +3351,8 @@ function BBF.StyleToggleAuraIcon()
         button.bbfBorder = border
     end
 
-    ApplyBorderArt(border, S.pixelBorder)
-    ApplyBorderGeometry(border, texture, S.pixelBorder, PLAYER_BUFF_BORDER_INSET)
+    ApplyBorderArt(border, S.pixelBorder, S.bronzeBorder)
+    ApplyBorderGeometry(border, texture, S.pixelBorder, PLAYER_BUFF_BORDER_INSET, S.bronzeBorder)
     local c = S.darkColor or 1
     border:SetVertexColor(c, c, c)
     border:SetShown(drawBorder)
@@ -3358,12 +3364,12 @@ function BBF.StyleToggleAuraIcon()
         else
             pcall(masqueGroup.ReSkin, masqueGroup, button)
         end
-    elseif drawBorder then
+    elseif drawBorder and not S.bronzeBorder then
         texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     else
         texture:SetTexCoord(0, 1, 0, 1)
     end
-    H.ApplyIconMask(button, texture, drawBorder and not S.pixelBorder)
+    H.ApplyIconMask(button, texture, drawBorder and (S.bronzeBorder and "bronze" or not S.pixelBorder))
 end
 
 local function GetFilteredFlow()
@@ -3816,8 +3822,8 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
     count:SetText((entry.count and entry.count > 1) and entry.count or "")
 
     local border = button.bbfBorder
-    ApplyBorderArt(border, style.pixelBorder)
-    ApplyBorderGeometry(border, icon, style.pixelBorder, style.borderInset)
+    ApplyBorderArt(border, style.pixelBorder, style.bronzeBorder)
+    ApplyBorderGeometry(border, icon, style.pixelBorder, style.borderInset, style.bronzeBorder)
     local c = style.darkColor or 1
     border:SetVertexColor(c, c, c)
     border:SetShown(style.drawBorder and (not harmful or style.removeDebuffBorder))
@@ -4140,8 +4146,8 @@ function H.StyleImbueCell(button, style)
     H.ApplyAuraFont(count, style.stackFont)
 
     local border = button.bbfBorder
-    ApplyBorderArt(border, style.pixelBorder)
-    ApplyBorderGeometry(border, iconAnchor, style.pixelBorder, style.borderInset)
+    ApplyBorderArt(border, style.pixelBorder, style.bronzeBorder)
+    ApplyBorderGeometry(border, iconAnchor, style.pixelBorder, style.borderInset, style.bronzeBorder)
     local c = style.darkColor or 1
     border:SetVertexColor(c, c, c)
     border:SetShown(style.drawBorder)

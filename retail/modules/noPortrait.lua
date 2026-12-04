@@ -1610,7 +1610,6 @@ local function MakeNoPortraitMode(frame)
         end
 
     elseif frame == PlayerFrame then
-        local hideLvl, alwaysHideLvl = BBF.PlayerLevelHideFlags()
         -- PlayerFrame
         -- Frame
         local content = frame.PlayerFrameContent
@@ -1785,6 +1784,7 @@ local function MakeNoPortraitMode(frame)
         end
 
         local function UpdateLevel()
+            local hideLvl, alwaysHideLvl = BBF.PlayerLevelHideFlags()
             if not db.playerEliteFrame then
                 if alwaysHideLvl then
                     PlayerLevelText:SetParent(BBF.hiddenFrame)
@@ -2227,6 +2227,25 @@ local function MakeNoPortraitMode(frame)
             end
         end
 
+        local function UpdateLevelArt()
+            if db.playerEliteFrame then
+                PlayerEliteFrame()
+                frameContainer.FrameFlash:SetTexture(playerFlashTex)
+                frameContainer.FrameFlash:SetTexCoord(0, 1, 0, 1)
+                contentMain.StatusTexture:SetTexture(playerFlashTex)
+                if BetterBlizzFramesDB.playerEliteFrameMode > 3 and BBF.PlayerLevelHidden() then
+                    PlayerLevelText:SetParent(BBF.hiddenFrame)
+                end
+            else
+                ToggleNoLevelFrame(BBF.PlayerLevelHidden())
+            end
+        end
+
+        function BBF.UpdateNoPortraitPlayerLevel()
+            UpdateLevel()
+            UpdateLevelArt()
+        end
+
         local function PlaceHealthBar()
             if db.noPortraitPixelBorder then
                 BBF.ApplyPixelBorderLayout(frame)
@@ -2306,30 +2325,7 @@ local function MakeNoPortraitMode(frame)
             PlayerFrameGroupIndicatorText:SetPoint("BOTTOM", frame.bbfName, "TOP", 0, 0)
 
             frame.noPortraitMode.Texture:SetSize(254, 46)
-            if db.playerEliteFrame then
-                PlayerEliteFrame()
-                frameContainer.FrameFlash:SetTexture(playerFlashTex)
-                frameContainer.FrameFlash:SetTexCoord(0, 1, 0, 1)
-                contentMain.StatusTexture:SetTexture(playerFlashTex)
-                -- Handle level text for playerEliteFrame
-                local mode = BetterBlizzFramesDB.playerEliteFrameMode
-                if mode > 3 and (alwaysHideLvl or (hideLvl and UnitLevel("player") == GetMaxLevelForPlayerExpansion())) then
-                    -- Ensure level text is hidden when using UI-FocusFrame-Large
-                    PlayerLevelText:SetParent(BBF.hiddenFrame)
-                end
-            else
-                if alwaysHideLvl then
-                    ToggleNoLevelFrame(true)
-                elseif hideLvl then
-                    if UnitLevel("player") == GetMaxLevelForPlayerExpansion() then
-                        ToggleNoLevelFrame(true)
-                    else
-                        ToggleNoLevelFrame(false)
-                    end
-                else
-                    ToggleNoLevelFrame(false)
-                end
-            end
+            UpdateLevelArt()
             frame.noPortraitMode.Texture:SetTexCoord(0, 1, 0, 1)
             frame.noPortraitMode.Texture:ClearAllPoints()
             frame.noPortraitMode.Texture:SetPoint("TOPLEFT", 20, -38)
