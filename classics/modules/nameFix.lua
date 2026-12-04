@@ -703,13 +703,12 @@ local function SetUnitFramesFont(font, size, outline)
         if not BBF.SetNameFont(frame.bbfName, font, newSize, outline) then
             anyFailed = true
         end
-        --if frame.TargetFrameContent and frame.TargetFrameContent.TargetFrameContentMain.LevelText then
-            --frame.TargetFrameContent.TargetFrameContentMain.LevelText:SetFont(font, size, outline)
-            local a,b = PlayerLevelText:GetFont()
-            PlayerLevelText:SetFont(font, b, outline)
-            FocusFrameTextureFrameLevelText:SetFont(font, b, outline)
-            TargetFrameTextureFrameLevelText:SetFont(font, b, outline)
-        --end
+        if BetterBlizzFramesDB.changeUnitFrameFontLevel then
+            local _, lvlSize = PlayerLevelText:GetFont()
+            PlayerLevelText:SetFont(font, lvlSize, outline)
+            FocusFrameTextureFrameLevelText:SetFont(font, lvlSize, outline)
+            TargetFrameTextureFrameLevelText:SetFont(font, lvlSize, outline)
+        end
         frame.bbfForcedFont = true
     end
     return not anyFailed

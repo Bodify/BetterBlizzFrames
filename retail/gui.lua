@@ -61,6 +61,7 @@ local sliderList = {}
 local dropdownList = {}
 local buttonList = {}
 local settingsPopups = {}
+local popupOwners = {}
 local settingsPopupsHooked
 local MAX_SEARCH_CHECKBOXES = 25
 local MAX_SEARCH_SLIDERS = 15
@@ -68,29 +69,35 @@ local MAX_SEARCH_DROPDOWNS = 3
 local SEARCH_DROPDOWN_SCALE = 0.8
 
 local function GetSearchCategory(parent)
-    local category
+    local category, popupFrom
     local frame = parent
     while frame and frame ~= UIParent do
         if frame.name then
             category = frame.name
             break
         end
-        frame = settingsPopups[frame] or frame:GetParent()
+        local owner = popupOwners[frame]
+        if owner then
+            popupFrom = popupFrom or owner.Text:GetText()
+            frame = owner:GetParent()
+        else
+            frame = settingsPopups[frame] or frame:GetParent()
+        end
     end
     if category == "Better|cff00c0ffBlizz|rFrames |A:gmchat-icon-blizz:16:16|a" then
         category = L["Search_Name_General"]
     end
-    return category
+    return category, popupFrom
 end
 
 local function SearchCategoryOf(widget)
-    if not widget.searchCategory then
-        widget.searchCategory = GetSearchCategory(widget:GetParent())
+    if widget.searchCategory then
+        return widget.searchCategory
     end
-    return widget.searchCategory
+    return GetSearchCategory(widget:GetParent())
 end
 
-local function KeepPopupInSettings(popup, panel, strata)
+local function KeepPopupInSettings(popup, panel, strata, owner)
     strata = strata or "DIALOG"
     popup:SetParent(UIParent)
     if popup.Bg then
@@ -118,6 +125,7 @@ local function KeepPopupInSettings(popup, panel, strata)
         end)
     end
     settingsPopups[popup] = panel
+    popupOwners[popup] = owner
 end
 
 local function UpdateColorSquare(icon, r, g, b, a)
@@ -926,13 +934,15 @@ function BBF.ResetAuraSettings()
 
     for _, data in ipairs(checkBoxList) do
         local dbKey = data.checkbox.dbKey
-        if data.checkbox.searchCategory == category and dbKey and not AURA_RESET_PRESERVED_KEYS[dbKey] then
+        local boxCategory, popupFrom = SearchCategoryOf(data.checkbox)
+        if boxCategory == category and not popupFrom and dbKey and not AURA_RESET_PRESERVED_KEYS[dbKey] then
             db[dbKey] = nil
         end
     end
 
     for _, data in ipairs(sliderList) do
-        if data.slider.searchCategory == category and data.element and not AURA_RESET_PRESERVED_KEYS[data.element] then
+        local sliderCategory, popupFrom = SearchCategoryOf(data.slider)
+        if sliderCategory == category and not popupFrom and data.element and not AURA_RESET_PRESERVED_KEYS[data.element] then
             db[data.element] = nil
         end
     end
@@ -1234,10 +1244,6 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
 
     slider.Low:SetText(" ")
     slider.High:SetText(" ")
-
-    local category = GetSearchCategory(parent)
-
-    slider.searchCategory = category
 
     table.insert(sliderList, {
         slider = slider,
@@ -1818,7 +1824,7 @@ local function SwapRaidBgOnShiftClick(box, otherKey)
     end)
 end
 
-local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarName, category)
+local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarName, category, popupFrom)
     widget.tooltipTitle = title
     widget.tooltipMainText = mainText
     widget.tooltipSubText = subText
@@ -1973,7 +1979,8 @@ local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarNa
         end
         if category then
             GameTooltip:AddLine("")
-            GameTooltip:AddLine("|A:shop-games-magnifyingglass:17:17|a " .. string.format(L["Tooltip_Setting_Located_In_Section"], category), 0.4, 0.8, 1, true)
+            local located = popupFrom and string.format(L["Tooltip_Setting_Located_In_Popup"], category, popupFrom) or string.format(L["Tooltip_Setting_Located_In_Section"], category)
+            GameTooltip:AddLine("|A:shop-games-magnifyingglass:17:17|a " .. located, 0.4, 0.8, 1, true)
         end
         GameTooltip:Show()
         ApplyGuiFontToTooltip()
@@ -2724,7 +2731,7 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
         self:GenerateMenu()
     end
 
-    table.insert(dropdownList, { dropdown = dropdown, label = label, options = options, category = GetSearchCategory(parent) })
+    table.insert(dropdownList, { dropdown = dropdown, label = label, options = options })
 
     return dropdown
 end
@@ -2745,9 +2752,6 @@ local function CreateCheckbox(option, label, parent, cvarName, extraFunc)
     checkBox:SetSize(23,23)
     checkBox.Text:SetFont(fontSmall, 12)
 
-    local category = GetSearchCategory(parent)
-
-    checkBox.searchCategory = category
     checkBox.dbKey = option
     if option and not checkboxByOption[option] then
         checkboxByOption[option] = checkBox
@@ -4132,7 +4136,7 @@ local function CreateSearchFrame()
                 resultDropdown:SetDefaultText(data.label)
                 resultDropdown:SetSelectionText(dropdown.selectionText)
                 resultDropdown:SetupMenu(dropdown.menuGenerator)
-                CreateTooltipTwo(resultDropdown, dropdown.tooltipTitle or data.label, dropdown.tooltipMainText, nil, nil, nil, data.category or GetSearchCategory(dropdown:GetParent()))
+                CreateTooltipTwo(resultDropdown, dropdown.tooltipTitle or data.label, dropdown.tooltipMainText, nil, nil, nil, SearchCategoryOf(dropdown))
                 resultDropdown:Show()
                 yOffsetCheckbox = yOffsetCheckbox - 26
             end
@@ -4776,7 +4780,7 @@ function BBF.OpenMoveNamesWindow(anchor)
             self:Hide()
         end)
 
-        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
         BBF.MoveNamesWindow = f
         f:Hide()
     end
@@ -4791,7 +4795,7 @@ function BBF.CloseMoveNamesWindow()
     end
 end
 
-local function CreateSettingsPopup(name, title, width, height)
+local function CreateSettingsPopup(name, title, width, height, owner)
     local f = CreateFrame("Frame", name, UIParent, "DefaultPanelFlatTemplate")
     f:SetSize(width, height)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -4817,7 +4821,7 @@ local function CreateSettingsPopup(name, title, width, height)
     f.bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
     f.bg:SetColorTexture(0.08, 0.08, 0.08, 1)
 
-    KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG")
+    KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", owner)
     f:Hide()
     return f
 end
@@ -4826,6 +4830,9 @@ local function ShowSettingsPopup(f, anchor)
     if f:IsShown() then
         f:Hide()
         return
+    end
+    if anchor and not popupOwners[f] and anchor:GetObjectType() == "CheckButton" then
+        popupOwners[f] = anchor
     end
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", anchor or BetterBlizzFrames, "BOTTOMLEFT", 0, -6)
@@ -6989,7 +6996,7 @@ local function guiGeneralTab()
 
     do
         local pixelBorderSettings = CreateFrame("Frame", nil, BetterBlizzFrames, "DefaultPanelFlatTemplate")
-        KeepPopupInSettings(pixelBorderSettings, BetterBlizzFrames)
+        KeepPopupInSettings(pixelBorderSettings, BetterBlizzFrames, nil, raidFramePixelBorder)
         pixelBorderSettings:SetSize(230, 85)
         pixelBorderSettings:SetPoint("BOTTOMRIGHT", raidFramePixelBorder, "BOTTOMLEFT", -5, -10)
         pixelBorderSettings:SetIgnoreParentAlpha(true)
@@ -7062,7 +7069,7 @@ local function guiGeneralTab()
     end
 
     betterTargetHighlight.extendedSettings = CreateFrame("Frame", nil, BetterBlizzFrames, "DefaultPanelFlatTemplate")
-    KeepPopupInSettings(betterTargetHighlight.extendedSettings, BetterBlizzFrames)
+    KeepPopupInSettings(betterTargetHighlight.extendedSettings, BetterBlizzFrames, nil, betterTargetHighlight)
     betterTargetHighlight.extendedSettings:SetSize(250, 195)
     betterTargetHighlight.extendedSettings:SetPoint("BOTTOMRIGHT", betterTargetHighlight, "BOTTOMLEFT", -5, -10)
     betterTargetHighlight.extendedSettings:SetFrameLevel(550)
@@ -8404,7 +8411,7 @@ local function guiGeneralTab()
     end)
 
     customHealthbarColors.extendedSettings = CreateFrame("Frame", nil, BetterBlizzFrames, "DefaultPanelFlatTemplate")
-    KeepPopupInSettings(customHealthbarColors.extendedSettings, BetterBlizzFrames)
+    KeepPopupInSettings(customHealthbarColors.extendedSettings, BetterBlizzFrames, nil, customHealthbarColors)
     customHealthbarColors.extendedSettings:SetSize(345, 560)
     customHealthbarColors.extendedSettings:SetPoint("TOPLEFT", classColorFrames, "BOTTOMLEFT", 0, -10)
     customHealthbarColors.extendedSettings:SetFrameLevel(550)
@@ -11449,7 +11456,7 @@ local function guiFrameLook()
     end
 
     local function AddPopup(checkbox, key, height, width)
-        local f = CreateSettingsPopup("BBFFontTexture" .. key .. "Window", checkbox.Text:GetText(), width or 260, height)
+        local f = CreateSettingsPopup("BBFFontTexture" .. key .. "Window", checkbox.Text:GetText(), width or 260, height, checkbox)
         f.widgets = {}
         function f.Add(widget, requires)
             widget.bbfRequires = type(requires) == "function" and requires or nil
@@ -11537,19 +11544,11 @@ local function guiFrameLook()
         CreateTooltipTwo(colorLvl, L["FontTexture_Color_Level"], L["Tooltip_Color_Level_Font_Desc"])
         colorLvl:HookScript("OnClick", function() BBF.FontColors() end)
         local levelFont = f.Add(CreateCheckbox("changeUnitFrameFontLevel", L["Tooltip_Change_UnitFrame_Level_Font_Desc"], f))
-        levelFont.searchCategory = contentFrame.name
         levelFont:SetPoint("TOPLEFT", color, "BOTTOMLEFT", 0, -2)
         CreateTooltipTwo(levelFont, L["Tooltip_Change_UnitFrame_Level_Font_Desc"], L["Tooltip_Change_UnitFrame_Level_Font_Etc_Desc"])
         levelFont:HookScript("OnClick", function(self)
             BBF.SetCustomFonts()
             ReloadWhenOff(self)
-        end)
-        -- Turning the main font option off returns the level font to its default, on.
-        changeUnitFrameFont:HookScript("OnClick", function(self)
-            if not self:GetChecked() then
-                BetterBlizzFramesDB.changeUnitFrameFontLevel = true
-                levelFont:SetChecked(true)
-            end
         end)
         local _, outline = AddFontDropdowns(f, "unitFrame", -68)
         f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
