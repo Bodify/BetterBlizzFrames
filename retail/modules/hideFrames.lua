@@ -292,7 +292,7 @@ function BBF.UpdateBagsBar()
         BagsBar:Hide()
     elseif changes.hideBagsBar then
         changes.hideBagsBar = nil
-        BagsBar:SetAlpha(BetterBlizzFramesDB.fadeMicroMenu and MicroMenu:GetAlpha() or 1)
+        BagsBar:SetAlpha(BetterBlizzFramesDB.fadeBagsBar and 0 or 1)
         BagsBar:Show()
     end
 end
@@ -1896,153 +1896,164 @@ function BBF.MinimapHider()
 end
 
 
-local function MicroMenuFadeFrames()
-    local frames = {MicroMenu, MicroMenuContainer}
-    if not BetterBlizzFramesDB.hideBagsBar then
-        table.insert(frames, BagsBar)
+local function FadeGroupElements(group, fadeType, duration)
+    if not BetterBlizzFramesDB[group.setting] then return end
+    local editMode = EditModeManagerFrame:IsEditModeActive()
+    for _, frame in ipairs(group.GetFrames()) do
+        if editMode then
+            BBF.UIFrameFadeIn(frame, 0, 0, 1)
+        elseif fadeType == "in" then
+            BBF.UIFrameFadeIn(frame, duration, 0, 1)
+        else
+            BBF.UIFrameFadeOut(frame, duration, 1, 0)
+        end
     end
-    for _, child in ipairs({MicroMenu:GetChildren()}) do
-        table.insert(frames, child)
-    end
-    return frames
 end
 
-function BBF.FadeMicroMenu()
-    if not BetterBlizzFramesDB.fadeMicroMenu then
-        if MicroMenu.bffHooked then
-            for _, frame in ipairs(MicroMenuFadeFrames()) do
-                frame.BBF_fadeInfo = nil
+local function IsFadeGroupMouseOver(group)
+    for _, root in ipairs(group.hoverRoots) do
+        if root:IsMouseOver() then
+            return true
+        end
+        for _, child in ipairs({root:GetChildren()}) do
+            if child:IsMouseOver() then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function ResetFadeGroup(group)
+    if EditModeManagerFrame:IsEditModeActive() then
+        FadeGroupElements(group, "in", 0)
+    else
+        FadeGroupElements(group, "out", 0)
+        group.isFadedIn = false
+    end
+end
+
+local linkedFadeGroups = {}
+
+local function LinkedFadeGroups(group)
+    if BetterBlizzFramesDB.fadeMicroMenuBagsTogether and linkedFadeGroups[group] then
+        return linkedFadeGroups
+    end
+    return { group }
+end
+
+local function HookFadeGroup(group)
+    local function ShowElements()
+        if EditModeManagerFrame:IsEditModeActive() then return end
+        for _, g in ipairs(LinkedFadeGroups(group)) do
+            if g.fadeTimer then
+                g.fadeTimer:Cancel()
+                g.fadeTimer = nil
+            end
+            if not g.isFadedIn then
+                FadeGroupElements(g, "in", 0.1)
+                g.isFadedIn = true
+            end
+        end
+    end
+
+    local function HideElements()
+        if group.fadeTimer then
+            group.fadeTimer:Cancel()
+        end
+        group.fadeTimer = C_Timer.NewTimer(0.5, function()
+            group.fadeTimer = nil
+            if EditModeManagerFrame:IsEditModeActive() then return end
+            local linked = LinkedFadeGroups(group)
+            for _, g in ipairs(linked) do
+                if IsFadeGroupMouseOver(g) then return end
+            end
+            for _, g in ipairs(linked) do
+                FadeGroupElements(g, "out", g.fadeOutTime)
+                g.isFadedIn = false
+            end
+        end)
+    end
+
+    local function OnEditModeChanged()
+        ResetFadeGroup(group)
+    end
+
+    for _, root in ipairs(group.hoverRoots) do
+        root:HookScript("OnEnter", ShowElements)
+        root:HookScript("OnLeave", HideElements)
+        for _, child in ipairs({root:GetChildren()}) do
+            child:HookScript("OnEnter", ShowElements)
+            child:HookScript("OnLeave", HideElements)
+        end
+    end
+
+    hooksecurefunc(EditModeManagerFrame, "EnterEditMode", OnEditModeChanged)
+    hooksecurefunc(EditModeManagerFrame, "ExitEditMode", OnEditModeChanged)
+
+    group.hooked = true
+end
+
+local function ApplyFadeGroup(group)
+    if not BetterBlizzFramesDB[group.setting] then
+        if group.hooked then
+            if group.fadeTimer then
+                group.fadeTimer:Cancel()
+                group.fadeTimer = nil
+            end
+            for _, frame in ipairs(group.GetFrames()) do
+                BBF.UIFrameFadeRemoveFrame(frame)
                 frame:SetAlpha(1)
             end
+            group.isFadedIn = false
         end
         return
     end
-    if not MicroMenu.bffHooked then
-        local function FadeOutFrame(frame, duration)
-            BBF.UIFrameFadeOut(frame, duration, 1, 0)
-        end
-
-        local function FadeInFrame(frame, duration)
-            BBF.UIFrameFadeIn(frame, duration, 0, 1)
-        end
-
-        local fadeTimer = nil
-        local gracePeriod = 0.5
-        local isFadedIn = false
-
-        local function FadeElements(fadeType, duration)
-            if not BetterBlizzFramesDB.fadeMicroMenu then return end
-            for _, frame in ipairs(MicroMenuFadeFrames()) do
-                local adjustedDuration = duration
-
-                if frame == BagsBar and fadeType == "out" then
-                    adjustedDuration = math.max(duration - 0.6, 0)
-                end
-
-                if EditModeManagerFrame:IsEditModeActive() then
-                    FadeInFrame(frame, 0)
-                else
-                    if fadeType == "in" then
-                        FadeInFrame(frame, adjustedDuration)
-                    elseif fadeType == "out" then
-                        FadeOutFrame(frame, adjustedDuration)
-                    end
-                end
-            end
-        end
-
-        local function IsAnyMouseOver()
-            if BagsBar:IsMouseOver() or MicroMenu:IsMouseOver() or MicroMenuContainer:IsMouseOver() then
-                return true
-            end
-            for _, child in ipairs({BagsBar:GetChildren(), MicroMenu:GetChildren()}) do
-                if child:IsMouseOver() then
-                    return true
-                end
-            end
-            return false
-        end
-
-        local function ShowElements()
-            if not isFadedIn and not EditModeManagerFrame:IsEditModeActive() then
-                if fadeTimer then
-                    fadeTimer:Cancel()
-                    fadeTimer = nil
-                end
-                FadeElements("in", 0.1)
-                isFadedIn = true
-            end
-        end
-
-        local function HideElements()
-            if fadeTimer then
-                fadeTimer:Cancel()
-            end
-
-            fadeTimer = C_Timer.NewTimer(gracePeriod, function()
-                if not IsAnyMouseOver() and not EditModeManagerFrame:IsEditModeActive() then
-                    FadeElements("out", 1.1)
-                    isFadedIn = false
-                end
-            end)
-        end
-
-        local function ResetAlphaOnEditMode()
-            if EditModeManagerFrame:IsEditModeActive() then
-                FadeElements("in", 0)
-            else
-                FadeElements("out", 0)
-                isFadedIn = false
-            end
-        end
-
-        if not EditModeManagerFrame:IsEditModeActive() then
-            FadeElements("out", 0)
-            isFadedIn = false
-        else
-            FadeElements("in", 0)
-        end
-
-        if not BagsBar.scHooked then
-            BagsBar:HookScript("OnEnter", ShowElements)
-            BagsBar:HookScript("OnLeave", HideElements)
-
-            for _, child in ipairs({BagsBar:GetChildren()}) do
-                child:HookScript("OnEnter", ShowElements)
-                child:HookScript("OnLeave", HideElements)
-            end
-
-            BagsBar.scHooked = true
-        end
-
-        if not MicroMenu.scHooked then
-            MicroMenu:HookScript("OnEnter", ShowElements)
-            MicroMenu:HookScript("OnLeave", HideElements)
-
-            MicroMenuContainer:HookScript("OnEnter", ShowElements)
-            MicroMenuContainer:HookScript("OnLeave", HideElements)
-
-            for _, child in ipairs({MicroMenu:GetChildren()}) do
-                child:HookScript("OnEnter", ShowElements)
-                child:HookScript("OnLeave", HideElements)
-            end
-
-            QueueStatusButton:SetParent(UIParent)
-            QueueStatusButton:SetFrameLevel(10)
-
-            MicroMenu.scHooked = true
-        end
-
-        hooksecurefunc(EditModeManagerFrame, "EnterEditMode", ResetAlphaOnEditMode)
-        hooksecurefunc(EditModeManagerFrame, "ExitEditMode", ResetAlphaOnEditMode)
-
-        if BetterBlizzFramesDB.fadeMicroMenuExceptQueue then
-            QueueStatusButton:SetParent(UIParent)
-            QueueStatusButton:SetFrameLevel(10)
-        end
-
-        MicroMenu.bffHooked = true
+    if not group.hooked then
+        HookFadeGroup(group)
     end
+    if not group.isFadedIn then
+        ResetFadeGroup(group)
+    end
+end
+
+local microMenuFade = {
+    setting = "fadeMicroMenu",
+    hoverRoots = {MicroMenu, MicroMenuContainer},
+    fadeOutTime = 1.1,
+    GetFrames = function()
+        local frames = {MicroMenu, MicroMenuContainer}
+        for _, child in ipairs({MicroMenu:GetChildren()}) do
+            table.insert(frames, child)
+        end
+        return frames
+    end,
+}
+
+local bagsBarFade = {
+    setting = "fadeBagsBar",
+    hoverRoots = {BagsBar},
+    fadeOutTime = 0.5,
+    GetFrames = function()
+        return {BagsBar}
+    end,
+}
+
+linkedFadeGroups[1] = microMenuFade
+linkedFadeGroups[2] = bagsBarFade
+linkedFadeGroups[microMenuFade] = true
+linkedFadeGroups[bagsBarFade] = true
+
+function BBF.FadeMicroMenu()
+    if BetterBlizzFramesDB.fadeMicroMenu and not microMenuFade.hooked then
+        QueueStatusButton:SetParent(UIParent)
+        QueueStatusButton:SetFrameLevel(10)
+    end
+    ApplyFadeGroup(microMenuFade)
+end
+
+function BBF.FadeBagsBar()
+    ApplyFadeGroup(bagsBarFade)
 end
 
 function BBF.MoveQueueStatusEye()

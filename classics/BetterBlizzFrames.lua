@@ -1464,7 +1464,6 @@ function BBF.MoveToTFrames()
             TargetFrameToT:SetPoint(BBF.GetOppositeAnchor(BetterBlizzFramesDB.targetToTAnchor),TargetFrame,BetterBlizzFramesDB.targetToTAnchor,BetterBlizzFramesDB.targetToTXPos,BetterBlizzFramesDB.targetToTYPos)
         end
         TargetFrameToT:SetScale(BetterBlizzFramesDB.targetToTScale)
-        TargetFrameToT:SetFrameStrata("MEDIUM")
         --TargetFrameToT.SetPoint=function()end
 
         FocusFrameToT:ClearAllPoints()
@@ -1475,7 +1474,7 @@ function BBF.MoveToTFrames()
             FocusFrameToT:SetPoint(BBF.GetOppositeAnchor(BetterBlizzFramesDB.focusToTAnchor),FocusFrame,BetterBlizzFramesDB.focusToTAnchor,BetterBlizzFramesDB.focusToTXPos,BetterBlizzFramesDB.focusToTYPos)
         end
         FocusFrameToT:SetScale(BetterBlizzFramesDB.focusToTScale)
-        FocusFrameToT:SetFrameStrata("MEDIUM")
+        BBF.UpdateToTStrata()
         --FocusFrameToT.SetPoint=function()end
     else
         C_Timer.After(1.5, function()
@@ -3407,7 +3406,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.StatusBarTextExtra()
             BBF.HideTooltip()
             BBF.ColorTooltips()
-            BBF.LowerToTStrata()
+            BBF.UpdateToTStrata()
             BBF.FlipPortraits()
             BBF.UpdateAuraCollapseButton()
 

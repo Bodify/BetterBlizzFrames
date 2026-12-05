@@ -15,6 +15,7 @@ local FRAME_MASK = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\frameMas
 local PIXEL_MASK = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\pixelMask.png"
 local DIVIDER_MIN_PERCENT = 0.015
 local HELPER_SCALE = 0.01
+local TAGGED_SECRETS_ONLY = Enum.SecretTag ~= nil
 
 local mirrors = {}
 
@@ -158,7 +159,6 @@ CopyTexture = function(mirror)
     else
         dst:SetTexture(src:GetTexture())
     end
-    dst:SetTexCoord(src:GetTexCoord())
     if dst.SetSnapToPixelGrid then
         dst:SetSnapToPixelGrid(src:IsSnappingToPixelGrid())
         dst:SetTexelSnappingBias(src:GetTexelSnappingBias())
@@ -192,6 +192,11 @@ end
 local function UpdateSegment(mirror, seg)
     local src = seg.source
     if not seg.hasData then
+        seg:Hide()
+        return
+    end
+    -- 12.2: Blizzard's prediction values arrive untagged, so bars refuse them.
+    if TAGGED_SECRETS_ONLY and (issecretvalue(seg.lastFill) or issecretvalue(seg.lastOffset)) then
         seg:Hide()
         return
     end
@@ -329,7 +334,7 @@ local function CreateLoss(mirror)
     end
     loss:GetStatusBarTexture():SetDrawLayer("BACKGROUND")
     loss:SetStatusBarColor(src:GetStatusBarColor())
-    loss:SetMinMaxValues(src:GetMinMaxValues())
+    loss:SetMinMaxValues(0, UnitHealthMax(src.unit))
     AddMask(mirror, loss:GetStatusBarTexture())
     loss:SetShown(src:IsShown())
 
@@ -499,12 +504,12 @@ end
 
 local function Snapshot(mirror)
     local source, bar = mirror.spec.source, mirror.bar
-    local minValue, maxValue = source:GetMinMaxValues()
-    bar:SetMinMaxValues(minValue, maxValue)
-    bar:SetValue(source:GetValue())
+    local maxValue = UnitHealthMax(source.unit)
+    bar:SetMinMaxValues(0, maxValue)
+    bar:SetValue(source.currValue or 0)
     CopyTexture(mirror)
     for _, seg in ipairs(mirror.segments) do
-        seg.sizeHelper:SetMinMaxValues(minValue, maxValue)
+        seg.sizeHelper:SetMinMaxValues(0, maxValue)
     end
     for _, seg in ipairs(mirror.segments) do
         UpdateSegment(mirror, seg)
@@ -519,10 +524,7 @@ local function Snapshot(mirror)
         glow:SetShown(glow.source:IsShown())
     end
     if mirror.loss then
-        local loss = mirror.spec.loss
-        mirror.loss:SetMinMaxValues(loss:GetMinMaxValues())
-        mirror.loss:SetValue(loss:GetValue())
-        mirror.loss:SetShown(loss:IsShown() and not BetterBlizzFramesDB.hidePlayerHealthLossAnim)
+        mirror.loss:SetShown(mirror.spec.loss:IsShown() and not BetterBlizzFramesDB.hidePlayerHealthLossAnim)
     end
 end
 

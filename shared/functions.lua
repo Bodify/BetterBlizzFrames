@@ -440,6 +440,22 @@ function BBF.RefreshPortraits()
     end
 end
 
+local function GetVuhDoPartyPanel()
+    for p = 1, 10 do
+        local panel = _G["Vd" .. p]
+        if panel and panel:IsShown() then
+            for b = 1, 5 do
+                local button = _G["Vd" .. p .. "H" .. b]
+                if not button then break end
+                local unit = button:GetAttribute("unit")
+                if unit == "player" or (unit and unit:match("^party%d$")) then
+                    return p
+                end
+            end
+        end
+    end
+end
+
 function BBF.FindPartyFrame(i)
 	if BetterBlizzFramesDB.partyCastBarForceDefaultPartyFrames then
 		local defaultPartyFrame, isDefault = GetDefaultPartyFrame(i)
@@ -481,7 +497,8 @@ function BBF.FindPartyFrame(i)
             end
         end
     elseif C_AddOns.IsAddOnLoaded("VuhDo") then
-        return _G["Vd1H" .. i]
+        local panel = GetVuhDoPartyPanel()
+        return panel and _G["Vd" .. panel .. "H" .. i]
     elseif (C_AddOns.IsAddOnLoaded("ShadowedUnitFrames") and ShadowUF and ShadowUF.db) then
         -- Checking if player is shown in party group by selecting the "Show Player in party" option
         local showPlayerInParty = ShadowUF.db.profile.units.party.showPlayer
@@ -825,32 +842,32 @@ function BBF.UnclampMinimap()
     BBF.UnclampedMinimap = unclamp and true or nil
 end
 
-local originalStrata = {}
-local combatFrame
+local totStrataWaiter
 
-function BBF.LowerToTStrata()
+local function SetToTStrata(tot, strata)
+    tot:SetFixedFrameStrata(false)
+    tot:SetFrameStrata(strata)
+    tot:SetFixedFrameStrata(true)
+end
+
+function BBF.UpdateToTStrata()
     if InCombatLockdown() then
-        if not combatFrame then
-            combatFrame = CreateFrame("Frame")
-            combatFrame:SetScript("OnEvent", function(self)
+        if not totStrataWaiter then
+            totStrataWaiter = CreateFrame("Frame")
+            totStrataWaiter:SetScript("OnEvent", function(self)
                 self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-                BBF.LowerToTStrata()
+                BBF.UpdateToTStrata()
             end)
         end
-        combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        totStrataWaiter:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
     local lower = BetterBlizzFramesDB.lowerToTStrata
-    for _, frame in ipairs({ TargetFrameToT or false, FocusFrameToT or false }) do
-        if frame then
-            if lower then
-                originalStrata[frame] = originalStrata[frame] or frame:GetFrameStrata()
-                frame:SetFrameStrata("LOW")
-            elseif originalStrata[frame] then
-                frame:SetFrameStrata(originalStrata[frame])
-                originalStrata[frame] = nil
-            end
-        end
+    local base = BBF.isMainline and "HIGH" or "MEDIUM"
+    local target = BBF.raisingTargetFrameLevel and "BACKGROUND" or lower and "LOW" or TargetFrameToT.bbfStrata or base
+    SetToTStrata(TargetFrameToT, target)
+    if FocusFrameToT then
+        SetToTStrata(FocusFrameToT, lower and "LOW" or FocusFrameToT.bbfStrata or base)
     end
 end
 

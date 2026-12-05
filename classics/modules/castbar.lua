@@ -659,6 +659,29 @@ local function resetCastbarColor(castbar, channeling)
     end
 end
 
+-- Green tick where the interrupt comes back. Channels drain right to left.
+local function ShowKickTick(castBar, startTime, endTime, cooldownRemaining, channeling)
+    local tick = castBar.bbfKickTick
+    if not tick then
+        tick = castBar:CreateTexture(nil, "OVERLAY")
+        tick:SetColorTexture(0, 1, 0)
+        castBar.bbfKickTick = tick
+    end
+    local now = GetTime()
+    local startSeconds, endSeconds = startTime / 1000, endTime / 1000
+    local readyAt = channeling and (endSeconds - now - cooldownRemaining) or (now + cooldownRemaining - startSeconds)
+    tick:ClearAllPoints()
+    tick:SetSize(2, castBar:GetHeight())
+    tick:SetPoint("CENTER", castBar, "LEFT", castBar:GetWidth() * readyAt / (endSeconds - startSeconds), 0)
+    tick:Show()
+end
+
+local function HideKickTick(castBar)
+    if castBar.bbfKickTick then
+        castBar.bbfKickTick:Hide()
+    end
+end
+
 function BBF.CastbarRecolorWidgets()
     if BetterBlizzFramesDB.castBarInterruptHighlighter or BetterBlizzFramesDB.castBarDelayedInterruptColor then
         highlightStartTime = BetterBlizzFramesDB.castBarInterruptHighlighterStartTime
@@ -677,6 +700,7 @@ function BBF.CastbarRecolorWidgets()
             BBF.InitializeInterruptSpellID()
 
             TargetFrameSpellBar:HookScript("OnUpdate", function(self, elapsed)
+                HideKickTick(self)
                 -- targetLastUpdate = targetLastUpdate + elapsed
                 -- if targetLastUpdate < updateInterval then
                 --     return
@@ -712,6 +736,7 @@ function BBF.CastbarRecolorWidgets()
                                     self:SetStatusBarColor(unpack(castBarDelayedInterruptColor))
                                     self.kickColor = castBarDelayedInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarDelayedInterruptColor))
+                                    ShowKickTick(self, startTime, endTime, cooldownRemaining, channeling)
                                 else
                                     if targetCastbarEdgeHighlight then
                                         local currentTime = GetTime()  -- Current time in seconds
@@ -787,6 +812,7 @@ function BBF.CastbarRecolorWidgets()
 
         if (focusCastbarEdgeHighlight or castBarRecolorInterrupt) and not focusCastbarEdgeHooked and FocusFrameSpellBar then
             FocusFrameSpellBar:HookScript("OnUpdate", function(self, elapsed)
+                HideKickTick(self)
                 -- focusLastUpdate = focusLastUpdate + elapsed
                 -- if focusLastUpdate < updateInterval then
                 --     return
@@ -821,6 +847,7 @@ function BBF.CastbarRecolorWidgets()
                                     self:SetStatusBarColor(unpack(castBarDelayedInterruptColor))
                                     self.kickColor = castBarDelayedInterruptColor
                                     self.Spark:SetVertexColor(unpack(castBarDelayedInterruptColor))
+                                    ShowKickTick(self, startTime, endTime, cooldownRemaining, channeling)
                                 else
                                     if focusCastbarEdgeHighlight then
                                         local currentTime = GetTime()  -- Current time in seconds

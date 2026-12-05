@@ -720,7 +720,8 @@ local function MakeClassicFrame(frame)
         local totFrame = frame.totFrame
         local totHpBar = totFrame.HealthBar
         local totManaBar = totFrame.ManaBar
-        totFrame:SetFrameStrata("MEDIUM")
+        totFrame.bbfStrata = "DIALOG"
+        BBF.UpdateToTStrata()
         totFrame:SetFrameLevel(9998)
         totHpBar:SetStatusBarColor(0, 1, 0)
         totHpBar:ClearAllPoints()

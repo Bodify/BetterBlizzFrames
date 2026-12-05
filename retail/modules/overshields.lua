@@ -129,7 +129,7 @@ local function BBF_UnitFrameHealPredictionBars_Update(frame)
     UnitGetDetailedHealPrediction(unit, nil, frame.healPredictionCalc)
     local _, clamped = frame.healPredictionCalc:GetDamageAbsorbs()
     local totalAbsorbs = UnitGetTotalAbsorbs(unit) or 0
-    local _, maxVal = (classicBar and frame.healthbar or healthBar):GetMinMaxValues()
+    local maxVal = UnitHealthMax(unit)
     local absorbBar = mirror and mirror.TotalAbsorbBar or frame.totalAbsorbBar
     local blizzAbsorbOverlay = absorbBar.TiledFillOverlay
 
@@ -164,7 +164,7 @@ local function BBF_CompactUnitFrame_UpdateHealPrediction(frame)
     UnitGetDetailedHealPrediction(unit, nil, frame.healPredictionCalc)
     local _, clamped = frame.healPredictionCalc:GetDamageAbsorbs()
     local totalAbsorbs = UnitGetTotalAbsorbs(unit) or 0
-    local _, maxVal = healthBar:GetMinMaxValues()
+    local maxVal = UnitHealthMax(unit)
 
     overshieldBar:SetMinMaxValues(0, maxVal)
     overshieldBar:SetValue(totalAbsorbs)
@@ -183,7 +183,7 @@ local function BBF_UpdatePersonalResourceFrame()
     UnitGetDetailedHealPrediction("player", nil, frame.healPredictionCalc)
     local _, clamped = frame.healPredictionCalc:GetDamageAbsorbs()
     local totalAbsorbs = UnitGetTotalAbsorbs("player") or 0
-    local _, maxVal = healthBar:GetMinMaxValues()
+    local maxVal = UnitHealthMax("player")
     local totalAbsorbOverlay = healthBar.totalAbsorbOverlay
 
     overshieldBar:SetMinMaxValues(0, maxVal)

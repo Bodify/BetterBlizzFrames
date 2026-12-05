@@ -1135,14 +1135,15 @@ function BBF.DarkmodeFrames(bypass)
     applyMinimapSettings(MinimapCompassTexture, minimapSat, minimapColor)
     applyMinimapSettings(MinimapCompassTextureUnderlay, minimapSat, minimapColor)
 
+    local minimapTitleColor = math.min(1, minimapColor + 0.1)
     for _, button in ipairs({ MinimapCluster.ZoneTextButton or false, AddonCompartmentFrame or false }) do
         if button then
-            applyMinimapSettings(button.StateTexture, minimapSat, minimapColor)
-            applyMinimapSettings(button.AddTexture, minimapSat, minimapColor)
+            applyMinimapSettings(button.StateTexture, minimapSat, minimapTitleColor)
+            applyMinimapSettings(button.AddTexture, minimapSat, minimapTitleColor)
         end
     end
-    DarkModeMinimapButtonBorder(MinimapCluster.Tracking and MinimapCluster.Tracking.Button, minimapSat, minimapColor)
-    DarkModeMinimapButtonBorder(GameTimeFrame, minimapSat, minimapColor)
+    DarkModeMinimapButtonBorder(MinimapCluster.Tracking and MinimapCluster.Tracking.Button, minimapSat, minimapTitleColor)
+    DarkModeMinimapButtonBorder(GameTimeFrame, minimapSat, minimapTitleColor)
 
     if MinimapCluster.DielFrame then
         if not BBF.dielCycleBorder then

@@ -173,6 +173,8 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
             stoppedCast = nil
         end
     end
+    self.kickSoon = kickNotReady and not self.stoppedCast
+    self.kickSoonNotInterruptible = notInterruptible
 
     if not self.textureChangedNeedsColor then
         if stoppedCast then
@@ -325,6 +327,7 @@ end
 
 local function CastbarColorOnEvent(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
     CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
+    BBF.UpdateKickSoon(self, self.kickSoon, self.kickSoonNotInterruptible)
     if not self.unitType then
         BBF.UpdateNonInterruptibleTexture(self)
     end
@@ -2776,6 +2779,7 @@ function UnitCastTest.StartCast(bar, kind)
         bar.bbfApplyClassicStyle(bar, nonInt)
     end
     UnitCastTest.Color(bar, kind, nonInt)
+    BBF.UpdateKickSoon(bar)
     BBF.UpdateNonInterruptibleTexture(bar, nonInt)
     bar.BorderShield:SetShown(nonInt and bar.showShield or false)
     local spellName = C_Spell.GetSpellName(info.spell) or info.name
@@ -2808,6 +2812,17 @@ function UnitCastTest.Clear(bar)
     end
 end
 
+local FINISH_ANIMS = { "StandardFinish", "CraftingFinish", "ChannelFinish", "FlashAnim", "FlashLoopingAnim", "FadeOutAnim", "HoldFadeOutAnim" }
+
+function UnitCastTest.StopFinishAnims(bar)
+    for _, key in ipairs(FINISH_ANIMS) do
+        local anim = bar[key]
+        if anim and anim:IsPlaying() then
+            anim:Stop()
+        end
+    end
+end
+
 function UnitCastTest.Tick()
     local step = 100 / (UnitCastTest.duration * UnitCastTest.steps)
     for _, entry in ipairs(UnitCastTest.bars) do
@@ -2824,6 +2839,7 @@ function UnitCastTest.Tick()
             bar.bbfTestValue = value
             bar:Show()
             bar:SetAlpha(1)
+            UnitCastTest.StopFinishAnims(bar)
             if bar.Flash then
                 bar.Flash:Hide()
             end

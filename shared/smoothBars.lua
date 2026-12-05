@@ -17,7 +17,6 @@ local function MirrorTexture(stock)
     else
         dst:SetTexture(src:GetTexture())
     end
-    dst:SetTexCoord(src:GetTexCoord())
     if src.IsSnappingToPixelGrid then
         dst:SetSnapToPixelGrid(src:IsSnappingToPixelGrid())
         dst:SetTexelSnappingBias(src:GetTexelSnappingBias())
@@ -51,6 +50,15 @@ local function MirrorTexture(stock)
     HideStock(src)
 end
 
+local function UnitValues(stock, unit, power)
+    unit = stock.unit or unit
+    if power then
+        local powerType = stock.powerType or UnitPowerType(unit)
+        return UnitPowerMax(unit, powerType), UnitPower(unit, powerType)
+    end
+    return UnitHealthMax(unit), stock.currValue or UnitHealth(unit)
+end
+
 local function SetupBar(stock, events, changeEvent, unit, altUnit)
     if not stock or stock.bbfSmoothOverlay then return end
 
@@ -58,8 +66,9 @@ local function SetupBar(stock, events, changeEvent, unit, altUnit)
     ov:SetAllPoints(stock)
     ov:SetFrameLevel(stock:GetFrameLevel())
     ov:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-    ov:SetMinMaxValues(stock:GetMinMaxValues())
-    ov:SetValue(stock:GetValue())
+    local maxValue, value = UnitValues(stock, unit, events[1] == "UNIT_DISPLAYPOWER")
+    ov:SetMinMaxValues(0, maxValue)
+    ov:SetValue(value)
     ov.bbfSmoothTex = ov:GetStatusBarTexture()
     ov.bbfSmoothMasks = {}
     stock.bbfSmoothOverlay = ov

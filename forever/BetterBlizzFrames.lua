@@ -1112,6 +1112,7 @@ local function LoadingScreenDetector(_, event)
 
         BBF.MinimapHider()
         BBF.FadeMicroMenu()
+        BBF.FadeBagsBar()
     elseif event == "LOADING_SCREEN_DISABLED" or event == "PLAYER_LEAVING_WORLD" then
         if BetterBlizzFramesDB.playerFrameOCD then
             BBF.FixStupidBlizzPTRShit()
@@ -2962,7 +2963,7 @@ function BBF.MiniFrame(frame)
         end
         compactRing:Show()
 
-        local classColor = db.classColorFrameTexture and C_ClassColor.GetClassColor(UnitClassBase("player"))
+        local classColor = db.classColorFrameTexture and C_ClassColor.GetClassColor((UnitClassBase("player")))
         if classColor then
             compactRing:SetDesaturated(true)
             compactRing:SetVertexColor(classColor.r, classColor.g, classColor.b)
@@ -2995,6 +2996,7 @@ function BBF.MoveToTFrames()
         end
         FocusFrameToT:SetScale(BetterBlizzFramesDB.focusToTScale)
         --FocusFrameToT.SetPoint=function()end
+        BBF.UpdateToTStrata()
     else
         C_Timer.After(1.5, function()
             BBF.MoveToTFrames()
@@ -3709,6 +3711,7 @@ function BBF.RaiseTargetFrameLevel()
     BBF.RaiseCombosAboveTargetArt()
 
     BBF.raisingTargetFrameLevel = true
+    BBF.UpdateToTStrata()
 end
 
 function BBF.ShowBlizzThreatMeter(toggled)
@@ -5998,6 +6001,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.UpdateUserDarkModeSettings()
             HookClassComboPoints()
             BBF.FadeMicroMenu()
+            BBF.FadeBagsBar()
             BBF.HideTalkingHeads()
             BBF.HookOverShields()
             BBF.StealthIndicator()
@@ -6297,6 +6301,13 @@ First:SetScript("OnEvent", function(_, event, addonName)
             end
             BetterBlizzFramesDB.fontOutlineFix = true
         end
+        if not BetterBlizzFramesDB.fadeBagsBarSplit then
+            if BetterBlizzFramesDB.fadeMicroMenu then
+                BetterBlizzFramesDB.fadeBagsBar = true
+                BetterBlizzFramesDB.fadeMicroMenuBagsTogether = true
+            end
+            BetterBlizzFramesDB.fadeBagsBarSplit = true
+        end
         if not BetterBlizzFramesDB.fontSizeNumFix then
             local sizeKeys = {
                 "unitFrameFontSize", "unitFrameValueFontSize",
@@ -6313,7 +6324,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
         end
         BBF.InitRacialIndicatorRaces()
         if BetterBlizzFramesDB.hideBagsBarImportCheck then
-            if BetterBlizzFramesDB.hideBagsBar or BetterBlizzFramesDB.fadeMicroMenu then
+            if BetterBlizzFramesDB.hideBagsBar or BetterBlizzFramesDB.fadeBagsBar then
                 C_Timer.After(7, function()
                     BBF.popupBuilders["BBF_HIDE_BAGS_BAR_IMPORT"] = function()
                         return {
@@ -6330,9 +6341,9 @@ First:SetScript("OnEvent", function(_, event, addonName)
                             OnCancel = function()
                                 BetterBlizzFramesDB.hideBagsBarImportCheck = nil
                                 BetterBlizzFramesDB.hideBagsBar = false
-                                BetterBlizzFramesDB.fadeMicroMenu = false
+                                BetterBlizzFramesDB.fadeBagsBar = false
                                 BBF.UpdateBagsBar()
-                                BBF.FadeMicroMenu()
+                                BBF.FadeBagsBar()
                             end,
                         }
                     end
@@ -6411,7 +6422,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
         BBF.AlwaysHideStatusBarTexts()
         BBF.HideTooltip()
         BBF.ColorTooltips()
-        BBF.LowerToTStrata()
+        BBF.UpdateToTStrata()
         BBF.FlipPortraits()
         BBF.EasyDarnassian()
         BBF.UpdateAuraCollapseButton()
@@ -6744,3 +6755,33 @@ local function FixSkullLevelText()
     end
 end
 FixSkullLevelText()
+
+-- Fix lvl on critters
+local function FixBattlePetLevel()
+    local function ShowPetLevel(frame)
+        local unit = frame.unit
+        if not unit or not (UnitIsWildBattlePet(unit) or UnitIsBattlePetCompanion(unit)) then return end
+        local level = UnitBattlePetLevel(unit)
+        if not level or level <= 0 then
+            level = UnitEffectiveLevel(unit)
+        end
+        if level <= 0 then return end
+        local main = frame.TargetFrameContent.TargetFrameContentMain
+        local levelText = main.LevelText
+        levelText:SetText(level)
+        if UnitCanAttack("player", unit) then
+            local color = GetDifficultyColor(C_PlayerInfo.GetContentDifficultyCreatureForPlayer(unit))
+            levelText:SetVertexColor(color.r, color.g, color.b)
+        else
+            levelText:SetVertexColor(1.0, 0.82, 0.0)
+        end
+        frame.TargetFrameContent.TargetFrameContentContextual.HighLevelTexture:Hide()
+        main.LevelBackgroundCircle:Show()
+        levelText:Show()
+    end
+    for _, frame in ipairs({ TargetFrame, FocusFrame }) do
+        hooksecurefunc(frame, "CheckLevel", ShowPetLevel)
+        hooksecurefunc(frame, "CheckBattlePet", ShowPetLevel)
+    end
+end
+FixBattlePetLevel()

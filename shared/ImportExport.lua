@@ -178,6 +178,13 @@ function BBF.OldImportProfile(encodedString, expectedDataType)
         elseif expectedDataType ~= "fullProfile" and BBF.exportDefaults and type(BBF.exportDefaults[expectedDataType]) == "table" then
             return CopyTable(BBF.exportDefaults[expectedDataType]), nil
         else
+            if importTable.data.fadeBagsBarSplit == nil then
+                if importTable.data.fadeMicroMenu then
+                    importTable.data.fadeBagsBar = true
+                    importTable.data.fadeMicroMenuBagsTogether = true
+                end
+                importTable.data.fadeBagsBarSplit = true
+            end
             return importTable.data, nil
         end
     elseif importTable.dataType ~= expectedDataType then

@@ -108,8 +108,8 @@ local function Activate()
     containers[key] = containers[key] or CreateGlowContainer(art)
     active = containers[key]
     for _, info in ipairs(DISPEL_TYPES) do
-        local picked = db[info.key]
-        active:SetAuraSlotEnabled(info.name, picked or db.playerDispelGlowMine or false)
+        local picked = db[info.key] == true
+        active:SetAuraSlotEnabled(info.name, picked or (db.playerDispelGlowMine and db[info.key] ~= "exclude") or false)
         active:SetAuraSlotFilterString(info.name, picked and ANY_FILTER or MINE_FILTER)
     end
     active:SetUnit("player")

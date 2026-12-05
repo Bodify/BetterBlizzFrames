@@ -558,6 +558,22 @@ function BBF.UpdateBigDebuffsInterrupts()
     UpdatePlayerInterrupt()
 end
 
+local function SyncHostStrata(host)
+    local strata = STRATA_BELOW[host.portraitLayer:GetParent():GetFrameStrata()] or "BACKGROUND"
+    host.portraitLayer:SetFrameStrata(strata)
+    host.anchor:SetFrameStrata(strata)
+    host.container:SetFrameStrata(strata)
+    for _, child in ipairs({ host.container:GetChildren() }) do
+        child:SetFrameStrata(strata)
+    end
+    if host.interrupt then
+        host.interrupt:SetFrameStrata(strata)
+    end
+    if host.preview then
+        host.preview:SetFrameStrata(strata)
+    end
+end
+
 local function CreateHost(unit, unitFrame, portrait, portraitMask)
     if not portrait then return end
 
@@ -615,6 +631,9 @@ local function CreateHost(unit, unitFrame, portrait, portraitMask)
 
     hosts[unit] = host
     unitFrame.bbfBigDebuff = anchor
+    hooksecurefunc(unitFrame, "SetFrameStrata", function()
+        SyncHostStrata(host)
+    end)
     return host
 end
 

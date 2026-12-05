@@ -1793,7 +1793,8 @@ local function MakeNoPortraitMode(frame)
         local totFrame = frame.totFrame
         local totHpBar = totFrame.HealthBar
         local totManaBar = totFrame.ManaBar
-        totFrame:SetFrameStrata("DIALOG")
+        totFrame.bbfStrata = "DIALOG"
+        BBF.UpdateToTStrata()
         totHpBar:SetStatusBarColor(0, 1, 0)
         if not db.noPortraitPixelBorder then
             totHpBar:ClearAllPoints()

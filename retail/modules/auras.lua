@@ -166,7 +166,7 @@ H.offensivePurges = {
 function H.RefreshOwnPurgeTypes(S)
     local magic, enrage = false, false
     for _, entry in ipairs(H.offensivePurges) do
-        if IsSpellKnownOrOverridesKnown(entry.spell, entry.pet) then
+        if C_SpellBook.IsSpellInSpellBook(entry.spell, entry.pet and Enum.SpellBookSpellBank.Pet or Enum.SpellBookSpellBank.Player, true) then
             for _, dispelType in ipairs(entry.types) do
                 if dispelType == "Magic" then magic = true else enrage = true end
             end
@@ -1858,7 +1858,6 @@ local function CreateTypeContainer(host, harmful, parent)
 
     container.bbfHarmful = harmful
     container.bbfStyles = {}
-    container.bbfBaseStrata = container:GetFrameStrata()
 
     return container
 end
@@ -2284,7 +2283,7 @@ local function ConfigureContainer(host, container, harmful)
 
     container:SetScale(host.scale or S.scale)
     container:SetFlowLayoutMaximumLineSize(H.ImbueLineSize(host, container, GetMaxLineSize(host, sizes, primaryGap)))
-    container:SetFrameStrata(container.bbfBaseStrata)
+    container:SetFrameStrata(S.increaseStrata and "FULLSCREEN" or container:GetParent():GetFrameStrata())
     if S.increaseStrata then
         container:SetFrameLevel(9999)
     end
@@ -3436,7 +3435,7 @@ local function ConfigureFilteredContainer(host)
 
     container:SetScale(host.scale or S.scale)
     container:SetFlowLayoutMaximumLineSize(GetMaxLineSize(host, sizes, gap))
-    container:SetFrameStrata(S.increaseStrata and "FULLSCREEN" or container.bbfBaseStrata)
+    container:SetFrameStrata(S.increaseStrata and "FULLSCREEN" or container:GetParent():GetFrameStrata())
 end
 
 function BBF.RefreshFilteredAuras(host)
@@ -4185,7 +4184,7 @@ function H.LayoutImbues(host)
     holder:SetScale(host.scale or S.scale)
     holder:ClearAllPoints()
     holder:SetPoint(point, host.frame, point, GetPlayerContainerOffset(host, layout))
-    holder:SetFrameStrata(container.bbfBaseStrata)
+    holder:SetFrameStrata(container:GetParent():GetFrameStrata())
     if S.increaseStrata then
         holder:SetFrameLevel(9999)
     end

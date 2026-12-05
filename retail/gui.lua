@@ -1954,6 +1954,11 @@ local function CreateTooltipTwo(widget, title, mainText, subText, anchor, cvarNa
             GameTooltip:AddLine("\n|cff32f795" .. L["Right_Click_Keep_Threat_Tank"] .. "|r" .. check, 1, 1, 1, true)
         end
 
+        if title == L["Fade_Micro_Menu"] or title == L["Fade_Bags_Bar"] then
+            local check = BetterBlizzFramesDB.fadeMicroMenuBagsTogether and " |A:ParagonReputation_Checkmark:15:15|a" or ""
+            GameTooltip:AddLine("\n|cff32f795" .. L["Right_Click_Fade_Together"] .. "|r" .. check, 1, 1, 1, true)
+        end
+
         if title == L["Use_Spec_Icons"] then
             local check = BetterBlizzFramesDB.classPortraitsUseSpecIconsPvPOnly and " |A:ParagonReputation_Checkmark:15:15|a" or ""
             GameTooltip:AddLine("\n|cff32f795" .. L["Right_Click_Only_In_PvP"] .. "|r" .. check, 1, 1, 1, true)
@@ -2625,7 +2630,12 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
             proxy:Click()
             return
         end
-        BetterBlizzFramesDB[option.key] = not BetterBlizzFramesDB[option.key]
+        local value = BetterBlizzFramesDB[option.key]
+        if option.triState then
+            BetterBlizzFramesDB[option.key] = (value == true and "exclude") or (value ~= "exclude")
+        else
+            BetterBlizzFramesDB[option.key] = not value
+        end
         if option.onChange then
             option.onChange(BetterBlizzFramesDB[option.key])
         end
@@ -2639,9 +2649,22 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
             rootDescription:CreateSpacer()
             return
         end
+        local function UpdateCrossTooltip(button)
+            if BetterBlizzFramesDB[option.key] == "exclude" then
+                GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+                GameTooltip:SetText(option.crossTooltip, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            elseif GameTooltip:GetOwner() == button then
+                GameTooltip:Hide()
+            end
+        end
         local checkbox
         checkbox = rootDescription:CreateCheckbox(option.label,
-            function() return BetterBlizzFramesDB[option.key] and true or false end,
+            function()
+                local value = BetterBlizzFramesDB[option.key]
+                if option.triState then return value == true end
+                return value and true or false
+            end,
             function(_, inputData)
                 if option.onRightClick and inputData and inputData.buttonName == "RightButton" then
                     option.onRightClick()
@@ -2653,7 +2676,32 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
                     return
                 end
                 ToggleOption(option)
+                if option.triState then
+                    C_Timer.After(0, function()
+                        local focus = GetMouseFoci()[1]
+                        if focus then
+                            UpdateCrossTooltip(focus)
+                        end
+                    end)
+                end
             end)
+        if option.triState then
+            checkbox:SetOnEnter(UpdateCrossTooltip)
+            checkbox:SetOnLeave(function(button)
+                if GameTooltip:GetOwner() == button then
+                    GameTooltip:Hide()
+                end
+            end)
+            checkbox:AddInitializer(function(button)
+                if BetterBlizzFramesDB[option.key] ~= "exclude" then return end
+                local cross = button:AttachTexture()
+                cross:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+                cross:SetSize(14, 14)
+                cross:SetPoint("CENTER", button.leftTexture1, "CENTER", 0, 0)
+                local layer, sub = button.leftTexture1:GetDrawLayer()
+                cross:SetDrawLayer(layer, sub + 1)
+            end)
+        end
         if option.onRightClick then
             checkbox:AddInitializer(function(button)
                 button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -5554,11 +5602,11 @@ function BBF.OpenPlayerDispelGlowWindow(anchor)
 
         local types = CreateMultiSelectDropdown(L["Dispel_Glow_Types"], f, {
             { key = "playerDispelGlowMine", label = L["Dispellable_By_Me"] },
-            { key = "playerDispelGlowMagic", label = L["Dispel_Magic"] },
-            { key = "playerDispelGlowCurse", label = L["Dispel_Curse"] },
-            { key = "playerDispelGlowDisease", label = L["Dispel_Disease"] },
-            { key = "playerDispelGlowPoison", label = L["Dispel_Poison"] },
-            { key = "playerDispelGlowBleed", label = L["Dispel_Bleed"] },
+            { key = "playerDispelGlowMagic", label = L["Dispel_Magic"], triState = true, crossTooltip = L["Tooltip_Dispel_Cross"]:format(L["Dispel_Magic"]) },
+            { key = "playerDispelGlowCurse", label = L["Dispel_Curse"], triState = true, crossTooltip = L["Tooltip_Dispel_Cross"]:format(L["Dispel_Curse"]) },
+            { key = "playerDispelGlowDisease", label = L["Dispel_Disease"], triState = true, crossTooltip = L["Tooltip_Dispel_Cross"]:format(L["Dispel_Disease"]) },
+            { key = "playerDispelGlowPoison", label = L["Dispel_Poison"], triState = true, crossTooltip = L["Tooltip_Dispel_Cross"]:format(L["Dispel_Poison"]) },
+            { key = "playerDispelGlowBleed", label = L["Dispel_Bleed"], triState = true, crossTooltip = L["Tooltip_Dispel_Cross"]:format(L["Dispel_Bleed"]) },
         }, 150, BBF.PlayerDispelGlowCaller)
         types:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -38)
         CreateTooltipTwo(types, L["Dispel_Glow_Types"], L["Tooltip_Dispel_Glow_Types"])
@@ -14314,6 +14362,14 @@ local function guiMisc()
     local fadeMicroMenu = CreateCheckbox("fadeMicroMenu", L["Fade_Micro_Menu"], contentFrame, nil, BBF.FadeMicroMenu)
     fadeMicroMenu:SetPoint("TOPLEFT", hideTooltip, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(fadeMicroMenu, L["Fade_Micro_Menu"], L["Tooltip_Fade_Micro_Menu_Desc"])
+    fadeMicroMenu:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            BetterBlizzFramesDB.fadeMicroMenuBagsTogether = not BetterBlizzFramesDB.fadeMicroMenuBagsTogether
+            if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
+                self:GetScript("OnEnter")(self)
+            end
+        end
+    end)
 
     local fadeMicroMenuExceptQueue = CreateCheckbox("fadeMicroMenuExceptQueue", L["Except_Queue_Eye"], fadeMicroMenu, nil, BBF.FadeMicroMenu)
     fadeMicroMenuExceptQueue:SetPoint("LEFT", fadeMicroMenu.text, "RIGHT", 0, 0)
@@ -14329,6 +14385,18 @@ local function guiMisc()
     local hideBagsBar = CreateCheckbox("hideBagsBar", L["Hide_Bags_Bar"], contentFrame, nil, BBF.HideFrames)
     hideBagsBar:SetPoint("TOPLEFT", fadeMicroMenu, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(hideBagsBar, L["Hide_Bags_Bar"], L["Tooltip_Hide_Bags_Bar_Desc"])
+
+    local fadeBagsBar = CreateCheckbox("fadeBagsBar", L["Fade_Bags_Bar"], contentFrame, nil, BBF.FadeBagsBar)
+    fadeBagsBar:SetPoint("LEFT", hideBagsBar.text, "RIGHT", 0, 0)
+    CreateTooltipTwo(fadeBagsBar, L["Fade_Bags_Bar"], L["Tooltip_Fade_Bags_Bar_Desc"])
+    fadeBagsBar:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            BetterBlizzFramesDB.fadeMicroMenuBagsTogether = not BetterBlizzFramesDB.fadeMicroMenuBagsTogether
+            if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
+                self:GetScript("OnEnter")(self)
+            end
+        end
+    end)
 
     local hideMinimap = CreateCheckbox("hideMinimap", L["Hide_Minimap"], contentFrame, nil, BBF.MinimapHider)
     hideMinimap:SetPoint("TOPLEFT", hideBagsBar, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
@@ -14550,7 +14618,7 @@ local function guiMisc()
         end
     end)
 
-    local lowerToTStrata = CreateCheckbox("lowerToTStrata", L["Lower_ToT_Strata"], contentFrame, nil, BBF.LowerToTStrata)
+    local lowerToTStrata = CreateCheckbox("lowerToTStrata", L["Lower_ToT_Strata"], contentFrame, nil, BBF.UpdateToTStrata)
     lowerToTStrata:SetPoint("TOPLEFT", normalizeGameMenu, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(lowerToTStrata, L["Lower_ToT_Strata"], L["Tooltip_Lower_ToT_Strata_Desc"])
 
@@ -14876,7 +14944,10 @@ local function guiMisc()
     alwaysHideStatusBarTexts:SetPoint("TOPLEFT", swapStatusBarTexts, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(alwaysHideStatusBarTexts, L["Always_Hide_Status_Bar_Texts"], L["Tooltip_Always_Hide_Status_Bar_Texts_Desc"])
 
-    local raiseTargetFrameLevel = CreateCheckbox("raiseTargetFrameLevel", L["Raise_TargetFrame_Layer"], contentFrame, nil, BBF.RaiseTargetFrameLevel)
+    local raiseTargetFrameLevel = CreateCheckbox("raiseTargetFrameLevel", L["Raise_TargetFrame_Layer"], contentFrame)
+    raiseTargetFrameLevel:HookScript("OnClick", function()
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
+    end)
     raiseTargetFrameLevel:SetPoint("TOPLEFT", alwaysHideStatusBarTexts, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(raiseTargetFrameLevel, L["Raise_TargetFrame_Layer"], L["Tooltip_Raise_TargetFrame_Layer_Desc"])
 

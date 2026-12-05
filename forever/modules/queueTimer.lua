@@ -227,6 +227,31 @@ function BBF.SBUncheck()
     end
 end
 
+local function GuardLeaveQueueButton()
+    local leaveButton = PVPReadyDialog.leaveButton
+    if leaveButton.bbLeaveGuard then return end
+    leaveButton.bbLeaveGuard = true
+    local guard = CreateFrame("Button", nil, leaveButton)
+    local timer
+    local function Rearm()
+        if timer then timer:Cancel() end
+        leaveButton:SetText(LEAVE_QUEUE)
+        guard:Show()
+    end
+    guard:SetAllPoints()
+    guard:SetFrameLevel(leaveButton:GetFrameLevel() + 2)
+    guard:SetScript("OnEnter", function() leaveButton:LockHighlight() end)
+    guard:SetScript("OnLeave", function() leaveButton:UnlockHighlight() end)
+    guard:SetScript("OnClick", function()
+        guard:Hide()
+        leaveButton:UnlockHighlight()
+        leaveButton:SetText(L["Leave_Queue_Confirm"])
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
+        timer = C_Timer.NewTimer(2.5, Rearm)
+    end)
+    PVPReadyDialog:HookScript("OnHide", Rearm)
+end
+
 function BBF.EnableQueueTimer()
     if BetterBlizzFramesDB.queueTimer then
         C_Timer.After(1, function()
@@ -244,6 +269,7 @@ function BBF.EnableQueueTimer()
                 StartUpdateFrame()
                 SetExpiresText(GetBattlefieldPortExpiration(bgId), PVPReadyDialog, true)
             end)
+            GuardLeaveQueueButton()
         end
 
         local frame = CreateFrame("Frame")
