@@ -78,24 +78,20 @@ local function UpdateInterruptIcon(frame)
         end
     end
 
+    local alpha = 1
     if notInterruptible ~= nil then
-        frame:SetAlphaFromBoolean(notInterruptible, 0, 1)
-    else
-        frame:SetAlpha(1)
+        alpha = C_CurveUtil.EvaluateColorValueFromBoolean(notInterruptible, 0, 1)
     end
 
     if playerKick then
-        local isOnCooldown = kickOnCooldown
-        if isOnCooldown then
-            frame.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
-        else
-            frame.cooldown:Clear()
-        end
+        local cd = C_Spell.GetSpellCooldownDuration(playerKick, true)
+        local ready = cd:IsZero()
+        frame.cooldown:SetCooldownFromDurationObject(cd)
 
-        if BetterBlizzFramesDB.castBarInterruptIconShowActiveOnly and isOnCooldown then
-            frame:Hide()
-            return
+        if BetterBlizzFramesDB.castBarInterruptIconShowActiveOnly then
+            alpha = C_CurveUtil.EvaluateColorValueFromBoolean(ready, alpha, 0)
         end
+        frame:SetAlpha(alpha)
 
         if shouldShow then
             frame:Show()
@@ -103,11 +99,11 @@ local function UpdateInterruptIcon(frame)
             BBF.UpdateInterruptIconRange(frame, playerKick, castBar.unit)
 
             if frame.border then
-                if isOnCooldown then
-                    frame.border:SetVertexColor(1, 0, 0)
-                else
-                    frame.border:SetVertexColor(0, 1, 0)
-                end
+                frame.border:SetVertexColor(
+                    C_CurveUtil.EvaluateColorValueFromBoolean(ready, 0, 1),
+                    C_CurveUtil.EvaluateColorValueFromBoolean(ready, 1, 0),
+                    0
+                )
             end
         else
             frame:Hide()
@@ -145,15 +141,12 @@ local function UpdateInterruptTracking()
     if not playerKick then
         playerKick = GetInterruptSpell()
     end
-    if playerKick then
-        if kickOnCooldown and not C_Spell.GetSpellCooldown(playerKick).isActive then
+    if playerKick and not UnitIsDeadOrGhost("player") then
+        local isActive = C_Spell.GetSpellCooldown(playerKick).isActive
+        if kickOnCooldown and not issecretvalue(isActive) and not isActive then
             kickOnCooldown = false
         end
-        if kickOnCooldown then
-            BBF.interruptTrackingIcon.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
-        else
-            BBF.interruptTrackingIcon.cooldown:Clear()
-        end
+        BBF.interruptTrackingIcon.cooldown:SetCooldownFromDurationObject(C_Spell.GetSpellCooldownDuration(playerKick, true))
         BBF.interruptReady = not kickOnCooldown
     else
         BBF.interruptReady = nil
@@ -178,7 +171,7 @@ cooldownFrame:SetScript("OnEvent", function(self, event, spellID, baseSpellID)
     if event == "SPELL_UPDATE_COOLDOWN" then
         if not playerKick or (spellID ~= playerKick and baseSpellID ~= playerKick) then return end
         local info = C_Spell.GetSpellCooldown(playerKick)
-        if info.isActive and not info.isOnGCD then
+        if not issecretvalue(info.isActive) and not issecretvalue(info.isOnGCD) and info.isActive and not info.isOnGCD then
             kickOnCooldown = true
         end
         UpdateInterruptTracking()
@@ -585,6 +578,46 @@ function BBF.TestKickPopup(enable)
     popup.fadeOut:Stop()
     popup:SetAlpha(1)
     popup:Show()
+end
+
+-- Kick not ready: a red copy of the fill, shown by the engine from the (maybe secret) cooldown.
+function BBF.UpdateKickRed(castBar, on, notInterruptible)
+    local red = castBar.kickRed
+    local cd = on and playerKick and C_Spell.GetSpellCooldownDuration(playerKick, true)
+    if not cd then
+        if red then
+            red:Hide()
+        end
+        return
+    end
+    if not red then
+        red = castBar:CreateTexture(nil, "ARTWORK", nil, 6)
+        red:SetAllPoints(castBar)
+        local mask = castBar:CreateMaskTexture()
+        mask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(castBar:GetStatusBarTexture())
+        red:AddMaskTexture(mask)
+        castBar.kickRed = red
+    end
+    if castBar.MaskTexture and not red.hasCastMask then
+        red:AddMaskTexture(castBar.MaskTexture)
+        red.hasCastMask = true
+    end
+    local fill = castBar:GetStatusBarTexture()
+    local atlas = fill:GetAtlas()
+    if atlas then
+        red:SetAtlas(atlas)
+    else
+        red:SetTexture(fill:GetTexture())
+    end
+    red:SetDesaturated(true)
+    red:SetVertexColor(unpack(BetterBlizzFramesDB.castBarNoInterruptColor or { 0.7, 0.7, 0.7, 1 }))
+    local alpha = 1
+    if notInterruptible ~= nil then
+        alpha = C_CurveUtil.EvaluateColorValueFromBoolean(notInterruptible, 0, 1)
+    end
+    red:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(cd:IsZero(), 0, alpha))
+    red:Show()
 end
 
 -- Kick soon: purple fill plus a tick where the interrupt comes back, shown

@@ -175,6 +175,7 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
     end
     self.kickSoon = kickNotReady and not self.stoppedCast
     self.kickSoonNotInterruptible = notInterruptible
+    self.kickRedOn = castBarRecolorInterrupt and isAttackable and not stoppedCast
 
     if not self.textureChangedNeedsColor then
         if stoppedCast then
@@ -186,17 +187,7 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
             if castBarTexture then
                 castBarTexture:SetDesaturated(true)
             end
-            if kickNotReady then
-                if colors.colorInterruptNotReady and notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.casting then
+            if self.casting then
                 if colors.colorStandard then
                     if notInterruptible ~= nil then
                         castBarTexture:SetVertexColorFromBoolean(
@@ -224,22 +215,10 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
                 else
                     self:SetStatusBarColor(unpack(colors.channel or {0.0, 1.0, 0.0, 1}))
                 end
+            elseif notInterruptible ~= nil and colors.colorStandard then
+                castBarTexture:SetVertexColorFromBoolean(notInterruptible, colors.colorUninterruptable, colors.colorStandard)
             else
                 self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-            end
-            self.changedBarColor = true
-        elseif kickNotReady then
-            if castBarTexture then
-                castBarTexture:SetDesaturated(true)
-            end
-            if notInterruptible ~= nil then
-                castBarTexture:SetVertexColorFromBoolean(
-                    notInterruptible,
-                    colors.colorDefaultUninterruptable,
-                    colors.colorInterruptNotReady
-                )
-            else
-                self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
             end
             self.changedBarColor = true
         elseif self.changedBarColor then
@@ -256,17 +235,7 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
             return
         end
         if colors.enabled then
-            if kickNotReady then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.casting then
+            if self.casting then
                 if notInterruptible ~= nil then
                     castBarTexture:SetVertexColorFromBoolean(
                         notInterruptible,
@@ -286,21 +255,13 @@ local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellI
                 else
                     self:SetStatusBarColor(unpack(colors.channel or {0.0, 1.0, 0.0, 1}))
                 end
+            elseif notInterruptible ~= nil then
+                castBarTexture:SetVertexColorFromBoolean(notInterruptible, colors.colorUninterruptable, colors.colorStandard)
             else
                 self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
             end
         else
-            if kickNotReady then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorDefaultUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.channeling then
+            if self.channeling then
                 if notInterruptible ~= nil then
                     castBarTexture:SetVertexColorFromBoolean(
                         notInterruptible,
@@ -327,6 +288,7 @@ end
 
 local function CastbarColorOnEvent(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
     CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
+    BBF.UpdateKickRed(self, self.kickRedOn, self.kickSoonNotInterruptible)
     BBF.UpdateKickSoon(self, self.kickSoon, self.kickSoonNotInterruptible)
     if not self.unitType then
         BBF.UpdateNonInterruptibleTexture(self)
@@ -383,10 +345,7 @@ local function CastbarFinishAnimColor(self)
     local unitToken = self.unit
     local color, uninterruptableColor
 
-    if castBarRecolorInterrupt and BBF.interruptReady == false and UnitCanAttack("player", unitToken) then
-        color = colors.colorInterruptNotReady
-        uninterruptableColor = colors.enabled and colors.colorUninterruptable or colors.colorDefaultUninterruptable
-    elseif self.isTradeskillCast and (colors.enabled or self.textureChangedNeedsColor) then
+    if self.isTradeskillCast and (colors.enabled or self.textureChangedNeedsColor) then
         color = colors.colorCrafting
         uninterruptableColor = colors.colorCrafting
     elseif colors.enabled then
