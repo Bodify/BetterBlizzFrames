@@ -64,18 +64,20 @@ local function NumericText(bar, value, maxValue)
     return string.format("%s / %s", valueText, FormatNumber(bar, maxValue))
 end
 
+local function EntryUnit(entry)
+    return entry.bar.unit or (entry.member and entry.member.unit)
+end
+
 local function PercentText(entry, value, maxValue)
-    if not issecretvalue(value) and not issecretvalue(maxValue) then
-        return math.ceil((value / maxValue) * 100) .. "%"
-    end
-    local bar = entry.bar
-    local percent
+    local unit = EntryUnit(entry)
     if entry.isMana then
-        percent = UnitPowerPercent(bar.unit, bar.powerType, false, CurveConstants.ScaleTo100)
-    else
-        percent = UnitHealthPercent(bar.unit, false, CurveConstants.ScaleTo100)
+        if UnitPowerPercent then
+            return string.format("%.0f%%", UnitPowerPercent(unit, entry.bar.powerType, false, CurveConstants.ScaleTo100))
+        end
+    elseif UnitHealthPercent then
+        return string.format("%.0f%%", UnitHealthPercent(unit, false, CurveConstants.ScaleTo100))
     end
-    return string.format("%.0f%%", percent)
+    return math.ceil((value / maxValue) * 100) .. "%"
 end
 
 local function ClearTexts(entry)
@@ -107,10 +109,6 @@ local function IsEntryEnabled(entry)
         return db.statusTextExtraMana and true or false
     end
     return db.statusTextExtraHealth and true or false
-end
-
-local function EntryUnit(entry)
-    return entry.bar.unit or (entry.member and entry.member.unit)
 end
 
 local function NativeShown(entry)
@@ -151,7 +149,15 @@ local function RestoreNative(entry)
     RestoreNativeString(saved, "right", entry.right)
 end
 
-local function OverrideNative(entry, fromBlizzard)
+local function EntryValues(entry, unit, live)
+    if live then
+        return UnitHealth(unit), UnitHealthMax(unit)
+    end
+    local _, maxValue = entry.bar:GetMinMaxValues()
+    return entry.bar:GetValue(), maxValue
+end
+
+local function OverrideNative(entry, fromBlizzard, live)
     if fromBlizzard or not entry.overridden then
         SaveNative(entry)
     else
@@ -173,12 +179,10 @@ local function OverrideNative(entry, fromBlizzard)
     end
     if not db.statusTextExtraPercent or not NativeShown(entry) then return end
 
-    local bar = entry.bar
     local unit = EntryUnit(entry)
     if not unit or not UnitExists(unit) or UnitIsDeadOrGhost(unit) then return end
 
-    local value = bar:GetValue()
-    local _, maxValue = bar:GetMinMaxValues()
+    local value, maxValue = EntryValues(entry, unit, live)
     local alpha = 1
     if issecretvalue(maxValue) then
         alpha = maxValue
@@ -197,9 +201,9 @@ local function OverrideNative(entry, fromBlizzard)
     entry.overridden = true
 end
 
-local function Render(entry)
+local function Render(entry, live)
     if entry.native then
-        OverrideNative(entry)
+        OverrideNative(entry, nil, live)
         return
     end
     if not IsEntryEnabled(entry) then
@@ -223,8 +227,7 @@ local function Render(entry)
         return
     end
 
-    local value = bar:GetValue()
-    local _, maxValue = bar:GetMinMaxValues()
+    local value, maxValue = EntryValues(entry, unit, live)
     local alpha = 1
     if issecretvalue(maxValue) then
         alpha = maxValue
@@ -548,6 +551,29 @@ local function HookParty(list)
     end
 end
 
+local function RenderLive(self)
+    Render(self.entry, true)
+end
+
+local function UpdatePartyHealth(list, enabled)
+    for _, entry in ipairs(list) do
+        if not entry.isMana then
+            local frame = entry.healthEvents
+            if enabled then
+                if not frame then
+                    frame = CreateFrame("Frame")
+                    frame.entry = entry
+                    frame:SetScript("OnEvent", RenderLive)
+                    entry.healthEvents = frame
+                end
+                frame:RegisterUnitEvent("UNIT_HEALTH", EntryUnit(entry))
+            elseif frame then
+                frame:UnregisterEvent("UNIT_HEALTH")
+            end
+        end
+    end
+end
+
 local function UpdateCVarWatcher(list, enabled)
     if enabled then
         if not cvarFrame then
@@ -578,6 +604,7 @@ function BBF.StatusBarTextExtra()
     if party then
         HookParty(list.party)
     end
+    UpdatePartyHealth(list.party, party and db.statusTextExtraHealth)
     UpdateCVarWatcher(list, tot or party)
 
     BBF.PlaceTotStatusTexts()
