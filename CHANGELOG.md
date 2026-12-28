@@ -30,6 +30,7 @@
 - Move UnitFrame Elements: "Statusbar Text" entries for Player, Target/Focus, Party and ToT with offset, size and inset sliders.
 - No Portrait: Pixel Border now has an aggro glow like everything else (Can be hidden with "Hide Combat Glow")
 - Big Debuffs: "Always Enabled" setting. Keeps Big Debuffs on even if MiniAuras is enabled.
+- Target/Focus Auras: "Mount" filter. Only shows mounts, only works on friendly units.
 ### Tweak
 - Hide Mana Feedback now also hides the mana cost prediction background.
 - Increase Aura Strata no longer affects Player and PRD auras. Use the new "Raise Strata" under Player Auras for those now.
