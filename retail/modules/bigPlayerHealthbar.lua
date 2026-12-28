@@ -181,11 +181,50 @@ function BBF.SetMirrorPlayerFrameTexture()
     frameTexture.changing = false
 end
 
+local SYMMETRIC_ALT_BARS = { "AlternatePowerBar", "MonkStaggerBar", "EvokerEbonMightBar", "DemonHunterSoulFragmentsBar" }
+
+function BBF.MaskSymmetricAltBar(mask)
+    mask:SetTexture(RETAIL_TEX .. "base\\Target-BigHealthbar-Alt-PM.png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    local art = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
+    mask:ClearAllPoints()
+    mask:SetAllPoints(art)
+end
+
+local function SymmetricSoulFragmentArt()
+    local bar = DemonHunterSoulFragmentsBar
+    local path = RETAIL_TEX .. "base\\DDH-" .. (bar.inVoidMetamorphosis and "CollapsingStar" or "VoidMeta")
+    for _, key in ipairs({ "Glow", "Ready", "Deplete" }) do
+        bar[key]:SetTexture(path .. "-" .. key .. "-Sym.png")
+        bar[key]:SetTexCoord(0, 1, 0, 1)
+    end
+end
+
+local function PlaceSymmetricAltBars()
+    if DemonHunterSoulFragmentsBar and not BBF.symmetricSoulFragmentsHooked then
+        BBF.symmetricSoulFragmentsHooked = true
+        hooksecurefunc(DemonHunterSoulFragmentsBar, "UpdateArt", SymmetricSoulFragmentArt)
+        DemonHunterSoulFragmentsBar.CollapsingStarBackground:AddMaskTexture(DemonHunterSoulFragmentsBar.PowerBarMask)
+        DemonHunterSoulFragmentsBar.CollapsingStarDepleteFin:AddMaskTexture(DemonHunterSoulFragmentsBar.PowerBarMask)
+        SymmetricSoulFragmentArt()
+    end
+    for _, name in ipairs(SYMMETRIC_ALT_BARS) do
+        local bar = _G[name]
+        if bar then
+            bar:SetSize(132, 8.5)
+            bar:ClearAllPoints()
+            bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 78, 19.5)
+            BBF.MaskSymmetricAltBar(bar.PowerBarMask)
+            BBF.FitSoulFragmentArt(bar)
+        end
+    end
+end
+
 function BBF.SetMirrorPlayerAltFrameTexture()
     local db = BetterBlizzFramesDB
     if not db.symmetricPlayerFrame then return end
     if db.classicFrames then return end
     if BBF.HasNoPortrait("player") then return end
+    BBF.RunAfterCombat(PlaceSymmetricAltBars)
     local altTex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
     local art = MirrorTargetArt()
     local path = BLIZZ_TEX .. "UI-HUD-UnitFrame-Target-PortraitOn" .. (db.hideUnitFrameShadow and "-NoShadow" or "")
@@ -217,7 +256,7 @@ function BBF.SetMirrorPlayerAltFrameTexture()
     altTex:SetTexture(path)
     altTex:SetTexCoord(0, 1, 0, 1)
     altTex:SetSize(192, 67)
-    altTex:SetPoint("CENTER", 0, -0.5)
+    altTex:SetPoint("CENTER")
 end
 
 function BBF.UpdatePlayerAltFrameArt()
@@ -294,9 +333,7 @@ function BBF.UpdatePlayerFrameFlash()
     if not BBF.hookedPlayerFrameFlash then
         BBF.hookedPlayerFrameFlash = true
         hooksecurefunc("PlayerFrame_ToPlayerArt", BBF.UpdatePlayerFrameFlash)
-        if PlayerFrame_UpdateStatusTextureVisuals then
-            hooksecurefunc("PlayerFrame_UpdateStatusTextureVisuals", UpdatePlayerStatusTexture)
-        end
+        hooksecurefunc("PlayerFrame_UpdateStatusTextureVisuals", UpdatePlayerStatusTexture)
     end
     UpdatePlayerStatusTexture()
     local db = BetterBlizzFramesDB
@@ -329,7 +366,7 @@ end
 
 local function DefaultBarLayout(hpContainer, healthBar, mask)
     local raise = BBF.PlayerBigRaise()
-    if not BBF.LevelOnTextArea(PlayerFrame) then
+    if not BBF.LevelOnStatusTexts(PlayerFrame) then
         BBF.ShiftRegionY(PlayerLevelText, raise)
     end
     BBF.ShiftRegionY(PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ReputationColor, raise)
@@ -469,7 +506,7 @@ local function RestoreBar()
         DefaultBarLayout(hpContainer, healthBar, mask)
         return
     end
-    if not BBF.LevelOnTextArea(PlayerFrame) then
+    if not BBF.LevelOnStatusTexts(PlayerFrame) then
         BBF.ShiftRegionY(PlayerLevelText, 0)
     end
     BBF.ShiftRegionY(PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ReputationColor, 0)
@@ -562,26 +599,55 @@ local function WatchAltPowerBar()
 end
 
 local vehicleExitListener
-function BBF.UnregisterPlayerFrameArtEvents()
-    if UnitInVehicle("player") then
-        PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
-        PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
+local vehicleEnterListener
+local function KeepClassBarInVehicle(bar)
+    if not UnitInVehicle("player") or PlayerVehicleHasComboPoints() or bar.hiddenByPersonalResourceDisplay then return end
+    local showBar = bar.resourceBarMixin.Setup(bar)
+    if bar.shouldShowBarFunc then
+        showBar = bar.shouldShowBarFunc(bar)
+    end
+    if not showBar then return end
+    bar.unit = "player"
+    bar:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+    bar:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+    bar:RegisterUnitEvent("UNIT_POWER_POINT_CHARGE", "player")
+    bar:HandleBarSetup()
+end
+
+local function HookClassBar()
+    local bar = PlayerFrame.classPowerBar
+    if not bar or bar.bbfVehicleHooked then return end
+    bar.bbfVehicleHooked = true
+    hooksecurefunc(bar, "Setup", KeepClassBarInVehicle)
+    KeepClassBarInVehicle(bar)
+end
+
+function BBF.KeepPlayerFrameArt()
+    PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
+    PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
+    if not vehicleEnterListener then
+        vehicleEnterListener = CreateFrame("Frame")
+        vehicleEnterListener:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
+        vehicleEnterListener:SetScript("OnEvent", HookClassBar)
+        hooksecurefunc("PlayerFrame_ToVehicleArt", BBF.KeepPlayerFrameArt)
+    end
+    if PlayerFrame.state == "vehicle" then
+        PlayerFrame:RegisterEvent("UNIT_EXITED_VEHICLE")
         if not vehicleExitListener then
             vehicleExitListener = CreateFrame("Frame")
             vehicleExitListener:SetScript("OnEvent", function(self)
                 self:UnregisterAllEvents()
-                BBF.UnregisterPlayerFrameArtEvents()
+                RunNextFrame(BBF.KeepPlayerFrameArt)
             end)
         end
         vehicleExitListener:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
         return
     end
-    if vehicleExitListener then
-        vehicleExitListener:UnregisterAllEvents()
-    end
-    PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
-    PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
     PlayerFrame:UnregisterEvent("UNIT_EXITED_VEHICLE")
+end
+
+function BBF.UnregisterPlayerFrameArtEvents()
+    BBF.KeepPlayerFrameArt()
     if AlternatePowerBar then
         AlternatePowerBar:UnregisterEvent("UNIT_DISPLAYPOWER")
         WatchAltPowerBar()

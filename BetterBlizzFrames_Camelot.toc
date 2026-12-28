@@ -19,15 +19,20 @@ shared\fontFallback.lua
 shared\tradeskillCasts.lua
 shared\lossOfControl.lua
 shared\races.lua
+shared\settingsSearch.lua
+shared\classIndicator.lua
 shared\timerFormatter.lua
 shared\actionBarTweaks.lua
+shared\cdManager.lua
 shared\buffDurationFont.lua
 shared\interruptRange.lua
 shared\snowfallKeypress.lua
+shared\fastLoot.lua
 shared\functions_classics.lua
 shared\functions_mainline.lua
 shared\ImportExport.lua
 shared\minimapTweaks.lua
+shared\classicMinimap.lua
 shared\smoothBars.lua
 shared\healthbarMirror.lua
 shared\healPredictionColor.lua
@@ -44,7 +49,7 @@ shared\skullIcon.lua
 shared\levelTweaks.lua
 
 forever\modules\retailTextures.lua
-shared\textArea.lua
+shared\statusTextLayout.lua
 forever\modules\camelotFrames.lua
 forever\modules\bronzeBuffs.lua
 forever\modules\legacyComboFrame.lua
@@ -55,7 +60,6 @@ shared\moveNames.lua
 shared\iconTweaks.lua
 shared\targetCombatSwords.lua
 forever\modules\hideFrames.lua
-forever\modules\classicMinimap.lua
 forever\modules\auras.lua
 forever\modules\absorb.lua
 forever\modules\combat.lua
@@ -77,7 +81,6 @@ forever\modules\druid\overcharges.lua
 forever\modules\combopoints\templates.lua
 forever\modules\combopoints\templates.xml
 forever\modules\combopoints\combopoints.lua
-forever\modules\cdManager.lua
 forever\modules\partyHighlight.lua
 forever\modules\healer.lua
 forever\modules\noPortrait.lua

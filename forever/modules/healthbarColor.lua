@@ -74,25 +74,22 @@ local npcColorScratch = {}
 
 local function GetBBPNameplateColor(unit)
     if not BetterBlizzPlatesDB or not BBP then return end
-    if not UnitIsEnemy(unit, "player") then return end
+    if not UnitIsEnemy(unit, "player") or not UnitCanAttack("player", unit) then return end
 
     local db = BetterBlizzPlatesDB
-    if not db.colorNPCEverywhere and not BBP.isInPvE then
+    if (not db.colorNPCEverywhere and not BBP.isInPvE) or BBP.isInPvP then
         return
     end
 
-    local lvl = UnitEffectiveLevel(unit)
-    local instanceLvl = BBP.npcInstanceLevel or UnitEffectiveLevel("player")
     local classification = UnitClassification(unit)
     local caster = UnitHasPowerType(unit, Enum.PowerType.Mana)
     local npcColor
 
     if classification == "elite" then
-        if lvl == instanceLvl + 1 or UnitIsLieutenant(unit) then
-            BBP.npcLieutenantLevel = lvl
-            npcColor = db.npcColorMiniboss
-        elseif lvl == -1 or lvl == instanceLvl + 2 or (BBP.npcLieutenantLevel and lvl == BBP.npcLieutenantLevel + 1) or UnitIsBossMob(unit) or UnitIsQuestBoss(unit) then
+        if UnitIsBossMob(unit) or UnitEffectiveLevel(unit) == -1 or UnitIsQuestBoss(unit) then
             npcColor = db.npcColorBoss
+        elseif UnitIsLieutenant(unit) then
+            npcColor = db.npcColorMiniboss
         elseif caster then
             npcColor = db.npcColorCaster
         else
@@ -1379,7 +1376,7 @@ local SYMMETRIC_NAME_BG_RAISE = 7.5
 local function SyncPlayerNameBgExt(rep)
     local ext = rep.bbfNameBgExt
     if not ext then return end
-    ext:SetVertexColor(rep:GetVertexColor())
+    ext:SetVertexColor(BBF.ReadColor(rep, true))
     ext:SetDesaturated(rep:IsDesaturated())
     ext:SetAlpha(rep:GetAlpha())
     ext:SetShown(rep.bbfNameBgSplit and rep:IsShown() or false)

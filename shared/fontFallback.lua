@@ -95,12 +95,12 @@ function BBF.SetNameFont(fontString, file, size, flags)
         return fontString:SetFont(file, size, flags)
     end
     size = math.floor(size * 100 + 0.5) / 100
+    local sx, sy = fontString:GetShadowOffset()
     local last = fontString.bbfNameFont
-    if last and last[1] == file and last[2] == size and last[3] == flags and fontString:GetFontObject() == last[4] then
+    if last and last[1] == file and last[2] == size and last[3] == flags and fontString:GetFontObject() == last[4] and last[5] == sx and last[6] == sy then
         return true
     end
     local sr, sg, sb, sa = fontString:GetShadowColor()
-    local sx, sy = fontString:GetShadowOffset()
     local shadow = sx .. "," .. sy .. "," .. sr .. "," .. sg .. "," .. sb .. "," .. sa
     local family = FindFamily(file, flags, size, shadow)
     if not family then
@@ -108,7 +108,10 @@ function BBF.SetNameFont(fontString, file, size, flags)
         family = CreateFamily(file, flags, size, shadow, sx, sy, sr, sg, sb, sa)
     end
     if fontString:GetFontObject() ~= family then
-        local r, g, b, a = fontString:GetTextColor()
+        local r, g, b, a = BBF.ReadColor(fontString)
+        if not r then
+            return fontString:SetFont(file, size, flags)
+        end
         local justifyH, justifyV = fontString:GetJustifyH(), fontString:GetJustifyV()
         fontString:SetFontObject(family)
         fontString:SetTextColor(r, g, b, a)
@@ -121,6 +124,45 @@ function BBF.SetNameFont(fontString, file, size, flags)
         last = {}
         fontString.bbfNameFont = last
     end
-    last[1], last[2], last[3], last[4] = file, size, flags, family
+    last[1], last[2], last[3], last[4], last[5], last[6] = file, size, flags, family, sx, sy
     return true
+end
+
+function BBF.FontFlags(flags)
+    if not BetterBlizzFramesDB.useSlugFonts then return flags end
+    if not flags or flags == "" or flags == "NONE" then return "SLUG" end
+    if flags:find("SLUG", 1, true) then return flags end
+    return flags .. ", SLUG"
+end
+
+local shadowDefaults = {
+    unitFrameFontShadow = true,
+    unitFrameValueFontShadow = false,
+    partyFrameFontShadow = true,
+    actionBarFontShadow = false,
+    actionBarCDFontShadow = true,
+    cdmFontShadow = true,
+    buffDurationFontShadow = true,
+}
+
+function BBF.SetFontShadow(fontString, key)
+    if not fontString then return end
+    local og = fontString.bbfOgShadow
+    if not og then
+        local sx, sy = fontString:GetShadowOffset()
+        local r, g, b, a = fontString:GetShadowColor()
+        og = { sx, sy, r, g, b, a }
+        fontString.bbfOgShadow = og
+    end
+    local shadow = key and BetterBlizzFramesDB[key]
+    if key and shadow == nil then shadow = shadowDefaults[key] end
+    if not key or shadow == shadowDefaults[key] or (shadow and (og[1] ~= 0 or og[2] ~= 0)) then
+        fontString:SetShadowOffset(og[1], og[2])
+        fontString:SetShadowColor(og[3], og[4], og[5], og[6])
+    elseif shadow then
+        fontString:SetShadowOffset(1, -1)
+        fontString:SetShadowColor(0, 0, 0, 1)
+    else
+        fontString:SetShadowOffset(0, 0)
+    end
 end

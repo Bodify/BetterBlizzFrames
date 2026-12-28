@@ -27,20 +27,25 @@ function BBF.PlaceClassicLevel(levelText)
         if text:sub(1, 1) == "1" then
             nudge = levelText == PlayerLevelText and -0.5 or -1
         end
-        if levelText ~= PlayerLevelText and text:sub(-1) == "1" then nudge = nudge - 0.5 end
+        if text:sub(-1) == "1" then nudge = nudge - 0.5 end
     end
     levelText:ClearAllPoints()
     local dx, dy = BBF.LevelTweakOffset(levelText == PlayerLevelText and "player" or "target")
     local x, y = place.x + dx, place.y + dy
     local ring = levelText.bbfClassicLevelRing
+    local skull = levelText.bbfClassicSkull
+    if skull then skull:ClearAllPoints() end
     if ring then
         ring:ClearAllPoints()
         ring:SetPoint("CENTER", place.relativeTo or ring:GetParent(), place.relativePoint or "CENTER", x + ring.bbfX, y + ring.bbfY)
         levelText:SetPoint("CENTER", ring, "CENTER", nudge - ring.bbfX, -ring.bbfY)
+        if skull then skull:SetPoint("CENTER", ring, "CENTER", skull.bbfX - ring.bbfX, skull.bbfY - ring.bbfY) end
     elseif place.relativeTo then
         levelText:SetPoint("CENTER", place.relativeTo, place.relativePoint, x + nudge, y)
+        if skull then skull:SetPoint("CENTER", place.relativeTo, place.relativePoint, x + skull.bbfX, y + skull.bbfY) end
     else
         levelText:SetPoint("CENTER", x + nudge, y)
+        if skull then skull:SetPoint("CENTER", levelText:GetParent(), "CENTER", x + skull.bbfX, y + skull.bbfY) end
     end
 end
 
@@ -341,7 +346,7 @@ local classicHealthHooked
 
 function BBF.MaskClassicPlayerHealth()
     if not BetterBlizzFramesDB.classicFrames or PlayerFrame.state == "vehicle" then return end
-    if not classicHealthHooked and PlayerFrame_UpdateHealthBarVisuals then
+    if not classicHealthHooked then
         classicHealthHooked = true
         hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", BBF.MaskClassicPlayerHealth)
     end
@@ -367,7 +372,7 @@ local classicManaHooked
 function BBF.SizeClassicPlayerMana()
     local db = BetterBlizzFramesDB
     if not db.classicFrames or PlayerFrame.state == "vehicle" then return end
-    if not classicManaHooked and PlayerFrame_UpdateManaBarVisuals then
+    if not classicManaHooked then
         classicManaHooked = true
         hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", BBF.SizeClassicPlayerMana)
     end
@@ -1601,24 +1606,17 @@ local function MakeClassicFrame(frame)
         UpdateArt()
         BBF.UnregisterPlayerFrameArtEvents()
 
+        BBF.classicTotemBorders = true
         hooksecurefunc(TotemFrame, "Update", function(self)
             for child in self.totemPool:EnumerateActive() do
-                child.Border:SetSize(39, 39)
-                child.Border:SetTexture("Interface\\CharacterFrame\\TotemBorder")
-                child.Border:ClearAllPoints()
-                child.Border:SetPoint("CENTER")
+                BBF.ClassicTotemBorder(child)
             end
         end)
 
         TotemFrame:SetScale(0.85)
-        hooksecurefunc(TotemFrame, "SetPoint", function(self)
-            if self.changing then return end
-            if classFrame and classFrame:IsShown() then return end
-            self.changing = true
-            local a, b, c, d, e = self:GetPoint()
-            self:ClearAllPoints()
-            self:SetPoint(a, b, c, d, e - 5)
-            self.changing = false
+        BBF.SetIconShift(TotemFrame, "player", "Totem", "classicFrames", function()
+            if classFrame and classFrame:IsShown() then return 0, 0 end
+            return 0, -5
         end)
 
         if db.classicFramesDesaturated or db.classColorFrameTexture then
@@ -1727,6 +1725,10 @@ local function AdjustAlternateBars()
     AlternatePowerBar.RightBorder:SetTexture("Interface\\CharacterFrame\\UI-CharacterFrame-GroupIndicator")
     AlternatePowerBar.RightBorder:SetTexCoord(0.125, 0, 1, 0)
     AlternatePowerBar.RightBorder:SetPoint("LEFT", AlternatePowerBar.Border, "RIGHT")
+
+    for _, border in ipairs({ AlternatePowerBar.Border, AlternatePowerBar.LeftBorder, AlternatePowerBar.RightBorder }) do
+        border.bbfDefaultShade = 0x8B / 255
+    end
 
     if BBF.AltManaTextureOn() then
         BBF.ApplyTextureChange("mana", AlternatePowerBar, nil, true, false, true)
@@ -1851,11 +1853,7 @@ local function AdjustAlternateBars()
         DemonHunterSoulFragmentsBar.RightBorder:SetTexCoord(0.125, 0, 1, 0)
         DemonHunterSoulFragmentsBar.RightBorder:SetPoint("LEFT", DemonHunterSoulFragmentsBar.Border, "RIGHT")
 
-        DemonHunterSoulFragmentsBar.CollapsingStarBackground:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Glow:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Ready:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Deplete:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.CollapsingStarDepleteFin:SetSize(altBarWidth, 12)
+        BBF.FitSoulFragmentArt(DemonHunterSoulFragmentsBar)
 
         if BetterBlizzFramesDB.changeUnitFrameManabarTexture then
             BBF.ApplyTextureChange("mana", DemonHunterSoulFragmentsBar, nil, true, false, true)
@@ -1882,7 +1880,8 @@ local function AdjustAlternateBars()
         local r, g, b = PlayerFrame.PlayerFrameContainer.FrameTexture:GetVertexColor()
         for _, frame in pairs(classicFrameColorTargets) do
             if frame then
-                frame:SetVertexColor(r, g, b)
+                local shade = frame.bbfDefaultShade or 1
+                frame:SetVertexColor(r * shade, g * shade, b * shade)
             end
         end
     end

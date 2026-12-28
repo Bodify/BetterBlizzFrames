@@ -194,10 +194,6 @@ local buttonList = {}
 local settingsPopups = {}
 local popupOwners = {}
 local settingsPopupsHooked
-local MAX_SEARCH_CHECKBOXES = 25
-local MAX_SEARCH_SLIDERS = 15
-local MAX_SEARCH_DROPDOWNS = 3
-local SEARCH_DROPDOWN_SCALE = 0.8
 
 local function GetSearchCategory(parent)
     local category, popupFrom
@@ -251,7 +247,7 @@ local function KeepPopupInSettings(popup, panel, strata, owner)
     popup:SetToplevel(true)
     popup:HookScript("OnShow", function(self)
         self:SetFrameStrata(strata)
-        self:Raise()
+        BBF.RaisePopup(self)
     end)
     popup:HookScript("OnHide", function()
         panel:SetAlpha(1)
@@ -528,6 +524,7 @@ local function CreateIconChangeWindow()
     window:SetSize(300, 180)
     window:SetPoint("CENTER")
     window:SetFrameStrata("FULLSCREEN_DIALOG")
+    BBF.TrackPopup(window)
     window:SetFrameLevel(550)
     window:SetMovable(true)
     window:EnableMouse(true)
@@ -639,6 +636,15 @@ local function SliderRightClick(slider, onRightClick, holder)
     end
     if not slider.SetPassThroughButtons then
         slider:HookScript("OnMouseDown", OnMouseDown)
+        return
+    end
+    if InCombatLockdown() then
+        local waiter = CreateFrame("Frame")
+        waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+        waiter:SetScript("OnEvent", function(self)
+            self:UnregisterAllEvents()
+            SliderRightClick(slider, onRightClick, holder)
+        end)
         return
     end
     slider:SetPassThroughButtons("RightButton")
@@ -815,6 +821,9 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
                 if element == "actionBarCDTextLowThreshold" or element == "actionBarCDTextHighThreshold" then
                     BetterBlizzFramesDB[element] = value
                     BBF.ActionBarCooldownTextColor()
+                elseif element == "interruptIconCDTextLowThreshold" or element == "interruptIconCDTextHighThreshold" or element == "interruptIconCDTextSize" then
+                    BetterBlizzFramesDB[element] = value
+                    BBF.UpdateInterruptIconTimers()
                 elseif element == "targetToTXPos" then
                     BetterBlizzFramesDB.targetToTXPos = value
                     if not BBF.checkCombatAndWarn() then
@@ -1072,6 +1081,9 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
                 elseif element == "compactedAuraSize" then
                     BetterBlizzFramesDB.compactedAuraSize = value
                     BBF.RefreshAllAuraFrames()
+                elseif element == "classIndicatorScale" or element == "classIndicatorXPos" or element == "classIndicatorYPos" then
+                    BetterBlizzFramesDB[element] = value
+                    BBF.ClassIndicatorCaller()
                 elseif element == "racialIndicatorScale" then
                     BetterBlizzFramesDB.racialIndicatorScale = value
                     BBF.RacialIndicatorCaller()
@@ -1262,8 +1274,7 @@ end
 
 local function notWorking(element, re)
     --element:Disable()
-    local hasOnClick = pcall(function() return element:GetScript("OnClick") end)
-    if hasOnClick then
+    if element:HasScript("OnClick") then
         element:SetScript("OnClick", function() end)
     end
     element:SetScript("OnMouseDown", function() end)
@@ -1524,6 +1535,9 @@ local function CreateImportExportUI(parent, title, dataTable, posX, posY, tableN
         if errorMessage then
             BBF.Print(string.format(L["Print_Error_Importing"], title) .. " " .. tostring(errorMessage))
         else
+            if tableName == "fullProfile" then
+                BBF.MigrateClassicIndicators(profileData)
+            end
             if keepOldCheckbox and keepOldCheckbox:GetChecked() then
                 -- Perform a deep merge if "Keep Old" is checked
                 BBF.DeepMergeTables(dataTable, profileData)
@@ -1693,6 +1707,7 @@ do
         f:SetSize(240, 340)
         f:SetPoint("CENTER")
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f.title = f:CreateFontString(nil, "OVERLAY")
         f.title:SetFontObject("GameFontHighlight")
@@ -1854,7 +1869,7 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
     dropdown:SetWidth(width or 120)
     dropdown.options = options
 
-    local function ToggleOption(option)
+    function dropdown:ToggleOption(option)
         if option.checkbox then
             option.checkbox:SetChecked(BetterBlizzFramesDB[option.key] and true or false)
             option.checkbox:Click()
@@ -1867,6 +1882,25 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
         if onChange then
             onChange(option.key, BetterBlizzFramesDB[option.key])
         end
+    end
+
+    function dropdown:OpenOptionColor(option, onPicked)
+        local c = BetterBlizzFramesDB[option.colorKey]
+        local r, g, b = c[1], c[2], c[3]
+        local function Apply(nr, ng, nb)
+            BetterBlizzFramesDB[option.colorKey] = { nr, ng, nb }
+            if onChange then
+                onChange(option.colorKey, BetterBlizzFramesDB[option.colorKey])
+            end
+            if onPicked then
+                onPicked()
+            end
+        end
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = r, g = g, b = b,
+            swatchFunc = function() Apply(ColorPickerFrame:GetColorRGB()) end,
+            cancelFunc = function() Apply(r, g, b) end,
+        })
     end
 
     local function AddCheckbox(rootDescription, option)
@@ -1883,14 +1917,43 @@ local function CreateMultiSelectDropdown(label, parent, options, width, onChange
                     end
                     return
                 end
-                ToggleOption(option)
+                dropdown:ToggleOption(option)
             end)
+        if dropdown.flashOption == option then
+            BBF.FlashMenuOption(checkbox)
+        end
         if option.onRightClick then
             checkbox:AddInitializer(function(button)
                 button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             end)
             checkbox:AddResetter(function(button)
                 button:RegisterForClicks("LeftButtonUp")
+            end)
+        end
+        if option.colorKey then
+            checkbox:AddInitializer(function(button)
+                local c = BetterBlizzFramesDB[option.colorKey]
+                local edge = button:AttachTexture()
+                edge:SetDrawLayer("ARTWORK", 5)
+                edge:SetColorTexture(1, 1, 1)
+                edge:SetSize(14, 14)
+                edge:SetPoint("RIGHT", -1, 0)
+                local inner = button:AttachTexture()
+                inner:SetDrawLayer("ARTWORK", 6)
+                inner:SetColorTexture(0, 0, 0)
+                inner:SetSize(12, 12)
+                inner:SetPoint("CENTER", edge)
+                local fill = button:AttachTexture()
+                fill:SetDrawLayer("ARTWORK", 7)
+                fill:SetColorTexture(c[1], c[2], c[3])
+                fill:SetSize(10, 10)
+                fill:SetPoint("CENTER", edge)
+                local hit = MenuTemplates.AttachBasicButton(button, 16, 16)
+                hit:SetPoint("CENTER", edge)
+                hit:SetScript("OnClick", function()
+                    dropdown:CloseMenu()
+                    dropdown:OpenOptionColor(option)
+                end)
             end)
         end
         if option.enabled then
@@ -2267,6 +2330,36 @@ BBF["auraWhitelist"] = addOrUpdateEntry
 
 
 
+local function UpdateOnlyMineBadge(box, on)
+    if not box.onlyMineBadge then
+        if not on then return end
+        local badge = box:CreateTexture(nil, "OVERLAY", nil, 7)
+        badge:SetAtlas("UI-HUD-UnitFrame-Player-Group-FriendOnlineIcon")
+        badge:SetSize(11, 11)
+        badge:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 1, 1)
+        box.onlyMineBadge = badge
+    end
+    box.onlyMineBadge:SetShown(on and true or false)
+    if GameTooltip:IsOwned(box) then box:GetScript("OnEnter")(box) end
+end
+
+local function HookOnlyMineCheck(box, hint)
+    box:HookScript("OnEnter", function(self)
+        if not (self.onlyMineBadge and self.onlyMineBadge:IsShown()) then return end
+        for i = 1, GameTooltip:NumLines() do
+            local line = _G["GameTooltipTextLeft" .. i]
+            local text = line:GetText()
+            local _, e
+            if text then _, e = text:find(hint, 1, true) end
+            if e then
+                line:SetText(text:sub(1, e) .. " |A:ParagonReputation_Checkmark:15:15|a" .. text:sub(e + 1))
+                GameTooltip:Show()
+                return
+            end
+        end
+    end)
+end
+
 local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes, colorText, width, pos)
     -- Create the scroll frame
     local scrollFrame = CreateFrame("ScrollFrame", nil, subPanel, "UIPanelScrollFrameTemplate")
@@ -2416,6 +2509,10 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                 checkBoxI:SetPoint("RIGHT", button.checkBoxP, "LEFT", 4, 0)
                 checkBoxI:SetScript("OnClick", function(self)
                     button.npcData.important = self:GetChecked() and true or nil
+                    if not button.npcData.important then
+                        button.npcData.onlyImportantMine = nil
+                        UpdateOnlyMineBadge(self, false)
+                    end
                     BBF.RefreshAllAuraFrames()
                     SetImportantBoxColor(button.npcData.color[1], button.npcData.color[2], button.npcData.color[3], button.npcData.color[4])
                     SetTextColor(button.npcData.color[1], button.npcData.color[2], button.npcData.color[3], button.npcData.color[4])
@@ -2426,9 +2523,11 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                 checkBoxI.texture:SetDesaturated(true)
                 checkBoxI.texture:SetPoint("CENTER", checkBoxI, "CENTER", -0.5, 0.5)
                 button.checkBoxI = checkBoxI
-                CreateTooltipTwo(checkBoxI, L["Important_Glow"] .. " |A:importantavailablequesticon:22:22|a", L["Tooltip_Important_Glow_Whitelist_Desc"], L["Tooltip_Important_Extra"], "ANCHOR_TOPRIGHT")
+                CreateTooltipTwo(checkBoxI, L["Important_Glow"] .. " |A:importantavailablequesticon:22:22|a", L["Tooltip_Important_Glow_Whitelist_Desc"], L["Tooltip_Important_Extra"] .. "\n\n" .. L["Tooltip_Only_Glow_Mine"], "ANCHOR_TOPRIGHT")
+                HookOnlyMineCheck(checkBoxI, L["Tooltip_Only_Glow_Mine"])
             end
             button.checkBoxI:SetChecked(button.npcData.important)
+            UpdateOnlyMineBadge(button.checkBoxI, button.npcData.important and button.npcData.onlyImportantMine)
     
             -- Color picker logic
             local function OpenColorPicker(isAll)
@@ -2516,8 +2615,20 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                 updateRowPreview()
             end
 
-            button.checkBoxI:SetScript("OnMouseDown", function(self, button)
-                if button ~= "RightButton" then return end
+            button.checkBoxI:SetScript("OnMouseDown", function(self, mouseButton)
+                if mouseButton ~= "RightButton" then return end
+                if IsShiftKeyDown() then
+                    if self:GetChecked() then
+                        button.npcData.onlyImportantMine = (not button.npcData.onlyImportantMine) or nil
+                    else
+                        self:SetChecked(true)
+                        self:GetScript("OnClick")(self)
+                        button.npcData.onlyImportantMine = true
+                    end
+                    UpdateOnlyMineBadge(self, button.npcData.onlyImportantMine)
+                    BBF.RefreshAllAuraFrames()
+                    return
+                end
                 local isAll = IsControlKeyDown() and IsAltKeyDown()
                 OpenColorPicker(isAll)
             end)
@@ -2539,6 +2650,10 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                 checkBoxE:SetPoint("RIGHT", button.checkBoxC, "LEFT", 3, 0)
                 checkBoxE:SetScript("OnClick", function(self)
                     button.npcData.enlarged = self:GetChecked() and true or nil
+                    if not button.npcData.enlarged then
+                        button.npcData.onlyEnlargeMine = nil
+                        UpdateOnlyMineBadge(self, false)
+                    end
                     button.checkBoxC:SetChecked(false)
                     button.npcData.compacted = false
                     BBF.RefreshAllAuraFrames()
@@ -2547,12 +2662,28 @@ local function CreateList(subPanel, listName, listData, refreshFunc, extraBoxes,
                     button.npcData.compacted = self:GetChecked() and true or nil
                     button.checkBoxE:SetChecked(false)
                     button.npcData.enlarged = false
+                    button.npcData.onlyEnlargeMine = nil
+                    UpdateOnlyMineBadge(button.checkBoxE, false)
                     BBF.RefreshAllAuraFrames()
                 end)
-                CreateTooltipTwo(checkBoxE, L["Enlarged_Aura_Icon"] .. " |A:ui-hud-minimap-zoom-in:22:22|a", L["Tooltip_Enlarged_Aura"], L["Tooltip_Check_Frames_Below"], "ANCHOR_TOPRIGHT")
+                CreateTooltipTwo(checkBoxE, L["Enlarged_Aura_Icon"] .. " |A:ui-hud-minimap-zoom-in:22:22|a", L["Tooltip_Enlarged_Aura"], L["Tooltip_Check_Frames_Below"] .. "\n\n" .. L["Tooltip_Only_Enlarge_Mine"], "ANCHOR_TOPRIGHT")
+                HookOnlyMineCheck(checkBoxE, L["Tooltip_Only_Enlarge_Mine"])
+                checkBoxE:SetScript("OnMouseDown", function(self, mouseButton)
+                    if mouseButton ~= "RightButton" or not IsShiftKeyDown() then return end
+                    if self:GetChecked() then
+                        button.npcData.onlyEnlargeMine = (not button.npcData.onlyEnlargeMine) or nil
+                    else
+                        self:SetChecked(true)
+                        self:GetScript("OnClick")(self)
+                        button.npcData.onlyEnlargeMine = true
+                    end
+                    UpdateOnlyMineBadge(self, button.npcData.onlyEnlargeMine)
+                    BBF.RefreshAllAuraFrames()
+                end)
                 button.checkBoxE = checkBoxE
             end
             button.checkBoxE:SetChecked(button.npcData.enlarged)
+            UpdateOnlyMineBadge(button.checkBoxE, button.npcData.enlarged and button.npcData.onlyEnlargeMine)
     
             -- CheckBox for "Only Mine"
             if not button.checkBoxOnlyMine then
@@ -3050,453 +3181,43 @@ local function CreateTitle(parent)
 end
 
 local function CreateSearchFrame()
-    local searchFrame = CreateFrame("Frame", "BBFSearchFrame", UIParent)
-    searchFrame:SetSize(680, 610)
-    searchFrame:SetPoint("CENTER", UIParent, "CENTER")
-    searchFrame:SetFrameStrata("HIGH")
-    searchFrame:Hide()
-
-    local wipText = searchFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    wipText:SetPoint("BOTTOM", searchFrame, "BOTTOM", -10, 10)
-    wipText:SetText(L["Search_WIP"])
-
-    CreateTitle(searchFrame)
-
-    local bgImg = searchFrame:CreateTexture(nil, "BACKGROUND")
-    bgImg:SetAtlas("professions-recipe-background")
-    bgImg:SetPoint("CENTER", searchFrame, "CENTER", -8, 4)
-    bgImg:SetSize(680, 610)
-    bgImg:SetAlpha(0.4)
-    bgImg:SetVertexColor(0, 0, 0)
-
-    local settingsText = searchFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    settingsText:SetPoint("TOPLEFT", searchFrame, "TOPLEFT", 20, 0)
-    settingsText:SetText(L["Search_Results"])
-
-    local cappedText = searchFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    cappedText:SetPoint("LEFT", settingsText, "RIGHT", 6, 0)
-    cappedText:Hide()
-
-    searchFrame:HookScript("OnHide", function()
-        for popup, panel in pairs(settingsPopups) do
-            if not panel:IsShown() then
-                popup:Hide()
+    BBF.CreateSettingsSearch({
+        checkBoxes = checkBoxList,
+        sliders = sliderList,
+        dropdowns = dropdownList,
+        buttons = buttonList,
+        checkboxByOption = checkboxByOption,
+        popupOwners = popupOwners,
+        settingsPopups = settingsPopups,
+        createTitle = CreateTitle,
+        createTooltip = CreateTooltipTwo,
+        font = fontMedium,
+        checkboxSize = 24,
+        setTooltip = function(widget, original, title, main, sub, cvarName)
+            CreateTooltipTwo(widget, title, main, sub, nil, cvarName, SearchCategoryOf(original))
+        end,
+        setupDropdown = function(result, dropdown, label)
+            result:SetDefaultText(label)
+            result:SetSelectionText(dropdown.selectionText)
+            result:SetupMenu(dropdown.menuGenerator)
+        end,
+        isOptionOn = function(_, option)
+            local value = BetterBlizzFramesDB[option.key]
+            if option.triState then return value == true end
+            return value
+        end,
+        isOptionEnabled = function(option)
+            return not option.enabled or option.enabled()
+        end,
+        optionTooltip = function(option)
+            if option.triState and BetterBlizzFramesDB[option.key] == "exclude" then
+                return option.crossTooltip
             end
-        end
-    end)
-
-    -- Icon next to the title
-    local searchIcon = searchFrame:CreateTexture(nil, "ARTWORK")
-    searchIcon:SetAtlas("communities-icon-searchmagnifyingglass")
-    searchIcon:SetSize(28, 28)
-    searchIcon:SetPoint("RIGHT", settingsText, "LEFT", -3, -1)
-
-    -- Reference the existing SettingsPanel.SearchBox to copy properties
-    local referenceBox = SettingsPanel.SearchBox
-
-    -- Create the search input field on top of SettingsPanel.SearchBox
-    local searchBox = CreateFrame("EditBox", nil, SettingsPanel, "InputBoxTemplate")
-    searchBox:SetSize(referenceBox:GetWidth() + 1, referenceBox:GetHeight() + 1)
-    searchBox:SetPoint("CENTER", referenceBox, "CENTER")
-    searchBox:SetFrameStrata("HIGH")
-    searchBox:SetAutoFocus(false)
-    searchBox.Left:Hide()
-    searchBox.Right:Hide()
-    searchBox.Middle:Hide()
-    searchBox:SetFontObject(referenceBox:GetFontObject())
-    searchBox:SetTextInsets(16, 8, 0, 0)
-    searchBox:Hide()
-    searchBox:SetScript("OnEnterPressed", function(self)
-        self:ClearFocus()
-    end)
-    CreateTooltipTwo(searchBox, L["Search"] .. " |A:shop-games-magnifyingglass:17:17|a", L["Tooltip_Search_Desc"], nil, "TOP")
-
-    local resultsList = CreateFrame("Frame", nil, searchFrame)
-    resultsList:SetSize(640, 500)
-    resultsList:SetPoint("TOP", settingsText, "BOTTOM", 0, -10)
-
-    local checkboxPool = {}
-    local sliderPool = {}
-    local dropdownPool = {}
-    local buttonPool = {}
-
-    local function UpdateSearchDropdownStates()
-        for _, resultDropdown in ipairs(dropdownPool) do
-            if resultDropdown:IsShown() then
-                local parentKey = resultDropdown.parentKey
-                local enabled = not parentKey or BetterBlizzFramesDB[parentKey] and true or false
-                resultDropdown:SetEnabled(enabled)
-                resultDropdown:SetAlpha(enabled and 1 or 0.5)
-            end
-        end
-    end
-
-    local function SearchElements(query)
-        for _, child in ipairs({resultsList:GetChildren()}) do
-            child:Hide()
-        end
-        cappedText:Hide()
-
-        if query == "" then
-            return
-        end
-
-        -- Convert the query into lowercase and split it into individual words
-        query = string.lower(query)
-        local queryWords = { strsplit(" ", query) }
-
-        local checkboxCount = 0
-        local sliderCount = 0
-        local checkboxMatches = 0
-        local sliderMatches = 0
-        local dropdownCount = 0
-        local dropdownMatches = 0
-        local yOffsetCheckbox = -20  -- Starting position for the first checkbox
-        local yOffsetSlider = -20    -- Starting position for the first slider
-
-        -- Helper function to check if all query words are in the label
-        local function matchesQuery(label)
-            label = string.lower(label)
-            for _, queryWord in ipairs(queryWords) do
-                if not string.find(label, queryWord, 1, true) then
-                    return false
-                end
-            end
-            return true
-        end
-
-        local function copyTooltip(searchCheckbox, original, label)
-            if original.tooltipMainText then
-                CreateTooltipTwo(searchCheckbox, original.tooltipTitle, original.tooltipMainText, original.tooltipSubText, nil, original.tooltipCVarName, SearchCategoryOf(original))
-            elseif original.tooltipTitle then
-                CreateTooltipTwo(searchCheckbox, original.tooltipTitle, nil, nil, nil, nil, SearchCategoryOf(original))
-            else
-                CreateTooltipTwo(searchCheckbox, label, nil, nil, nil, nil, SearchCategoryOf(original))
-            end
-        end
-
-        local function restoreSearchPoints(popup)
-            local points = popup.bbfSearchPoints
-            if points then
-                popup.bbfSearchPoints = nil
-                popup:ClearAllPoints()
-                for _, point in ipairs(points) do
-                    popup:SetPoint(unpack(point))
-                end
-            end
-        end
-
-        local function applyRightClickScript(searchCheckbox, originalCheckbox, label)
-            local handlers = originalCheckbox.bbfMouseDownHandlers
-            if not handlers and originalCheckbox.GetScript then
-                local originalScript = originalCheckbox:GetScript("OnMouseDown")
-                handlers = originalScript and { originalScript }
-            end
-            if handlers and #handlers > 0 then
-                searchCheckbox:SetScript("OnMouseDown", function(self, button)
-                    if button == "RightButton" then
-                        local wasShown = {}
-                        for _, child in ipairs({ UIParent:GetChildren() }) do
-                            if not child:IsForbidden() and child:IsShown() then
-                                wasShown[child] = true
-                            end
-                        end
-                        for _, handler in ipairs(handlers) do
-                            handler(originalCheckbox, button)
-                        end
-                        for _, child in ipairs({ UIParent:GetChildren() }) do
-                            if not child:IsForbidden() and child:IsShown() and not wasShown[child] then
-                                local _, relativeTo = child:GetPoint(1)
-                                if relativeTo and not relativeTo:IsVisible() then
-                                    local points = {}
-                                    for i = 1, child:GetNumPoints() do
-                                        points[i] = { child:GetPoint(i) }
-                                    end
-                                    child.bbfSearchPoints = points
-                                    child:ClearAllPoints()
-                                    child:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -6)
-                                    child:SetClampedToScreen(true)
-                                    if not child.bbfSearchHooked then
-                                        child.bbfSearchHooked = true
-                                        child:HookScript("OnHide", restoreSearchPoints)
-                                    end
-                                end
-                            end
-                        end
-                        self:SetChecked(originalCheckbox:GetChecked())
-                        copyTooltip(self, originalCheckbox, label)
-                        UpdateSearchDropdownStates()
-                        local owner = GameTooltip:IsShown() and GameTooltip:GetOwner()
-                        if owner == self or owner == originalCheckbox then
-                            self:GetScript("OnEnter")(self)
-                        end
-                    end
-                end)
-            else
-                searchCheckbox:SetScript("OnMouseDown", nil)
-            end
-        end
-
-        local buttonCount = 0
-        for _, data in ipairs(buttonList) do
-            local button = data.button
-            if matchesQuery(data.label .. " " .. (button.tooltipTitle or "")) then
-                buttonCount = buttonCount + 1
-                local resultButton = buttonPool[buttonCount]
-                if not resultButton then
-                    resultButton = CreateFrame("Button", nil, resultsList, "UIPanelButtonTemplate")
-                    buttonPool[buttonCount] = resultButton
-                end
-                resultButton:ClearAllPoints()
-                resultButton:SetPoint("TOPLEFT", searchIcon, "TOPLEFT", 31, yOffsetCheckbox - 1)
-                resultButton:SetText(data.label)
-                resultButton:SetWidth(button:GetWidth())
-                resultButton:SetScript("OnClick", function()
-                    button:GetScript("OnClick")(button)
-                end)
-                CreateTooltipTwo(resultButton, data.label, button.tooltipTitle, nil, nil, nil, SearchCategoryOf(button))
-                resultButton:Show()
-                yOffsetCheckbox = yOffsetCheckbox - 26
-            end
-        end
-
-        for _, data in ipairs(dropdownList) do
-            local dropdown = data.dropdown
-            local base = data.label .. " " .. (dropdown.tooltipTitle or "")
-            local texts = { base .. " " .. (dropdown.tooltipMainText or "") }
-            for _, option in ipairs(data.options) do
-                texts[#texts + 1] = base .. " " .. (option.label or "") .. " " .. (option.tooltipTitle or "") .. " " .. (option.tooltip or "")
-            end
-            for _, term in ipairs(dropdown.searchExtraTerms or {}) do
-                texts[#texts + 1] = base .. " " .. term
-            end
-            local isMatch = false
-            for _, text in ipairs(texts) do
-                if matchesQuery(text) then
-                    isMatch = true
-                    break
-                end
-            end
-            if isMatch then
-                dropdownMatches = dropdownMatches + 1
-            end
-            if isMatch and dropdownCount < MAX_SEARCH_DROPDOWNS then
-                dropdownCount = dropdownCount + 1
-                local resultDropdown = dropdownPool[dropdownCount]
-                if not resultDropdown then
-                    resultDropdown = CreateFrame("DropdownButton", nil, resultsList, "WowStyle1DropdownTemplate")
-                    resultDropdown:SetWidth(180)
-                    resultDropdown:SetScale(SEARCH_DROPDOWN_SCALE)
-                    dropdownPool[dropdownCount] = resultDropdown
-                end
-                resultDropdown:ClearAllPoints()
-                resultDropdown:SetPoint("TOPLEFT", searchIcon, "TOPLEFT", 31 / SEARCH_DROPDOWN_SCALE, (yOffsetCheckbox - 1) / SEARCH_DROPDOWN_SCALE)
-                resultDropdown.parentKey = dropdown.searchParentKey
-                resultDropdown:SetDefaultText(data.label)
-                resultDropdown:SetSelectionText(dropdown.selectionText)
-                resultDropdown:SetupMenu(dropdown.menuGenerator)
-                CreateTooltipTwo(resultDropdown, dropdown.tooltipTitle or data.label, dropdown.tooltipMainText, nil, nil, nil, SearchCategoryOf(dropdown))
-                resultDropdown:Show()
-                yOffsetCheckbox = yOffsetCheckbox - 26
-            end
-        end
-        local checkboxCap = MAX_SEARCH_CHECKBOXES - math.ceil((dropdownCount + buttonCount) * 26 / 21)
-
-        -- Search through checkboxes
-        for _, data in ipairs(checkBoxList) do
-            -- Prepare the label and tooltip text
-            local label = string.lower(data.label or "")
-            local tooltipTitle = string.lower(data.checkbox.tooltipTitle or "")
-            local tooltipMainText = string.lower(data.checkbox.tooltipMainText or "")
-            local tooltipSubText = string.lower(data.checkbox.tooltipSubText or "")
-            local tooltipCVarName = string.lower(data.checkbox.tooltipCVarName or "")
-
-            -- Check if all query words are found in any of the searchable fields
-            local isMatch = matchesQuery(label) or matchesQuery(tooltipTitle) or matchesQuery(tooltipMainText) or matchesQuery(tooltipSubText) or matchesQuery(tooltipCVarName)
-            if not isMatch then
-                for _, term in ipairs(data.checkbox.searchExtraTerms or {}) do
-                    if matchesQuery(label .. " " .. term) then
-                        isMatch = true
-                        break
-                    end
-                end
-            end
-            if isMatch then
-                checkboxMatches = checkboxMatches + 1
-            end
-            if isMatch and checkboxCount < checkboxCap then
-                checkboxCount = checkboxCount + 1
-
-                -- Re-use or create a new checkbox from the pool
-                local resultCheckBox = checkboxPool[checkboxCount]
-                if not resultCheckBox then
-                    resultCheckBox = CreateFrame("CheckButton", nil, resultsList, "InterfaceOptionsCheckButtonTemplate")
-                    resultCheckBox:SetSize(24, 24)
-                    resultCheckBox.Text:SetFont(fontMedium, 12)
-                    checkboxPool[checkboxCount] = resultCheckBox
-                end
-
-                -- Update checkbox properties and position
-                resultCheckBox:ClearAllPoints()
-                resultCheckBox:SetPoint("TOPLEFT", searchIcon, "TOPLEFT", 27, yOffsetCheckbox)
-                resultCheckBox.Text:SetText(data.label)
-                if not data.label or data.label == "" then
-                    resultCheckBox.Text:SetText(data.checkbox.tooltipTitle)
-                end
-                resultCheckBox:SetChecked(data.checkbox:GetChecked())
-
-                -- Link the result checkbox to the main checkbox
-                resultCheckBox:SetScript("OnClick", function()
-                    data.checkbox:Click()
-                    UpdateSearchDropdownStates()
-                end)
-
-                applyRightClickScript(resultCheckBox, data.checkbox, data.label)
-
-                copyTooltip(resultCheckBox, data.checkbox, data.label)
-
-                resultCheckBox:Show()
-
-                -- Move down for the next checkbox
-                yOffsetCheckbox = yOffsetCheckbox - 21
-            end
-        end
-
-        -- Search through sliders
-        for _, data in ipairs(sliderList) do
-            -- Prepare the label and tooltip text
-            local label = string.lower(data.label or "")
-            local tooltipTitle = string.lower(data.slider.tooltipTitle or "")
-            local tooltipMainText = string.lower(data.slider.tooltipMainText or "")
-            local tooltipSubText = string.lower(data.slider.tooltipSubText or "")
-            local tooltipCVarName = string.lower(data.slider.tooltipCVarName or "")
-
-            -- Check if all query words are found in any of the searchable fields
-            local isMatch = matchesQuery(label) or matchesQuery(tooltipTitle) or matchesQuery(tooltipMainText) or matchesQuery(tooltipSubText) or matchesQuery(tooltipCVarName)
-            if isMatch then
-                sliderMatches = sliderMatches + 1
-            end
-            if isMatch and sliderCount < MAX_SEARCH_SLIDERS then
-                sliderCount = sliderCount + 1
-
-                -- Re-use or create a new slider from the slider pool
-                local resultSlider = sliderPool[sliderCount]
-                if not resultSlider then
-                    resultSlider = CreateFrame("Slider", nil, resultsList, "OptionsSliderTemplate")
-                    resultSlider:SetOrientation('HORIZONTAL')
-                    resultSlider:SetObeyStepOnDrag(true)
-                    resultSlider.Text = resultSlider:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    resultSlider.Text:SetTextColor(1, 0.81, 0, 1)
-                    resultSlider.Text:SetPoint("TOP", resultSlider, "BOTTOM", 0, -1)
-                    resultSlider.Low:SetText(" ")
-                    resultSlider.High:SetText(" ")
-                    sliderPool[sliderCount] = resultSlider
-                end
-
-                -- Format the slider text value
-                local function formatSliderValue(value)
-                    return value % 1 == 0 and tostring(math.floor(value)) or string.format("%.2f", value)
-                end
-
-                -- Update slider properties and position
-                resultSlider:ClearAllPoints()
-                resultSlider:SetPoint("TOPLEFT", searchIcon, "TOPLEFT", 277, yOffsetSlider)
-                resultSlider:SetScript("OnValueChanged", nil)
-                resultSlider:SetMinMaxValues(data.slider:GetMinMaxValues())
-                resultSlider:SetValueStep(data.slider:GetValueStep())
-                resultSlider:SetValue(data.slider:GetValue())
-                resultSlider.Text:SetText(data.label .. ": " .. formatSliderValue(data.slider:GetValue()))
-                resultSlider.Text:SetFont(fontMedium, 11)
-
-                resultSlider:SetScript("OnValueChanged", function(self, value)
-                    data.slider:SetValue(value) -- Trigger the original slider's script
-                    resultSlider.Text:SetText(data.label .. ": " .. formatSliderValue(value))
-                end)
-
-                -- Tooltip setup for sliders
-                if data.slider.tooltipMainText then
-                    CreateTooltipTwo(resultSlider, data.slider.tooltipTitle, data.slider.tooltipMainText, data.slider.tooltipSubText, nil, data.slider.tooltipCVarName, SearchCategoryOf(data.slider))
-                elseif data.slider.tooltipTitle then
-                    CreateTooltipTwo(resultSlider, data.slider.tooltipTitle, nil, nil, nil, nil, SearchCategoryOf(data.slider))
-                else
-                    CreateTooltipTwo(resultSlider, data.label, nil, nil, nil, nil, SearchCategoryOf(data.slider))
-                end
-
-                -- Show the slider and prepare for the next slider
-                resultSlider:Show()
-                yOffsetSlider = yOffsetSlider - 35
-            end
-        end
-
-        UpdateSearchDropdownStates()
-
-        local totalMatches = checkboxMatches + sliderMatches + dropdownMatches + buttonCount
-        local shown = checkboxCount + sliderCount + dropdownCount + buttonCount
-        if shown < totalMatches then
-            cappedText:SetFormattedText(L["Search_Results_Capped"], shown, totalMatches)
-            cappedText:Show()
-        end
-    end
-
-    searchBox:SetScript("OnTextChanged", function(self)
-        local query = self:GetText()
-        if #query > 0 then
-            SettingsPanelSearchIcon:SetVertexColor(1, 1, 1)
-            SettingsPanel.SearchBox.Instructions:SetAlpha(0)
-            searchFrame:Show()
-            if SettingsPanel.currentLayout and SettingsPanel.currentLayout.frame then
-                SettingsPanel.currentLayout.frame:Hide()
-            end
-        else
-            SettingsPanelSearchIcon:SetVertexColor(0.6, 0.6, 0.6)
-            SettingsPanel.SearchBox.Instructions:SetAlpha(1)
-            searchFrame:Hide()
-            if SettingsPanel.currentLayout and SettingsPanel.currentLayout.frame then
-                SettingsPanel.currentLayout.frame:Show()
-            end
-        end
-        if #query >= 1 then
-            SearchElements(query)
-        else
-            SearchElements("")
-        end
-
-        if not searchBox.hookedSettings then
-            SettingsPanel:HookScript("OnHide", function()
-                SettingsPanelSearchIcon:SetVertexColor(0.6, 0.6, 0.6)
-                SettingsPanel.SearchBox.Instructions:SetAlpha(1)
-                searchFrame:Hide()
-                searchBox:Hide()
-                if SettingsPanel.currentLayout and SettingsPanel.currentLayout.frame then
-                    searchBox:SetText("")
-                    SettingsPanel.currentLayout.frame:Show()
-                end
-            end)
-            searchBox.hookedSettings = true
-        end
-    end)
-
-    hooksecurefunc(SettingsPanel, "DisplayLayout", function()
-        if SettingsPanel.currentLayout.frame and SettingsPanel.currentLayout.frame.name == "Better|cff00c0ffBlizz|rFrames |A:gmchat-icon-blizz:16:16|a" or
-        (SettingsPanel.currentLayout.frame and SettingsPanel.currentLayout.frame.parent == "Better|cff00c0ffBlizz|rFrames |A:gmchat-icon-blizz:16:16|a") then
-            SettingsPanel.SearchBox.Instructions:SetText(L["Search_In_BBF"])
-            searchBox:Show()
-            searchBox:SetText("")
-            searchFrame:Hide()
-            searchFrame:ClearAllPoints()
-            searchFrame:SetPoint("TOPLEFT", SettingsPanel.currentLayout.frame, "TOPLEFT")
-            searchFrame:SetPoint("BOTTOMRIGHT", SettingsPanel.currentLayout.frame, "BOTTOMRIGHT")
-            if not SettingsPanel.currentLayout.frame:IsShown() then
-                SettingsPanel.currentLayout.frame:Show()
-            end
-        else
-            if SettingsPanel.SearchBox.Instructions:GetText() == L["Search_In_BBF"] then
-                SettingsPanel.SearchBox.Instructions:SetText(L["Search"])
-            end
-            searchBox:Hide()
-            searchFrame:Hide()
-        end
-    end)
+            local extra = option.tooltipExtra and option.tooltipExtra()
+            if not extra then return option.tooltip end
+            return (option.tooltip or "") .. "\n" .. extra
+        end,
+    })
 end
 
 ------------------------------------------------------------
@@ -3646,6 +3367,8 @@ function BBF.CreateNameLayoutCheckboxes(parent, anchor)
             BBF.OpenMoveNamesWindow(self)
         end
     end)
+    moveNames.searchPopup = true
+    moveNames.searchExtraTerms = { table.concat({ L["Player"], L["Target"], L["Focus"], L["Target_ToT"], L["Focus_ToT"], L["Pet"], L["Party"], L["Align"], L["Scale"], L["X_Offset"], L["Y_Offset"], L["Width_Adjustment"] }, " ") }
     moveNames:HookScript("OnClick", function(self)
         local window = BBF.MoveNamesWindow
         if not self:GetChecked() and (BetterBlizzFramesDB.centerNames or BetterBlizzFramesDB.mirroredNames) then
@@ -3677,6 +3400,7 @@ function BBF.OpenMoveNamesWindow(anchor)
         f = CreateFrame("Frame", "BBFMoveNamesWindow", UIParent, "BasicFrameTemplateWithInset")
         f:SetSize(832, 320)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f:SetClampedToScreen(true)
         f:SetToplevel(true)
@@ -3824,6 +3548,9 @@ function BBF.OpenMoveNamesWindow(anchor)
                 growDown:SetEnabled(on)
                 growDown:SetAlpha(on and 1 or 0.5)
             end
+            for _, widget in ipairs({ xSlider, ySlider, scaleSlider, widthSlider, multiLine, growDown }) do
+                widget.searchContext = row.label .. " " .. L["Name"]
+            end
             multiLine:HookScript("OnClick", UpdateGrowDown)
             multiLine:HookScript("OnClick", EnableMoveNames)
             growDown:HookScript("OnClick", EnableMoveNames)
@@ -3885,6 +3612,7 @@ function BBF.OpenMoveNamesWindow(anchor)
         end)
 
         KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
+        BBF.AddMasterNotice(f, BBF.moveNamesCheckbox, "TOP", 70, -32)
         BBF.MoveNamesWindow = f
         f:Hide()
     end
@@ -3893,16 +3621,17 @@ function BBF.OpenMoveNamesWindow(anchor)
     f:Show()
 end
 
-function BBF.OpenActionBarCDTextWindow(anchor)
-    local f = BBF.ActionBarCDTextWindow
+local function OpenCDTextWindow(windowKey, frameName, title, prefix, apply, anchor, withFont)
+    local f = BBF[windowKey]
     if f and f:IsShown() then
         f:Hide()
         return
     end
     if not f then
-        f = CreateFrame("Frame", "BBFActionBarCDTextWindow", UIParent, "BasicFrameTemplateWithInset")
-        f:SetSize(300, 226)
+        f = CreateFrame("Frame", frameName, UIParent, "BasicFrameTemplateWithInset")
+        f:SetSize(300, withFont and 396 or 226)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f:SetClampedToScreen(true)
         f:SetToplevel(true)
@@ -3914,7 +3643,7 @@ function BBF.OpenActionBarCDTextWindow(anchor)
 
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.title:SetPoint("TOP", f, "TOP", 0, -6)
-        f.title:SetText(L["ActionBar_CD_Text_Color"])
+        f.title:SetText(title)
 
         local function CreateColorSwatch(colorKey, label)
             local swatch = CreateFrame("Button", nil, f)
@@ -3936,33 +3665,72 @@ function BBF.OpenActionBarCDTextWindow(anchor)
                 BetterBlizzFramesDB[colorKey] = {unpack(BetterBlizzFramesDB[colorKey])}
                 OpenColorOptions(BetterBlizzFramesDB[colorKey], function()
                     swatch.Refresh()
-                    BBF.ActionBarCooldownTextColor()
+                    apply()
                 end)
             end)
             swatch.Refresh()
             return swatch
         end
 
-        local milliseconds = CreateCheckbox("actionBarCDTextMilliseconds", L["Show_Milliseconds"], f, nil, BBF.ActionBarCooldownTextColor)
+        local milliseconds = CreateCheckbox(prefix .. "Milliseconds", L["Show_Milliseconds"], f, nil, apply)
         milliseconds:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(milliseconds, L["Show_Milliseconds"], L["Tooltip_Show_Milliseconds_Desc"])
 
-        local lowColor = CreateColorSwatch("actionBarCDTextLowColor", L["Timer_Low_Color"])
+        local lowColor = CreateColorSwatch(prefix .. "LowColor", L["Timer_Low_Color"])
         lowColor:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -62)
 
-        local mediumColor = CreateColorSwatch("actionBarCDTextBaseColor", L["Timer_Medium_Color"])
+        local mediumColor = CreateColorSwatch(prefix .. "BaseColor", L["Timer_Medium_Color"])
         mediumColor:SetPoint("LEFT", lowColor, "RIGHT", 12, 0)
 
-        local highColor = CreateColorSwatch("actionBarCDTextHighColor", L["Timer_High_Color"])
+        local highColor = CreateColorSwatch(prefix .. "HighColor", L["Timer_High_Color"])
         highColor:SetPoint("LEFT", mediumColor, "RIGHT", 12, 0)
 
-        local threshold = CreateSlider(f, L["Timer_Low_Threshold"], 1, 20, 1, "actionBarCDTextLowThreshold", "Offset", 180)
+        local threshold = CreateSlider(f, L["Timer_Low_Threshold"], 1, 20, 1, prefix .. "LowThreshold", "Offset", 180)
         threshold:SetPoint("TOP", f, "TOP", 0, -106)
         CreateTooltip(threshold, L["Tooltip_Timer_Low_Threshold"])
 
-        local highThreshold = CreateSlider(f, L["Timer_Medium_Threshold"], 10, 120, 1, "actionBarCDTextHighThreshold", "Offset", 180)
+        local highThreshold = CreateSlider(f, L["Timer_Medium_Threshold"], 10, 120, 1, prefix .. "HighThreshold", "Offset", 180)
         highThreshold:SetPoint("TOP", threshold, "BOTTOM", 0, -26)
         CreateTooltip(highThreshold, L["Tooltip_Timer_Medium_Threshold"])
+
+        local fontOn, textSize, font, outline, shadow
+        if withFont then
+            fontOn = CreateCheckbox(prefix .. "FontEnabled", L["Change_Font"], f, nil, apply)
+            fontOn:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -186)
+            CreateTooltipTwo(fontOn, L["Change_Font"], L["Tooltip_CD_Text_Font_Desc"])
+
+            textSize = CreateSlider(f, L["Cooldown_Text_Size"], 0.5, 2, 0.05, prefix .. "Size", "Offset", 180)
+            textSize:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -228)
+            CreateTooltip(textSize, L["Tooltip_CD_Text_Size_Desc"])
+
+            font = CreateFontDropdown(prefix .. "Font", f, L["Default"], prefix .. "Font", apply,
+                { anchorFrame = f, x = 70, y = -231 }, nil, nil, nil, L["Default"])
+            outline = CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], prefix .. "FontOutline", { "THICKOUTLINE", "OUTLINE", "" },
+                apply, { anchorFrame = font, x = 0, y = -5 }, 155)
+            shadow = CreateCheckbox(prefix .. "FontShadow", L["Font_Shadow"], f, nil, apply)
+            shadow:SetPoint("TOPLEFT", outline, "BOTTOMLEFT", -58, -2)
+            CreateTooltipTwo(shadow, L["Font_Shadow"], L["Tooltip_Font_Shadow_Desc"])
+
+            local function RefreshFont()
+                local on = BetterBlizzFramesDB[prefix .. "FontEnabled"] and true or false
+                font:SetAlpha(on and 1 or 0.5)
+                font:SetEnabled(on)
+                outline:SetAlpha(on and 1 or 0.5)
+                outline:SetEnabled(on)
+                shadow:SetAlpha(on and 1 or 0.5)
+                shadow:SetEnabled(on)
+            end
+            fontOn:HookScript("OnClick", RefreshFont)
+            f:HookScript("OnShow", RefreshFont)
+            RefreshFont()
+
+            if not BBF.CanFormatCooldownText() then
+                for _, widget in ipairs({ milliseconds, lowColor, highColor, threshold, highThreshold }) do
+                    widget:SetAlpha(0.5)
+                    widget:SetEnabled(false)
+                end
+            end
+        end
 
         local defaultButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         defaultButton:SetSize(80, 22)
@@ -3970,28 +3738,40 @@ function BBF.OpenActionBarCDTextWindow(anchor)
         defaultButton:SetText(L["Default"])
         defaultButton:SetScript("OnClick", function()
             local db, defaults = BetterBlizzFramesDB, BBF.defaultSettings
-            db.actionBarCDTextMilliseconds = defaults.actionBarCDTextMilliseconds
-            db.actionBarCDTextBaseColor = {unpack(defaults.actionBarCDTextBaseColor)}
-            db.actionBarCDTextLowColor = {unpack(defaults.actionBarCDTextLowColor)}
-            db.actionBarCDTextHighColor = {unpack(defaults.actionBarCDTextHighColor)}
-            milliseconds:SetChecked(db.actionBarCDTextMilliseconds and true or false)
+            db[prefix .. "Milliseconds"] = defaults[prefix .. "Milliseconds"]
+            db[prefix .. "BaseColor"] = {unpack(defaults[prefix .. "BaseColor"])}
+            db[prefix .. "LowColor"] = {unpack(defaults[prefix .. "LowColor"])}
+            db[prefix .. "HighColor"] = {unpack(defaults[prefix .. "HighColor"])}
+            milliseconds:SetChecked(db[prefix .. "Milliseconds"] and true or false)
             mediumColor.Refresh()
             lowColor.Refresh()
             highColor.Refresh()
-            threshold:SetValue(defaults.actionBarCDTextLowThreshold)
-            highThreshold:SetValue(defaults.actionBarCDTextHighThreshold)
-            db.actionBarCDTextLowThreshold = defaults.actionBarCDTextLowThreshold
-            db.actionBarCDTextHighThreshold = defaults.actionBarCDTextHighThreshold
-            BBF.ActionBarCooldownTextColor()
+            threshold:SetValue(defaults[prefix .. "LowThreshold"])
+            highThreshold:SetValue(defaults[prefix .. "HighThreshold"])
+            db[prefix .. "LowThreshold"] = defaults[prefix .. "LowThreshold"]
+            db[prefix .. "HighThreshold"] = defaults[prefix .. "HighThreshold"]
+            if textSize then
+                textSize:SetValue(defaults[prefix .. "Size"])
+                db[prefix .. "Size"] = defaults[prefix .. "Size"]
+            end
+            apply()
         end)
 
         KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
-        BBF.ActionBarCDTextWindow = f
+        BBF[windowKey] = f
         f:Hide()
     end
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", anchor or BetterBlizzFrames, "BOTTOMLEFT", 0, -6)
     f:Show()
+end
+
+function BBF.OpenActionBarCDTextWindow(anchor)
+    OpenCDTextWindow("ActionBarCDTextWindow", "BBFActionBarCDTextWindow", L["ActionBar_CD_Text_Color"], "actionBarCDText", BBF.ActionBarCooldownTextColor, anchor)
+end
+
+function BBF.OpenInterruptIconCDTextWindow(anchor)
+    OpenCDTextWindow("InterruptIconCDTextWindow", "BBFInterruptIconCDTextWindow", L["Interrupt_Icon_Timer_Text"], "interruptIconCDText", BBF.UpdateInterruptIconTimers, anchor, true)
 end
 
 function BBF.OpenActionBarRangeWindow(anchor)
@@ -4004,6 +3784,7 @@ function BBF.OpenActionBarRangeWindow(anchor)
         f = CreateFrame("Frame", "BBFActionBarRangeWindow", UIParent, "BasicFrameTemplateWithInset")
         f:SetSize(240, 128)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f:SetClampedToScreen(true)
         f:SetToplevel(true)
@@ -4075,6 +3856,75 @@ function BBF.OpenActionBarRangeWindow(anchor)
     f:Show()
 end
 
+function BBF.OpenCastOnMeWindow(anchor)
+    local f = BBF.CastOnMeWindow
+    if f and f:IsShown() then
+        f:Hide()
+        return
+    end
+    if not f then
+        f = CreateFrame("Frame", "BBFCastOnMeWindow", UIParent, "BasicFrameTemplateWithInset")
+        f:SetSize(260, 96)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
+        f:SetFrameLevel(550)
+        f:SetClampedToScreen(true)
+        f:SetToplevel(true)
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+
+        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.title:SetPoint("TOP", f, "TOP", 0, -6)
+        f.title:SetText(L["Castbar_Target_Highlight"])
+
+        local glowIcon = CreateCheckbox("castBarTargetHighlightGlowIcon", L["Glow_Icon"], f, nil, BBF.UpdateCastOnMeHighlight)
+        glowIcon:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+        CreateTooltipTwo(glowIcon, L["Glow_Icon"], L["Tooltip_Glow_Icon_Desc"])
+
+        local useColor = CreateCheckbox("castBarTargetHighlightUseColor", L["Use_Custom_Highlight_Color"], f, nil, BBF.UpdateCastOnMeHighlight)
+        useColor:SetPoint("TOPLEFT", glowIcon, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+        CreateTooltipTwo(useColor, L["Use_Custom_Highlight_Color"], L["Tooltip_Use_Custom_Highlight_Color_Desc"])
+
+        local swatch = CreateFrame("Button", nil, f)
+        swatch:SetSize(18, 18)
+        swatch:SetPoint("LEFT", useColor.Text, "RIGHT", 2, 0)
+        swatch.colorTexture = swatch:CreateTexture(nil, "ARTWORK")
+        swatch.colorTexture:SetSize(14, 14)
+        swatch.colorTexture:SetPoint("LEFT", swatch, "LEFT", 2, 0)
+        local border = swatch:CreateTexture(nil, "BACKGROUND")
+        border:SetPoint("TOPLEFT", swatch.colorTexture, "TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", swatch.colorTexture, "BOTTOMRIGHT", 1, -1)
+        border:SetColorTexture(0.6, 0.6, 0.6, 1)
+        local function Refresh()
+            swatch.colorTexture:SetColorTexture(unpack(BetterBlizzFramesDB.castBarTargetHighlightColor))
+        end
+        local function UpdateSwatch()
+            swatch:SetAlpha(BetterBlizzFramesDB.castBarTargetHighlightUseColor and 1 or 0.5)
+        end
+        useColor:HookScript("OnClick", UpdateSwatch)
+        UpdateSwatch()
+        swatch:SetScript("OnClick", function()
+            if not BetterBlizzFramesDB.castBarTargetHighlightUseColor then return end
+            BetterBlizzFramesDB.castBarTargetHighlightColor = {unpack(BetterBlizzFramesDB.castBarTargetHighlightColor)}
+            OpenColorOptions(BetterBlizzFramesDB.castBarTargetHighlightColor, function()
+                Refresh()
+                BBF.UpdateCastOnMeHighlight()
+            end)
+        end)
+        Refresh()
+
+        KeepPopupInSettings(f, BetterBlizzFrames, "DIALOG", anchor)
+        BBF.CastOnMeWindow = f
+        f:Hide()
+    end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", anchor or BetterBlizzFrames, "BOTTOMLEFT", 0, -6)
+    f:Show()
+end
+
 function BBF.OpenInterruptRangeWindow(anchor)
     local f = BBF.InterruptRangeWindow
     if f and f:IsShown() then
@@ -4085,6 +3935,7 @@ function BBF.OpenInterruptRangeWindow(anchor)
         f = CreateFrame("Frame", "BBFInterruptRangeWindow", UIParent, "BasicFrameTemplateWithInset")
         f:SetSize(240, 175)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f:SetClampedToScreen(true)
         f:SetToplevel(true)
@@ -4246,6 +4097,7 @@ local function CreateSettingsPopup(name, title, width, height)
     local f = CreateFrame("Frame", name, UIParent, "DefaultPanelFlatTemplate")
     f:SetSize(width, height)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
+    BBF.TrackPopup(f)
     f:SetFrameLevel(550)
     f:SetIgnoreParentAlpha(true)
     f:SetTitle(title)
@@ -4478,6 +4330,7 @@ function BBF.CreateLossOfControlWindow()
     })
     reverseSwipe = CreateCheckbox("lossOfControlReverseSwipe", L["Reverse_Swipe"], f, nil, Refresh)
     reverseSwipe:SetPoint("LEFT", boxes.showCooldownOnLoC.Text, "RIGHT", 8, 0)
+    reverseSwipe.searchParentKey = "showCooldownOnLoC"
     reverseSwipe:SetMotionScriptsWhileDisabled(true)
     CreateTooltipTwo(reverseSwipe, L["Reverse_Swipe"], L["Tooltip_LoC_Reverse_Swipe"])
     if db.showCooldownOnLoC == false then
@@ -4487,6 +4340,7 @@ function BBF.CreateLossOfControlWindow()
 
     secondIconInterrupts = CreateCheckbox("lossOfControlSecondIconInterruptsOnly", L["Only_For_Interrupts"], f, nil, Refresh)
     secondIconInterrupts:SetPoint("LEFT", boxes.lossOfControlShowSecondIcon.Text, "RIGHT", 8, 0)
+    secondIconInterrupts.searchParentKey = "lossOfControlShowSecondIcon"
     secondIconInterrupts:SetMotionScriptsWhileDisabled(true)
     CreateTooltipTwo(secondIconInterrupts, L["Only_For_Interrupts"], L["Tooltip_LoC_Second_Icon_Interrupts"])
     if db.lossOfControlShowSecondIcon == false then
@@ -4673,6 +4527,7 @@ local function SetupLossOfControlToggle(box, window)
             ShowSettingsPopup(window, self)
         end
     end)
+    popupOwners[window] = box
 end
 
 
@@ -4692,13 +4547,6 @@ local function guiGeneralTab()
     bgImg:SetSize(680, 610)
     --bgImg:SetAlpha(0.4)
     --bgImg:SetVertexColor(0,0,0)
-
-    local alpha = BetterBlizzFrames:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
-    alpha:SetPoint("CENTER", 0, 0)
-    alpha:SetText("BETA")
-    alpha:SetFont(STANDARD_TEXT_FONT, 156)
-    alpha:SetScale(1.4)
-    alpha:SetAlpha(0.03)
 
 
     if BetterBlizzFrames.titleText then
@@ -4959,6 +4807,7 @@ local function guiGeneralTab()
 
     local playerReputationClassColor = CreateCheckbox("playerReputationClassColor", L["Class_Color_Combo"], BetterBlizzFrames, nil, BBF.PlayerReputationColor)
     playerReputationClassColor:SetPoint("LEFT", playerReputationColor.text, "RIGHT", 5, 0)
+    playerReputationClassColor.searchParentKey = "playerReputationColor"
     CreateTooltip(playerReputationClassColor, L["Tooltip_Class_Color_Reputation"])
     playerReputationColor:HookScript("OnClick", function(self)
         if self:GetChecked() then
@@ -5043,6 +4892,7 @@ local function guiGeneralTab()
             classOptionsFrame:SetSize(185, 210)
             classOptionsFrame:SetPoint("CENTER")
             classOptionsFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+            BBF.TrackPopup(classOptionsFrame)
             classOptionsFrame:SetFrameLevel(550)
             classOptionsFrame:SetMovable(true)
             classOptionsFrame:EnableMouse(true)
@@ -5112,6 +4962,7 @@ local function guiGeneralTab()
             OpenClassSpecificWindow()
         end
     end)
+    hidePlayerPower.searchPopup = true
 
 
 
@@ -5701,6 +5552,7 @@ local function guiGeneralTab()
             biggerHealthbarsOptionsFrame:SetSize(185, 135)
             biggerHealthbarsOptionsFrame:SetPoint("CENTER")
             biggerHealthbarsOptionsFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+            BBF.TrackPopup(biggerHealthbarsOptionsFrame)
             biggerHealthbarsOptionsFrame:SetFrameLevel(550)
             biggerHealthbarsOptionsFrame:SetMovable(true)
             biggerHealthbarsOptionsFrame:EnableMouse(true)
@@ -5754,6 +5606,7 @@ local function guiGeneralTab()
             OpenBiggerHealthbarsOptionsWindow()
         end
     end)
+    biggerHealthbars.searchPopup = true
 
     local formatStatusBarText = CreateCheckbox("formatStatusBarText", L["Format_Numbers"], BetterBlizzFrames, nil, BBF.HookStatusBarText)
     formatStatusBarText:SetPoint("TOPLEFT", biggerHealthbars, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
@@ -5880,6 +5733,7 @@ local function guiGeneralTab()
         if box == hideLevelTextAlways then
             entry.label = "    " .. label
             entry.enabled = function() return BetterBlizzFramesDB.hideLevelText and true or false end
+            entry.searchParentKey = "hideLevelText"
         end
         table.insert(hideOptionsEntries, entry)
     end
@@ -5962,6 +5816,7 @@ local function guiGeneralTab()
             BBF.OpenArenaNamesWindow(self)
         end
     end)
+    arenaNames.searchPopup = true
     arenaNames:HookScript("OnClick", function(self)
         local db = BetterBlizzFramesDB
         if self:GetChecked() and not db.targetAndFocusArenaNames and not db.partyArenaNames then
@@ -5997,12 +5852,17 @@ local function guiGeneralTab()
     end)
     CreateTooltip(racialIndicator, L["Tooltip_Racial_Indicator_Desc"])
 
+    local classIndicator = CreateCheckbox("classIndicator", L["Class_Indicator"], BetterBlizzFrames, nil, BBF.ClassIndicatorCaller)
+    classIndicator:SetPoint("TOPLEFT", racialIndicator, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltip(classIndicator, L["Tooltip_Class_Indicator_Desc"])
+
     local overShields = CreateCheckbox("overShields", L["Overshields"], BetterBlizzFrames)
-    overShields:SetPoint("TOPLEFT", racialIndicator, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    overShields:SetPoint("TOPLEFT", classIndicator, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltip(overShields, L["Tooltip_Overshields_Desc"], "ANCHOR_LEFT")
 
     local overShieldsUnitFrames = CreateCheckbox("overShieldsUnitFrames", L["A"], BetterBlizzFrames)
     overShieldsUnitFrames:SetPoint("LEFT", overShields.text, "RIGHT", 0, 0)
+    overShieldsUnitFrames.searchParentKey = "overShields"
     CreateTooltip(overShieldsUnitFrames, L["Tooltip_UnitFrame_Overshields_Desc"], "ANCHOR_LEFT")
     overShieldsUnitFrames:HookScript("OnClick", function(self)
         BBF.HookOverShields()
@@ -6011,6 +5871,7 @@ local function guiGeneralTab()
 
     local overShieldsCompactUnitFrames = CreateCheckbox("overShieldsCompactUnitFrames", L["B"], BetterBlizzFrames)
     overShieldsCompactUnitFrames:SetPoint("LEFT", overShieldsUnitFrames.text, "RIGHT", 0, 0)
+    overShieldsCompactUnitFrames.searchParentKey = "overShields"
     CreateTooltip(overShieldsCompactUnitFrames, L["Tooltip_Compact_UnitFrames_Overshields_Desc"], "ANCHOR_LEFT")
     overShieldsCompactUnitFrames:HookScript("OnClick", function(self)
         BBF.HookOverShields()
@@ -6290,6 +6151,7 @@ local function guiCastbars()
             BBF.OpenCastBarTimerOptions("partyCastBarTimer")
         end
     end)
+    partyCastBarTimer.searchPopup = true
     partyCastBarTimer:HookScript("OnClick", BBF.RefreshCastBarTimerOptions)
 
 
@@ -6305,7 +6167,7 @@ local function guiCastbars()
     CreateTooltipTwo(partyCastBarForceDefaultPartyFrames, L["Tooltip_Party_Castbar_Force_Default_Frames_Title"], L["Tooltip_Party_Castbar_Force_Default_Frames_Desc"])
 
     local partyCastbarShowBorder = CreateCheckbox("partyCastbarShowBorder", L["Border"], contentFrame, nil, BBF.partyCastBarTestMode)
-    partyCastbarShowBorder:SetPoint("TOPLEFT", partyCastbarSelf, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    partyCastbarShowBorder:SetPoint("LEFT", showPartyCastBarIcon.text, "RIGHT", 5, 0)
     CreateTooltipTwo(partyCastbarShowBorder, L["Show_Castbar_Borders"], L["Tooltip_Show_Castbar_Borders_Desc"])
 
     local resetPartyCastbar = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
@@ -6321,16 +6183,23 @@ local function guiCastbars()
         partyCastBarIconScale:SetMinMaxValues(0.4, 2)
         partyCastbarIconXPos:SetMinMaxValues(-50, 50)
         partyCastbarIconYPos:SetMinMaxValues(-50, 50)
-        partyCastBarScale:SetValue(1)
-        partyCastBarIconScale:SetValue(1)
+        partyCastBarScale:SetValue(0.9)
+        partyCastBarIconScale:SetValue(0.9)
         partyCastBarXPos:SetValue(0)
         partyCastBarYPos:SetValue(0)
         partyCastbarIconXPos:SetValue(0)
         partyCastbarIconYPos:SetValue(0)
-        partyCastBarWidth:SetValue(100)
-        partyCastBarHeight:SetValue(12)
-        partyCastBarTimer:SetChecked(true)
-        BetterBlizzFramesDB.partyCastBarTimer = true
+        partyCastBarWidth:SetValue(137)
+        partyCastBarHeight:SetValue(10)
+        partyCastBarTimer:SetChecked(false)
+        BetterBlizzFramesDB.partyCastBarTimer = false
+        showPartyCastBarIcon:SetChecked(true)
+        BetterBlizzFramesDB.showPartyCastBarIcon = true
+        partyCastbarShowText:SetChecked(true)
+        BetterBlizzFramesDB.partyCastbarShowText = true
+        partyCastbarShowBorder:SetChecked(true)
+        BetterBlizzFramesDB.partyCastbarShowBorder = true
+        BBF.partyCastBarTestMode()
         BBF.CastBarTimerCaller()
     end)
 
@@ -6386,6 +6255,7 @@ local function guiCastbars()
             BBF.OpenCastBarTimerOptions("targetCastBarTimer")
         end
     end)
+    targetCastBarTimer.searchPopup = true
     targetCastBarTimer:HookScript("OnClick", BBF.RefreshCastBarTimerOptions)
 
     local targetToTCastbarAdjustment = CreateCheckbox("targetToTCastbarAdjustment", L["ToT_Offset"], contentFrame)
@@ -6437,9 +6307,7 @@ local function guiCastbars()
 
     if BetterBlizzFramesDB.targetDetachCastbar then
         targetCastBarXPos:SetMinMaxValues(-900, 900)
-        targetCastBarXPos:SetValue(0)
         targetCastBarYPos:SetMinMaxValues(-900, 900)
-        targetCastBarYPos:SetValue(0)
         targetToTCastbarAdjustment:Disable()
         targetToTCastbarAdjustment:SetAlpha(0.5)
         targetToTAdjustmentOffsetY:Disable()
@@ -6500,7 +6368,7 @@ local function guiCastbars()
         targetCastbarIconXPos:SetValue(0)
         targetCastbarIconYPos:SetValue(0)
         targetCastBarWidth:SetValue(150)
-        targetCastBarHeight:SetValue(10)
+        targetCastBarHeight:SetValue(11)
         targetCastBarTimer:SetChecked(false)
         BetterBlizzFramesDB.targetCastBarTimer = false
         targetStaticCastbar:SetChecked(false)
@@ -6515,8 +6383,11 @@ local function guiCastbars()
         targetToTCastbarAdjustment:SetAlpha(1)
         targetToTCastbarAdjustment:SetChecked(true)
         targetToTAdjustmentOffsetY:Enable()
+        targetToTAdjustmentOffsetY:SetAlpha(1)
         targetToTAdjustmentOffsetY:SetValue(0)
         BetterBlizzFramesDB.targetToTCastbarAdjustment = true
+        BBF.ChangeCastbarSizes()
+        BBF.CastbarAdjustCaller()
         BBF.CastBarTimerCaller()
     end)
 
@@ -6572,26 +6443,26 @@ local function guiCastbars()
             petCastBarYPos:SetMinMaxValues(-900, 900)
             petCastBarYPos:SetValue(0)
         else
-            petCastBarXPos:SetMinMaxValues(-130, 130)
+            petCastBarXPos:SetMinMaxValues(-200, 200)
             petCastBarXPos:SetValue(0)
+            petCastBarYPos:SetMinMaxValues(-200, 200)
+            petCastBarYPos:SetValue(0)
         end
         BBF.petCastBarTestMode()
     end)
     CreateTooltip(petDetachCastbar, L["Tooltip_Detach_Castbar"])
 
-    local petCastBarShowText = CreateCheckbox("petCastBarShowText", L["Text"], contentFrame, nil, BBF.partyCastBarTestMode)
+    local petCastBarShowText = CreateCheckbox("petCastBarShowText", L["Text"], contentFrame, nil, BBF.petCastBarTestMode)
     petCastBarShowText:SetPoint("TOPLEFT", petDetachCastbar, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(petCastBarShowText, L["Show_Castbar_Text"], L["Tooltip_Show_Castbar_Text_Desc"])
 
-    local petCastBarShowBorder = CreateCheckbox("petCastBarShowBorder", L["Border"], contentFrame, nil, BBF.partyCastBarTestMode)
-    petCastBarShowBorder:SetPoint("TOPLEFT", petCastBarTimer, "BOTTOMLEFT", 0, -32)
+    local petCastBarShowBorder = CreateCheckbox("petCastBarShowBorder", L["Border"], contentFrame, nil, BBF.petCastBarTestMode)
+    petCastBarShowBorder:SetPoint("LEFT", showPetCastBarIcon.text, "RIGHT", 5, 0)
     CreateTooltipTwo(petCastBarShowBorder, L["Show_Castbar_Border"], L["Tooltip_Show_Castbar_Border_Desc"])
 
     if BetterBlizzFramesDB.petDetachCastbar then
         petCastBarXPos:SetMinMaxValues(-900, 900)
-        petCastBarXPos:SetValue(0)
         petCastBarYPos:SetMinMaxValues(-900, 900)
-        petCastBarYPos:SetValue(0)
     end
 
     local resetpetCastbar = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
@@ -6605,20 +6476,23 @@ local function guiCastbars()
         petCastBarWidth:SetMinMaxValues(20, 200)
         petCastBarHeight:SetMinMaxValues(5, 30)
         petCastBarIconScale:SetMinMaxValues(0.4, 2)
-        petCastBarScale:SetValue(1)
+        petCastBarScale:SetValue(0.92)
         petCastBarIconScale:SetValue(1)
         petCastBarXPos:SetValue(0)
         petCastBarYPos:SetValue(0)
-        petCastBarWidth:SetValue(100)
-        petCastBarHeight:SetValue(12)
-        petCastBarTimer:SetChecked(true)
+        petCastBarWidth:SetValue(137)
+        petCastBarHeight:SetValue(10)
+        petCastBarTimer:SetChecked(false)
+        showPetCastBarIcon:SetChecked(true)
         petCastBarShowText:SetChecked(true)
         petCastBarShowBorder:SetChecked(true)
         petDetachCastbar:SetChecked(false)
         BetterBlizzFramesDB.petCastBarShowText = true
         BetterBlizzFramesDB.petCastBarShowBorder = true
         BetterBlizzFramesDB.petDetachCastbar = false
-        BetterBlizzFramesDB.petCastBarTimer = true
+        BetterBlizzFramesDB.petCastBarTimer = false
+        BetterBlizzFramesDB.showPetCastBarIcon = true
+        BBF.petCastBarTestMode()
         BBF.CastBarTimerCaller()
     end)
 
@@ -6673,6 +6547,7 @@ local function guiCastbars()
             BBF.OpenCastBarTimerOptions("focusCastBarTimer")
         end
     end)
+    focusCastBarTimer.searchPopup = true
     focusCastBarTimer:HookScript("OnClick", BBF.RefreshCastBarTimerOptions)
 
     local focusToTCastbarAdjustment = CreateCheckbox("focusToTCastbarAdjustment", L["ToT_Offset"], contentFrame)
@@ -6724,9 +6599,7 @@ local function guiCastbars()
 
     if BetterBlizzFramesDB.focusDetachCastbar then
         focusCastBarXPos:SetMinMaxValues(-900, 900)
-        focusCastBarXPos:SetValue(0)
         focusCastBarYPos:SetMinMaxValues(-900, 900)
-        focusCastBarYPos:SetValue(0)
         focusToTCastbarAdjustment:Disable()
         focusToTCastbarAdjustment:SetAlpha(0.5)
         focusToTAdjustmentOffsetY:Disable()
@@ -6786,7 +6659,7 @@ local function guiCastbars()
         focusCastbarIconXPos:SetValue(0)
         focusCastbarIconYPos:SetValue(0)
         focusCastBarWidth:SetValue(150)
-        focusCastBarHeight:SetValue(10)
+        focusCastBarHeight:SetValue(11)
         focusCastBarTimer:SetChecked(false)
         BetterBlizzFramesDB.focusCastBarTimer = false
         focusStaticCastbar:SetChecked(false)
@@ -6801,8 +6674,11 @@ local function guiCastbars()
         focusToTCastbarAdjustment:SetAlpha(1)
         focusToTCastbarAdjustment:SetChecked(true)
         focusToTAdjustmentOffsetY:Enable()
+        focusToTAdjustmentOffsetY:SetAlpha(1)
         focusToTAdjustmentOffsetY:SetValue(0)
         BetterBlizzFramesDB.focusToTCastbarAdjustment = true
+        BBF.ChangeCastbarSizes()
+        BBF.CastbarAdjustCaller()
         BBF.CastBarTimerCaller()
     end)
 
@@ -6863,6 +6739,7 @@ local function guiCastbars()
             BBF.OpenCastBarTimerOptions("playerCastBarTimer")
         end
     end)
+    playerCastBarTimer.searchPopup = true
     playerCastBarTimer:HookScript("OnClick", BBF.RefreshCastBarTimerOptions)
 
     local playerCastBarShowText = CreateCheckbox("playerCastBarShowText", L["Text"], contentFrame, nil, BBF.ChangeCastbarSizes)
@@ -6870,7 +6747,7 @@ local function guiCastbars()
     CreateTooltipTwo(playerCastBarShowText, L["Show_Castbar_Text"], L["Tooltip_Show_Castbar_Text_Desc"])
 
     local playerCastBarShowBorder = CreateCheckbox("playerCastBarShowBorder", L["Border"], contentFrame, nil, BBF.ChangeCastbarSizes)
-    playerCastBarShowBorder:SetPoint("TOPLEFT", playerCastBarTimer, "BOTTOMLEFT", 0, -13)
+    playerCastBarShowBorder:SetPoint("TOPLEFT", playerCastBarTimer, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(playerCastBarShowBorder, L["Show_Castbar_Border"], L["Tooltip_Show_Castbar_Border_Desc"])
 
     local resetPlayerCastbar = CreateFrame("Button", nil, contentFrame, "UIPanelButtonTemplate")
@@ -6888,8 +6765,10 @@ local function guiCastbars()
         if playerCastBarYPos then playerCastBarYPos:SetMinMaxValues(-200, 200) end
         playerCastBarScale:SetValue(1)
         playerCastBarIconScale:SetValue(1)
-        playerCastBarXPos:SetValue(0)
-        playerCastBarYPos:SetValue(0)
+        if playerCastBarXPos then playerCastBarXPos:SetValue(0) end
+        if playerCastBarYPos then playerCastBarYPos:SetValue(0) end
+        playerCastbarIconXPos:SetValue(0)
+        playerCastbarIconYPos:SetValue(0)
         playerCastBarWidth:SetValue(195)
         playerCastBarHeight:SetValue(13)
         playerCastBarShowIcon:SetChecked(false)
@@ -6903,6 +6782,7 @@ local function guiCastbars()
         BetterBlizzFramesDB.playerStaticCastbar = false
         BBF.ResetCastBarTimerPosition("playerCastBarTimer")
         --CastingBarFrame.showShield = false
+        BBF.ChangeCastbarSizes()
         BBF.CastBarTimerCaller()
         BBF.ShowPlayerCastBarIcon()
     end)
@@ -6926,6 +6806,8 @@ local function guiCastbars()
         local function updateColors()
             UpdateColorSquare(icon, r, g, b, a)
             --ColorPickerFrame.Content.ColorSwatchCurrent:SetAlpha(a)
+            BBF.CastbarRecolorWidgets()
+            BBF.UpdateInterruptIconSettings()
         end
 
         local function swatchFunc()
@@ -6953,7 +6835,7 @@ local function guiCastbars()
     end
 
     local castBarInterruptHighlighterText = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    castBarInterruptHighlighterText:SetPoint("LEFT", contentFrame, "TOPRIGHT", -235, -465)
+    castBarInterruptHighlighterText:SetPoint("LEFT", contentFrame, "TOPRIGHT", -235, -485)
     castBarInterruptHighlighterText:SetText(L["Label_Castbar_Edge_Highlight_Settings"])
 
     local castBarInterruptHighlighter = CreateCheckbox("castBarInterruptHighlighter", L["Castbar_Edge_Highlight"], contentFrame, nil, BBF.CastbarRecolorWidgets)
@@ -7058,7 +6940,7 @@ local function guiCastbars()
     castbarTestButton:SetSize(132, 30)
     castbarTestButton:SetNormalFontObject("GameFontNormal")
     castbarTestButton:SetHighlightFontObject("GameFontHighlight")
-    castbarTestButton:SetPoint("LEFT", castBarNoInterruptColorIcon, "RIGHT", 50, 1)
+    castbarTestButton:SetPoint("LEFT", castBarNoInterruptColorIcon, "RIGHT", 50, 41)
     local function UpdateCastbarTestButtonText()
         castbarTestButton:SetText(BBF.castbarTestMode and L["Stop_Test"] or L["Test_Castbars"])
     end
@@ -7069,6 +6951,7 @@ local function guiCastbars()
     castbarTestButton:HookScript("OnShow", UpdateCastbarTestButtonText)
     UpdateCastbarTestButtonText()
     CreateTooltipTwo(castbarTestButton, L["Test_Castbars"], L["Tooltip_Test_Castbars_Desc"], L["Tooltip_Test_Castbars_Note"])
+    table.insert(buttonList, { button = castbarTestButton, label = L["Test_Castbars"] })
 
     local castBarDelayedInterruptColor = CreateFrame("Button", nil, castBarRecolorInterrupt, "UIPanelButtonTemplate")
     castBarDelayedInterruptColor:SetText(L["Interrupt_CD_Soon"])
@@ -7109,6 +6992,7 @@ local function guiCastbars()
             castBarTargetTextOptionsFrame:SetSize(410, 300)
             castBarTargetTextOptionsFrame:SetPoint("CENTER")
             castBarTargetTextOptionsFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+            BBF.TrackPopup(castBarTargetTextOptionsFrame)
             castBarTargetTextOptionsFrame:SetFrameLevel(550)
             castBarTargetTextOptionsFrame:SetMovable(true)
             castBarTargetTextOptionsFrame:EnableMouse(true)
@@ -7207,6 +7091,7 @@ local function guiCastbars()
             OpenCastbarTargetTextOptions()
         end
     end)
+    castBarTargetText.searchPopup = true
 
     local castBarTargetHighlight = CreateCheckbox("castBarTargetHighlight", L["Castbar_Target_Highlight"], contentFrame)
     castBarTargetHighlight:SetPoint("LEFT", castBarTargetText.text, "RIGHT", 0, 0)
@@ -7214,10 +7099,21 @@ local function guiCastbars()
     castBarTargetHighlight:HookScript("OnClick", function()
         BBF.ShowPopup("BBF_CONFIRM_RELOAD")
     end)
+    castBarTargetHighlight:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            GameTooltip:Hide()
+            BBF.OpenCastOnMeWindow(self)
+        end
+    end)
+    castBarTargetHighlight.searchPopup = true
 
     local raiseTargetCastbarStrata = CreateCheckbox("raiseTargetCastbarStrata", L["Raise_Castbar_Stratas"], contentFrame, nil, BBF.RaiseTargetCastbarStratas)
     raiseTargetCastbarStrata:SetPoint("TOPLEFT", castBarTargetText, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(raiseTargetCastbarStrata, L["Raise_Castbar_Stratas"], L["Tooltip_Raise_Castbar_Strata_Desc"])
+
+    local hideInterruptedBy = CreateCheckbox("hideInterruptedBy", L["Hide_Who_Interrupted"], contentFrame, nil, BBF.HideInterruptedBy)
+    hideInterruptedBy:SetPoint("TOPLEFT", raiseTargetCastbarStrata, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(hideInterruptedBy, L["Hide_Who_Interrupted"], L["Tooltip_Hide_Who_Interrupted_Desc"])
 end
 
 local function CreateFeatureToggle(owner, isEnabled, toggle)
@@ -7259,7 +7155,7 @@ local function guiPositionAndScale()
     local firstLineX = 53
     local firstLineY = -65
     local secondLineX = 222
-    local secondLineY = -365
+    local secondLineY = -385
     local thirdLineX = 391
     local thirdLineY = -655
     local fourthLineX = 560
@@ -7288,7 +7184,7 @@ local function guiPositionAndScale()
 
     local contentFrame = CreateFrame("Frame", nil, scrollFrame)
     contentFrame.name = BetterBlizzFramesSubPanel.name
-    contentFrame:SetSize(680, 620)
+    contentFrame:SetSize(680, 640)
     scrollFrame:SetScrollChild(contentFrame)
 
     local mainGuiAnchor2 = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -7383,11 +7279,10 @@ local function guiPositionAndScale()
     -- Absorb Indicator
     ----------------------
     local anchorSubAbsorb = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    anchorSubAbsorb:SetPoint("CENTER", mainGuiAnchor2, "CENTER", thirdLineX, firstLineY)
     anchorSubAbsorb:SetText(L["Absorb_Indicator"])
 
     --CreateBorderBox(anchorSubAbsorb)
-    CreateBorderedFrame(anchorSubAbsorb, 165, 293, 0, -98, contentFrame)
+    CreateBorderedFrame(anchorSubAbsorb, 165, 313, 0, -108, contentFrame)
 
     local absorbIndicator = contentFrame:CreateTexture(nil, "ARTWORK")
     absorbIndicator:SetAtlas("ParagonReputation_Glow")
@@ -7416,6 +7311,8 @@ local function guiPositionAndScale()
     )
 
     local absorbIndicatorTestMode = CreateCheckbox("absorbIndicatorTestMode", L["Test"], contentFrame, nil, BBF.AbsorbCaller)
+    CreateTooltipTwo(absorbIndicatorTestMode, L["Absorb_Indicator"])
+    absorbIndicatorTestMode.searchExtraTerms = { L["Absorb_Indicator"] }
     absorbIndicatorTestMode:SetPoint("TOPLEFT", playerAbsorbAnchorDropdown, "BOTTOMLEFT", 10, pixelsBetweenBoxes)
 
     local absorbIndicatorFlipIconText = CreateCheckbox("absorbIndicatorFlipIconText", L["Flip_Icon_Text"], contentFrame, nil, BBF.AbsorbCaller)
@@ -7472,11 +7369,10 @@ local function guiPositionAndScale()
     -- Combat indicator
     ----------------------
     local anchorSubOutOfCombat = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    anchorSubOutOfCombat:SetPoint("CENTER", mainGuiAnchor2, "CENTER", firstLineX, firstLineY)
     anchorSubOutOfCombat:SetText(L["Combat_Indicator"])
 
     --CreateBorderBox(anchorSubOutOfCombat)
-    CreateBorderedFrame(anchorSubOutOfCombat, 165, 308, 0, -105.5, contentFrame)
+    CreateBorderedFrame(anchorSubOutOfCombat, 165, 313, 0, -108, contentFrame)
 
     local combatIconSub = contentFrame:CreateTexture(nil, "ARTWORK")
     combatIconSub:SetTexture("Interface\\Icons\\ABILITY_DUALWIELD")
@@ -7583,11 +7479,10 @@ local function guiPositionAndScale()
     -- Racial indicator
     ----------------------
     local anchorSubracialIndicator = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    anchorSubracialIndicator:SetPoint("CENTER", mainGuiAnchor2, "CENTER", secondLineX, firstLineY)
     anchorSubracialIndicator:SetText(L["Racial_Indicator"])
 
     --CreateBorderBox(anchorSubracialIndicator)
-    CreateBorderedFrame(anchorSubracialIndicator, 165, 293, 0, -98, contentFrame)
+    CreateBorderedFrame(anchorSubracialIndicator, 165, 313, 0, -108, contentFrame)
 
     local racialIndicatorIcon = contentFrame:CreateTexture(nil, "ARTWORK")
     racialIndicatorIcon:SetTexture("Interface\\Icons\\ability_ambush")
@@ -7637,11 +7532,10 @@ local function guiPositionAndScale()
     -- Castbar Interrupt Icon
     ----------------------
     local anchorSubInterruptIcon = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    anchorSubInterruptIcon:SetPoint("CENTER", mainGuiAnchor2, "CENTER", fourthLineX, firstLineY)
     anchorSubInterruptIcon:SetText(L["Interrupt_Icon_AS"])
 
     --CreateBorderBox(anchorSubInterruptIcon)
-    CreateBorderedFrame(anchorSubInterruptIcon, 165, 293, 0, -98, contentFrame)
+    CreateBorderedFrame(anchorSubInterruptIcon, 165, 313, 0, -108, contentFrame)
 
     local castBarInterruptIcon = contentFrame:CreateTexture(nil, "ARTWORK")
     castBarInterruptIcon:SetTexture("Interface\\Icons\\ability_kick")
@@ -7693,6 +7587,17 @@ local function guiPositionAndScale()
             BBF.OpenInterruptRangeWindow(self)
         end
     end)
+    interruptIconRangeColor.searchPopup = true
+
+    local interruptIconCDText = CreateCheckbox("interruptIconCDText", L["Custom_Timer_Text"], contentFrame, nil, BBF.UpdateInterruptIconTimers)
+    interruptIconCDText:SetPoint("TOPLEFT", interruptIconRangeColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(interruptIconCDText, L["Custom_Timer_Text"], L["Tooltip_Interrupt_Icon_CD_Text_Desc"] .. "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r")
+    interruptIconCDText:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            BBF.OpenInterruptIconCDTextWindow(self)
+        end
+    end)
+    interruptIconCDText.searchPopup = true
 
 
 
@@ -7701,10 +7606,9 @@ local function guiPositionAndScale()
     -- Quest Indicator
     ----------------------
     local anchorSubQuestIndicator = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    anchorSubQuestIndicator:SetPoint("CENTER", mainGuiAnchor2, "CENTER", firstLineX, secondLineY)
     anchorSubQuestIndicator:SetText(L["Quest_Indicator"])
 
-    CreateBorderedFrame(anchorSubQuestIndicator, 165, 293, 0, -98, contentFrame)
+    CreateBorderedFrame(anchorSubQuestIndicator, 165, 313, 0, -108, contentFrame)
 
     local questIndicatorIcon = contentFrame:CreateTexture(nil, "ARTWORK")
     questIndicatorIcon:SetAtlas("QuestNormal")
@@ -7722,7 +7626,54 @@ local function guiPositionAndScale()
     questIndicatorYPos:SetPoint("TOP", questIndicatorXPos, "BOTTOM", 0, -15)
 
     local questIndicatorTestMode = CreateCheckbox("questIndicatorTestMode", L["Test"], contentFrame, nil, BBF.QuestIndicatorCaller)
+    CreateTooltipTwo(questIndicatorTestMode, L["Quest_Indicator"])
+    questIndicatorTestMode.searchExtraTerms = { L["Quest_Indicator"] }
     questIndicatorTestMode:SetPoint("TOPLEFT", questIndicatorYPos, "BOTTOMLEFT", 10, -4)
+
+    ----------------------
+    -- Class Indicator
+    ----------------------
+    local anchorSubClassIndicator = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    anchorSubClassIndicator:SetText(L["Class_Indicator"])
+    CreateBorderedFrame(anchorSubClassIndicator, 165, 313, 0, -108, contentFrame)
+
+    do
+        local icon = contentFrame:CreateTexture(nil, "ARTWORK")
+        BBF.SetClassIndicatorIcon(icon, "player")
+        icon:SetSize(34, 34)
+        icon:SetPoint("BOTTOM", anchorSubClassIndicator, "TOP", 0, 1)
+        CreateTooltip(icon, L["Tooltip_Class_Indicator_Enable"])
+
+        local scale = CreateSlider(contentFrame, L["Size"], 0.1, 1.9, 0.01, "classIndicatorScale")
+        scale:SetPoint("TOP", anchorSubClassIndicator, "BOTTOM", 0, -15)
+
+        local xPos = CreateSlider(contentFrame, L["X_Offset"], -50, 50, 1, "classIndicatorXPos", "X")
+        xPos:SetPoint("TOP", scale, "BOTTOM", 0, -15)
+
+        local yPos = CreateSlider(contentFrame, L["Y_Offset"], -50, 50, 1, "classIndicatorYPos", "Y")
+        yPos:SetPoint("TOP", xPos, "BOTTOM", 0, -15)
+
+        local target = CreateCheckbox("targetClassIndicator", L["Target"], contentFrame, nil, BBF.ClassIndicatorCaller)
+        target:SetPoint("TOPLEFT", yPos, "BOTTOMLEFT", 5, -4)
+        CreateTooltip(target, L["Tooltip_Absorb_Show_Target"])
+
+        local focus = CreateCheckbox("focusClassIndicator", L["Focus"], contentFrame, nil, BBF.ClassIndicatorCaller)
+        focus:SetPoint("LEFT", target.Text, "RIGHT", 12, 0)
+        CreateTooltip(focus, L["Tooltip_Show_On_FocusFrame"])
+
+        local classColorBorder = CreateCheckbox("classIndicatorClassColorBorder", L["Class_Color_Border"], contentFrame, nil, BBF.ClassIndicatorCaller)
+        classColorBorder:SetPoint("TOPLEFT", target, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+        CreateTooltip(classColorBorder, L["Class_Color_Border"])
+    end
+
+    BBF.LayoutSettingsBoxes({
+        anchorSubAbsorb,
+        anchorSubOutOfCombat,
+        anchorSubracialIndicator,
+        anchorSubInterruptIcon,
+        anchorSubQuestIndicator,
+        anchorSubClassIndicator,
+    }, mainGuiAnchor2, { firstLineX, secondLineX, thirdLineX, fourthLineX }, { firstLineY, secondLineY })
 
     local reloadUiButton2 = CreateFrame("Button", nil, BetterBlizzFramesSubPanel, "UIPanelButtonTemplate")
     reloadUiButton2:SetText(L["Reload_UI"])
@@ -7759,10 +7710,17 @@ local function guiPositionAndScale()
             end
         end
         table.insert(ft.toggles, CreateFeatureToggle(anchorSubAbsorb, ft.CheckboxToggle("absorbIndicator")))
+        anchorSubAbsorb.featureOption = "absorbIndicator"
         table.insert(ft.toggles, CreateFeatureToggle(anchorSubOutOfCombat, ft.CheckboxToggle("combatIndicator")))
+        anchorSubOutOfCombat.featureOption = "combatIndicator"
         table.insert(ft.toggles, CreateFeatureToggle(anchorSubracialIndicator, ft.CheckboxToggle("racialIndicator")))
+        anchorSubracialIndicator.featureOption = "racialIndicator"
+        table.insert(ft.toggles, CreateFeatureToggle(anchorSubClassIndicator, ft.CheckboxToggle("classIndicator")))
+        anchorSubClassIndicator.featureOption = "classIndicator"
         table.insert(ft.toggles, CreateFeatureToggle(anchorSubInterruptIcon, ft.CheckboxToggle("castBarInterruptIconEnabled")))
+        anchorSubInterruptIcon.featureOption = "castBarInterruptIconEnabled"
         table.insert(ft.toggles, CreateFeatureToggle(anchorSubQuestIndicator, ft.CheckboxToggle("questIndicator")))
+        anchorSubQuestIndicator.featureOption = "questIndicator"
 
         function ft.Refresh()
             for _, toggle in ipairs(ft.toggles) do
@@ -7816,9 +7774,9 @@ local function guiFrameLook()
     local outlineOptions = { "THICKOUTLINE", "OUTLINE", "" }
 
     local function SetWidgetEnabled(widget, enabled)
-        widget:SetEnabled(enabled)
-        if widget:GetObjectType() == "CheckButton" then
-            widget:SetAlpha(enabled and 1 or 0.5)
+        widget:SetAlpha(enabled and 1 or 0.5)
+        if widget:GetObjectType() ~= "Frame" then
+            widget:SetEnabled(enabled)
         end
     end
 
@@ -7826,6 +7784,7 @@ local function guiFrameLook()
         local f = CreateFrame("Frame", "BBFFontTexture" .. key .. "Window", UIParent, "BasicFrameTemplateWithInset")
         f:SetSize(width or 260, height)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
+        BBF.TrackPopup(f)
         f:SetFrameLevel(550)
         f:SetClampedToScreen(true)
         f:SetToplevel(true)
@@ -7869,9 +7828,9 @@ local function guiFrameLook()
     end
 
     local function AddFontDropdowns(f, prefix, firstY)
-        local font = f.Add(CreateFontDropdown(prefix .. "Font", f, L["Select_Font"], prefix .. "Font", function()
+        local font = f.Add(CreateFontDropdown(prefix .. "Font", f, L["Default"], prefix .. "Font", function()
             BBF.SetCustomFonts()
-        end, { anchorFrame = f, x = 70, y = firstY, label = L["Font"] }))
+        end, { anchorFrame = f, x = 70, y = firstY, label = L["Font"] }, nil, nil, nil, L["Default"]))
         local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], prefix .. "FontOutline", outlineOptions, function()
             BBF.SetCustomFonts()
         end, { anchorFrame = font, x = 0, y = -5 }, 155))
@@ -7889,6 +7848,13 @@ local function guiFrameLook()
         end
     end
 
+    local function AddShadowBox(f, key, anchor, x, func)
+        local shadow = f.Add(CreateCheckbox(key, L["Font_Shadow"], f, nil, func or BBF.SetCustomFonts))
+        shadow:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x or -58, -2)
+        CreateTooltipTwo(shadow, L["Font_Shadow"], L["Tooltip_Font_Shadow_Desc"])
+        return shadow
+    end
+
     ----------------------
     -- Fonts
     ----------------------
@@ -7902,7 +7868,7 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 248)
+        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 272)
         local color = f.Add(CreateCheckbox("unitFrameFontColor", L["FontTexture_Color_Text"], f))
         color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["FontTexture_Color_Text"], L["Tooltip_UnitFrame_Font_Color_Desc"])
@@ -7911,11 +7877,12 @@ local function guiFrameLook()
             f.Refresh()
         end)
         local _, outline = AddFontDropdowns(f, "unitFrame", -38)
-        f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
+        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
             BBF.SetCustomFonts()
         end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        AddShadowBox(f, "unitFrameFontShadow", size)
         local levelHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        levelHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -156)
+        levelHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -180)
         levelHeader:SetFont(fontLarge, 14)
         levelHeader:SetTextColor(1, 1, 1)
         levelHeader:SetText(L["FontTexture_Level_Text_Header"])
@@ -7950,7 +7917,7 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameValueFont, "UnitFrameValueFont", 172)
+        local f = AddPopup(changeUnitFrameValueFont, "UnitFrameValueFont", 198)
         local color = f.Add(CreateCheckbox("unitFrameValueFontColor", L["Color"], f))
         color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["UnitFrame_Numbers_Font_Color"], L["Tooltip_UnitFrame_Numbers_Font_Color_Desc"])
@@ -7961,9 +7928,10 @@ local function guiFrameLook()
             end
         end)
         local _, outline = AddFontDropdowns(f, "unitFrameValue", -40)
-        f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameValueFontSize", fontSizeOptions, function()
+        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameValueFontSize", fontSizeOptions, function()
             BBF.SetCustomFonts()
         end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        AddShadowBox(f, "unitFrameValueFontShadow", size)
         f.Refresh()
     end
 
@@ -7975,7 +7943,7 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changePartyFrameFont, "PartyFrameFont", 172)
+        local f = AddPopup(changePartyFrameFont, "PartyFrameFont", 198)
         local color = f.Add(CreateCheckbox("partyFrameFontColor", L["Color"], f))
         color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["Color"], L["Tooltip_Change_Party_Font_Color_Desc"])
@@ -7994,6 +7962,7 @@ local function guiFrameLook()
             BBF.SetCustomFonts()
         end, { anchorFrame = size, x = 77.5, y = 25 }, 77.5))
         CreateTooltipTwo(statusSize, L["Tooltip_Status_Text_Size"])
+        AddShadowBox(f, "partyFrameFontShadow", size)
         f.Refresh()
     end
 
@@ -8019,9 +7988,9 @@ local function guiFrameLook()
         charges:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
         CreateTooltipTwo(charges, L["Charges"], L["Tooltip_Charges_Font_Desc"])
 
-        local font = f.Add(CreateFontDropdown("actionBarFont", f, L["Select_Font"], "actionBarFont", function()
+        local font = f.Add(CreateFontDropdown("actionBarFont", f, L["Default"], "actionBarFont", function()
             BBF.SetCustomFonts()
-        end, { anchorFrame = f, x = 70, y = -40, label = L["Font"] }))
+        end, { anchorFrame = f, x = 70, y = -40, label = L["Font"] }, nil, nil, nil, L["Default"]))
         local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], "actionBarFontOutline", outlineOptions, function()
             BBF.SetCustomFonts()
         end, { anchorFrame = font, x = 0, y = -5 }, 77.5))
@@ -8042,6 +8011,7 @@ local function guiFrameLook()
             BBF.SetCustomFonts()
         end, { anchorFrame = size, x = 77.5, y = 0 }, 77.5), function() return charges:GetChecked() end)
         CreateTooltipTwo(chargeSize, L["Tooltip_Charge_Text_Size"])
+        AddShadowBox(f, "actionBarFontShadow", size)
         charges:HookScript("OnClick", function()
             BBF.FontColors()
             f.Refresh()
@@ -8053,16 +8023,17 @@ local function guiFrameLook()
     changeActionBarCDFont:SetPoint("TOPLEFT", changeActionBarFont, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changeActionBarCDFont, L["Change_ActionBar_CD_Font"], L["Tooltip_Change_ActionBar_CD_Font_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changeActionBarCDFont, "ActionBarCDFont", 148)
-        local font = f.Add(CreateFontDropdown("actionBarCDFont", f, L["Select_Font"], "actionBarCDFont", function()
+        local f = AddPopup(changeActionBarCDFont, "ActionBarCDFont", 172)
+        local font = f.Add(CreateFontDropdown("actionBarCDFont", f, L["Default"], "actionBarCDFont", function()
             BBF.ActionBarCooldownFont()
-        end, { anchorFrame = f, x = 70, y = -26, label = L["Font"] }))
+        end, { anchorFrame = f, x = 70, y = -26, label = L["Font"] }, nil, nil, nil, L["Default"]))
         local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], "actionBarCDFontOutline", outlineOptions, function()
             BBF.ActionBarCooldownFont()
         end, { anchorFrame = font, x = 0, y = -5 }, 155))
-        f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "actionBarCDFontSize", fontSizeOptions, function()
+        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "actionBarCDFontSize", fontSizeOptions, function()
             BBF.ActionBarCooldownFont()
         end, { anchorFrame = outline, x = 0, y = -5 }, 155))
+        AddShadowBox(f, "actionBarCDFontShadow", size, nil, BBF.ActionBarCooldownFont)
         f.Refresh()
     end
 
@@ -8090,10 +8061,19 @@ local function guiFrameLook()
         f.Refresh()
     end
 
+    local useSlugFonts = CreateCheckbox("useSlugFonts", L["Use_Slug_Fonts"], guiFrameLook)
+    useSlugFonts:SetPoint("TOPLEFT", changeAllFontsIngame, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(useSlugFonts, L["Use_Slug_Fonts"], string.format(L["Tooltip_Use_Slug_Fonts_Desc"], L["Tooltip_One_Font_All_Text_Desc"]), L["Tooltip_Use_Slug_Fonts_Note"])
+    useSlugFonts:HookScript("OnClick", function()
+        BBF.SetCustomFonts()
+        BBF.ActionBarCooldownFont()
+        BBF.ShowPopup("BBF_CONFIRM_RELOAD")
+    end)
+
     ----------------------
     -- Miscellaneous
     ----------------------
-    local miscText = CreateSectionHeader(L["Miscellaneous"], "Campaign-QuestLog-LoreBook", 22, 22, changeAllFontsIngame, "BOTTOMLEFT", 24, -16)
+    local miscText = CreateSectionHeader(L["Miscellaneous"], "Campaign-QuestLog-LoreBook", 22, 22, useSlugFonts, "BOTTOMLEFT", 24, -16)
 
     local changeXpBarTexture = CreateCheckbox("changeXpBarTexture", L["Change_XP_Rep_Bar_Texture"], guiFrameLook)
     changeXpBarTexture:SetPoint("TOPLEFT", miscText, "BOTTOMLEFT", -24, pixelsOnFirstBox)
@@ -8940,9 +8920,6 @@ local function guiFrameAuras()
     local playerAuraSpacingY = CreateSlider(playerAuraFiltering, L["Vertical_Padding"], -10, 10, 1, "playerAuraSpacingY", "Y")
     playerAuraSpacingY:SetPoint("TOP", playerAuraSpacingX, "BOTTOM", 0, -15)
 
-    local maxPlayerAurasPerRow = CreateSlider(playerAuraFiltering, L["Max_Auras_Per_Row"], 1, 20, 1, "maxPlayerAurasPerRow")
-    maxPlayerAurasPerRow:SetPoint("TOP", playerAuraSpacingY, "BOTTOM", 0, -15)
-
     local moreAuraSettings = contentFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     moreAuraSettings:SetPoint("TOP", PlayerAuraBorder, "BOTTOM", -100, -215)
     moreAuraSettings:SetText(L["More_Aura_Settings"])
@@ -9278,6 +9255,7 @@ local function guiMisc()
         { key = "colorTooltipsNpc", label = L["Color_Tooltips_Npc"] },
         { key = "colorTooltipsLevel", label = L["Color_Tooltips_Level"] },
         { key = "colorTooltipsFaction", label = L["Color_Tooltips_Faction"] },
+        { key = "colorTooltipsGuild", label = L["Color_Tooltips_Guild"], colorKey = "colorTooltipsGuildColor" },
         { key = "colorTooltipsHideFaction", label = L["Color_Tooltips_Hide_Faction"] },
         { key = "colorTooltipsFactionIcon", label = L["Color_Tooltips_Faction_Icon"], tooltip = L["Tooltip_Color_Tooltips_Faction_Icon"] },
         { key = "colorTooltipsHideHealthbar", label = L["Color_Tooltips_Hide_Healthbar"], tooltip = L["Tooltip_Color_Tooltips_Hide_Healthbar"] },
@@ -9370,6 +9348,7 @@ local function guiMisc()
             BBF.OpenActionBarRangeWindow(self)
         end
     end)
+    actionBarRangeColor.searchPopup = true
 
     local actionBarCDTextColor = CreateCheckbox("actionBarCDTextColor", L["ActionBar_CD_Text_Color"], contentFrame, nil, BBF.ActionBarCooldownTextColor)
     actionBarCDTextColor:SetPoint("TOPLEFT", actionBarRangeColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
@@ -9379,6 +9358,7 @@ local function guiMisc()
             BBF.OpenActionBarCDTextWindow(self)
         end
     end)
+    actionBarCDTextColor.searchPopup = true
     if not BBF.CanFormatCooldownText() then
         notWorking(actionBarCDTextColor)
     end
@@ -9414,10 +9394,14 @@ local function guiMisc()
     local hideStanceBar = CreateCheckbox("hideStanceBar", L["Hide_StanceBar"], contentFrame, nil, BBF.HideFrames)
     hideStanceBar:SetPoint("TOPLEFT", hidePetActionBar, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
 
+    local shortenKeybinds = CreateCheckbox("shortenKeybinds", L["Shorten_Keybinds"], contentFrame, nil, BBF.ShortenKeybinds)
+    shortenKeybinds:SetPoint("TOPLEFT", hideStanceBar, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(shortenKeybinds, L["Shorten_Keybinds"], L["Tooltip_Shorten_Keybinds_Desc"])
+
     ----------------------
     -- Combo Points / Resource:
     ----------------------
-    local comboPointsText = CreateSectionHeader(L["Combo_Points_Resource"], "ClassOverlay-ComboPoint", 20, 20, hideStanceBar, "BOTTOMLEFT", 24, -16)
+    local comboPointsText = CreateSectionHeader(L["Combo_Points_Resource"], "ClassOverlay-ComboPoint", 20, 20, shortenKeybinds, "BOTTOMLEFT", 24, -16)
 
     local enableLegacyComboPoints = CreateCheckbox("enableLegacyComboPoints", L["Legacy_Combo_Points"], contentFrame)
     enableLegacyComboPoints:SetPoint("TOPLEFT", comboPointsText, "BOTTOMLEFT", -24, pixelsOnFirstBox)
@@ -9453,6 +9437,7 @@ local function guiMisc()
             f:SetScript("OnDragStart", f.StartMoving)
             f:SetScript("OnDragStop", f.StopMovingOrSizing)
             f:SetFrameStrata("DIALOG")
+            BBF.TrackPopup(f)
             f:SetFrameLevel(550)
             f:SetClampedToScreen(true)
             f:SetToplevel(true)
@@ -9511,6 +9496,7 @@ local function guiMisc()
             BBF.OpenLegacyComboSliderWindow()
         end
     end)
+    enableLegacyComboPoints.searchPopup = true
 
     local alwaysShowLegacyComboPoints = CreateCheckbox("alwaysShowLegacyComboPoints", L["Show_Always"], enableLegacyComboPoints)
     alwaysShowLegacyComboPoints:SetPoint("LEFT", legacyBlueComboPoints.text, "RIGHT", 0, 0)
@@ -9821,9 +9807,13 @@ local function guiMisc()
         end
     end)
 
+    local fastLoot = CreateCheckbox("fastLoot", L["Fast_Loot"], contentFrame, nil, BBF.FastLoot)
+    fastLoot:SetPoint("TOPLEFT", addUnitFrameBgTexture, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(fastLoot, L["Fast_Loot"], L["Tooltip_Fast_Loot_Desc"])
+
     if BBF.isEra then
         contentFrame.colorShamansBlue = CreateCheckbox("colorShamansBlue", L["Color_Shamans_Blue"], contentFrame)
-        contentFrame.colorShamansBlue:SetPoint("TOPLEFT", addUnitFrameBgTexture, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+        contentFrame.colorShamansBlue:SetPoint("TOPLEFT", fastLoot, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
         CreateTooltipTwo(contentFrame.colorShamansBlue, L["Color_Shamans_Blue"], L["Tooltip_Color_Shamans_Blue_Desc"])
         contentFrame.colorShamansBlue:HookScript("OnClick", function()
             BBF.UpdateFrames()
@@ -9834,7 +9824,7 @@ local function guiMisc()
 
     if BBF.isMoP then
         local totemFrameScale = CreateSlider(contentFrame, L["TotemFrame_Size"], 0.7, 1.4, 0.01, "totemFrameScale")
-        totemFrameScale:SetPoint("TOPLEFT", addUnitFrameBgTexture, "BOTTOMLEFT", 5, -20)
+        totemFrameScale:SetPoint("TOPLEFT", fastLoot, "BOTTOMLEFT", 5, -20)
     end
 end
 
@@ -9846,11 +9836,9 @@ local function guiChatFrame()
     InterfaceOptions_AddCategory(guiChatFrame)
 
     local bgImg = guiChatFrame:CreateTexture(nil, "BACKGROUND")
-    bgImg:SetAtlas("professions-recipe-background")
+    bgImg:SetColorTexture(0, 0, 0, 0.4)
     bgImg:SetPoint("CENTER", guiChatFrame, "CENTER", -8, 4)
     bgImg:SetSize(680, 610)
-    bgImg:SetAlpha(0.4)
-    bgImg:SetVertexColor(0,0,0)
 
     local playerAuraGlows = CreateCheckbox("playerAuraGlows", L["Extra_Aura_Glow"], guiChatFrame)
     playerAuraGlows:SetPoint("TOPLEFT", debuffDotChecker, "BOTTOMLEFT", -15, -22)
@@ -10354,12 +10342,14 @@ function BBF.CreateIntroMessageWindow()
         else
             BBF.IntroMessageWindow:SetPoint("CENTER", UIParent, "CENTER", 0, 45)
         end
+        BBF.IntroMessageWindow:SetScale(1 / UIParent:GetEffectiveScale())
         BBF.IntroMessageWindow:Show()
         return
     end
 
     BBF.IntroMessageWindow = CreateFrame("Frame", "BBFIntro", UIParent, "PortraitFrameTemplate")
     BBF.IntroMessageWindow:SetSize(470, 550)
+    BBF.IntroMessageWindow:SetScale(1 / UIParent:GetEffectiveScale())
     BBF.IntroMessageWindow.Bg:SetDesaturated(true)
     BBF.IntroMessageWindow.Bg:SetVertexColor(0.5,0.5,0.5, 0.98)
     if BBP and BBP.IntroMessageWindow and BBP.IntroMessageWindow:IsShown() then

@@ -11,7 +11,7 @@ function BBF.BuffDurationFontOverride(font, size, flags)
     if db.buffDurationFontOutline ~= nil then
         flags = db.buffDurationFontOutline
     end
-    return font, size, flags
+    return font, size, BBF.FontFlags(flags)
 end
 
 local function ApplyBlizzardDurationFont(text)
@@ -23,6 +23,11 @@ local function ApplyBlizzardDurationFont(text)
         if not font then return end
         orig = { font, size, flags }
         text.bbfOrigDurationFont = orig
+    end
+    if durationFontOn then
+        BBF.SetFontShadow(text, "buffDurationFontShadow")
+    elseif text.bbfOgShadow then
+        BBF.SetFontShadow(text)
     end
     text:SetFont(BBF.BuffDurationFontOverride(orig[1], orig[2], orig[3]))
 end

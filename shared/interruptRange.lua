@@ -19,16 +19,7 @@ local function GetRangeLook()
 end
 
 local function IsOutOfRange(spellID, unit)
-    local inRange
-    if C_Spell and C_Spell.IsSpellInRange then
-        inRange = C_Spell.IsSpellInRange(spellID, unit)
-    elseif IsSpellInRange then
-        local name = GetSpellInfo(spellID)
-        local result = name and IsSpellInRange(name, unit)
-        if result ~= nil then
-            inRange = result == 1 or result == true
-        end
-    end
+    local inRange = C_Spell.IsSpellInRange(spellID, unit)
     if issecretvalue(inRange) then return false end
     return inRange == false
 end
@@ -61,7 +52,7 @@ local function HookBorder(frame)
     local border = frame.border
     if frame.bbfBorderHooked == border then return end
     frame.bbfBorderHooked = border
-    frame.bbfBorderR, frame.bbfBorderG, frame.bbfBorderB, frame.bbfBorderA = border:GetVertexColor()
+    frame.bbfBorderR, frame.bbfBorderG, frame.bbfBorderB, frame.bbfBorderA = BBF.ReadColor(border, true)
     hooksecurefunc(border, "SetVertexColor", function(_, r, g, b, a)
         if frame.bbfPaintingBorder then return end
         frame.bbfBorderR, frame.bbfBorderG, frame.bbfBorderB, frame.bbfBorderA = r, g, b, a
@@ -77,7 +68,7 @@ local function ApplyLook(frame)
     local out = frame.bbfRangeOut
     if not out and not frame.bbfRangeStyled then return end
     local overlayMode, c, desat = GetRangeLook()
-    local borderMode = BetterBlizzFramesDB.interruptIconRangeBorder and frame.border
+    local borderMode = BetterBlizzFramesDB.interruptIconBorder and BetterBlizzFramesDB.interruptIconRangeBorder and frame.border
     if borderMode then
         HookBorder(frame)
         frame.bbfRangeBorderColor = out and c or nil
@@ -171,5 +162,93 @@ function BBF.RefreshInterruptIconRange()
         StartTicker()
     elseif eventFrame then
         eventFrame:UnregisterAllEvents()
+    end
+end
+
+do
+    local LOW, BASE, HIGH = { 1, 0.1, 0.1, 1 }, { 1, 1, 0.1, 1 }, { 1, 1, 1, 1 }
+
+    local function CountdownText(cooldown)
+        if cooldown.GetCountdownFontString then
+            return cooldown:GetCountdownFontString()
+        end
+        for _, region in ipairs({ cooldown:GetRegions() }) do
+            if region:GetObjectType() == "FontString" then
+                return region
+            end
+        end
+    end
+
+    local function FontPath(db)
+        local name = db.interruptIconCDTextFontEnabled and db.interruptIconCDTextFont
+            or (db.changeAllFontsIngame and db.allIngameFont)
+        return name and LibStub("LibSharedMedia-3.0"):Fetch("font", name, true)
+    end
+
+    function BBF.StyleInterruptIconTimer(cooldown)
+        local db = BetterBlizzFramesDB
+        local on = db.interruptIconCDText and true or false
+        if not on and not cooldown.bbfTimerStyled then return end
+        cooldown.bbfTimerStyled = on
+
+        if BBF.CanFormatCooldownText() then
+            cooldown:SetCountdownFormatter(on and (BBF.GetTimerFormatter(
+                db.interruptIconCDTextLowColor or LOW,
+                db.interruptIconCDTextLowThreshold or 6,
+                db.interruptIconCDTextMilliseconds,
+                false,
+                db.interruptIconCDTextBaseColor or BASE,
+                db.interruptIconCDTextHighThreshold or 30,
+                db.interruptIconCDTextHighColor or HIGH
+            )) or nil)
+        end
+
+        local text = CountdownText(cooldown)
+        if not text then return end
+        local og = text.bbfTimerOg
+        if not og then
+            local font, size, flags = text:GetFont()
+            local r, g, b, a = text:GetTextColor()
+            local sx, sy = text:GetShadowOffset()
+            local sr, sg, sb, sa = text:GetShadowColor()
+            og = { font, size, flags, r, g, b, a, sx, sy, sr, sg, sb, sa }
+            text.bbfTimerOg = og
+        end
+
+        local fontOn = on and db.interruptIconCDTextFontEnabled
+        if fontOn and db.interruptIconCDTextFontShadow then
+            text:SetShadowOffset(1, -1)
+            text:SetShadowColor(0, 0, 0, 1)
+        elseif fontOn then
+            text:SetShadowOffset(0, 0)
+        else
+            text:SetShadowOffset(og[8], og[9])
+            text:SetShadowColor(og[10], og[11], og[12], og[13])
+        end
+
+        if not on then
+            if og[1] then text:SetFont(og[1], og[2], og[3]) end
+            text:SetTextColor(og[4], og[5], og[6], og[7])
+            return
+        end
+
+        if og[1] then
+            local flags = og[3]
+            if fontOn then
+                flags = BBF.FontFlags(db.interruptIconCDTextFontOutline)
+            end
+            text:SetFont(FontPath(db) or og[1], og[2] * (db.interruptIconCDTextSize or 1), flags)
+        end
+        local c = db.interruptIconCDTextBaseColor or BASE
+        text:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    end
+
+    function BBF.UpdateInterruptIconTimers()
+        for _, bar in ipairs({ TargetFrameSpellBar, FocusFrameSpellBar }) do
+            local frame = bar.interruptIconFrame
+            if frame then
+                BBF.StyleInterruptIconTimer(frame.cooldown)
+            end
+        end
     end
 end

@@ -62,7 +62,7 @@ local function LayoutBorder(frame)
         local up = math.floor(pixels / 2) * px
         separator:SetPoint("TOPLEFT", frame.healthBar, "BOTTOMLEFT", 0, up)
         separator:SetPoint("BOTTOMRIGHT", frame.powerBar, "TOPRIGHT", 0, -(size - up))
-        separator:SetAlphaFromBoolean(frame.powerBar:IsShown(), 1, 0)
+        BBF.AlphaFromBoolean(separator, frame.powerBar:IsShown(), 1, 0)
     end
 end
 

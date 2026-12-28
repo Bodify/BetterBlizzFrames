@@ -375,6 +375,7 @@ function BBF.DarkmodeFrames(bypass)
     if not bypass and not BetterBlizzFramesDB.darkModeUi then return end
 
     BBF.CombatIndicatorCaller()
+    BBF.ClassIndicatorCaller()
 
     local desaturationValue = BetterBlizzFramesDB.darkModeUi and true or false
     local vertexColor = BetterBlizzFramesDB.darkModeUi and BetterBlizzFramesDB.darkModeColor or 1
@@ -685,6 +686,20 @@ function BBF.DarkmodeFrames(bypass)
             for _, button in ipairs(buttons) do
                 applySettings(button, actionBarSat, actionBarColor)
                 BBF.HookVertexColor(button, actionBarColor, actionBarColor, actionBarColor, 1)
+            end
+        end
+
+        for _, textures in ipairs({
+            MainStatusTrackingBarContainer.MainMenuBarTextures,
+            MainStatusTrackingBarContainer.StandaloneTextures,
+            SecondaryStatusTrackingBarContainer.MainMenuBarTextures,
+            SecondaryStatusTrackingBarContainer.StandaloneTextures,
+            PetActionBar.BackgroundArtTextures,
+            PossessActionBar.BackgroundArtTextures,
+            { StanceBar.BackgroundArtLeft, StanceBar.BackgroundArtMiddle, StanceBar.BackgroundArtRight },
+        }) do
+            for _, texture in ipairs(textures) do
+                applySettings(texture, actionBarSat, actionBarColor)
             end
         end
 

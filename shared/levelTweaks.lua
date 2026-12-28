@@ -163,9 +163,17 @@ local function OnSetPoint(fs, point, relativeTo, relativePoint, x, y)
     end
 end
 
+local function TextTweaked(group)
+    local db = BetterBlizzFramesDB
+    if not db.unitFrameIconTweaks then return false end
+    local keys = KEYS[group]
+    return db[keys.textScale] ~= 1 or db[keys.x] ~= 0 or db[keys.y] ~= 0 or db[keys.textX] ~= 0 or db[keys.textY] ~= 0
+        or db.levelTweakFont ~= nil or db.levelTweakFontOutline ~= nil
+end
+
 function BBF.TweakLevelText(fs, group)
     if not fs.bbfLevelGroup then
-        if not BetterBlizzFramesDB.unitFrameIconTweaks then return end
+        if not TextTweaked(group) then return end
         fs.bbfLevelGroup = group
         local file, _, flags = fs:GetFont()
         fs.bbfLevelBaseFont = { file, flags }

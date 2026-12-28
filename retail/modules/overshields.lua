@@ -78,7 +78,7 @@ local function AdjustAbsorbGlow(absorbGlow, anchorBar, clamped)
         glow:SetPoint("BOTTOMLEFT", barTex, "BOTTOMLEFT", ABSORB_GLOW_OFFSET, -1)
         glow.bbfAnchored = true
     end
-    glow:SetAlphaFromBoolean(clamped, BetterBlizzFramesDB.hideAllAbsorbGlow and 0 or ABSORB_GLOW_ALPHA, 0)
+    BBF.AlphaFromBoolean(glow, clamped, BetterBlizzFramesDB.hideAllAbsorbGlow and 0 or ABSORB_GLOW_ALPHA, 0)
 end
 
 local function BBF_UnitFrameHealPredictionBars_Update(frame)
@@ -135,8 +135,8 @@ local function BBF_UnitFrameHealPredictionBars_Update(frame)
 
     overshieldBar:SetMinMaxValues(0, maxVal)
     overshieldBar:SetValue(totalAbsorbs)
-    overshieldBar:SetAlphaFromBoolean(clamped, 1, 0)
-    blizzAbsorbOverlay:SetAlphaFromBoolean(clamped, 0, 1)
+    BBF.AlphaFromBoolean(overshieldBar, clamped, 1, 0)
+    BBF.AlphaFromBoolean(blizzAbsorbOverlay, clamped, 0, 1)
     AdjustAbsorbGlow(absorbGlow, overshieldBar, clamped)
 end
 
@@ -168,7 +168,7 @@ local function BBF_CompactUnitFrame_UpdateHealPrediction(frame)
 
     overshieldBar:SetMinMaxValues(0, maxVal)
     overshieldBar:SetValue(totalAbsorbs)
-    overshieldBar:SetAlphaFromBoolean(clamped, 1, 0)
+    BBF.AlphaFromBoolean(overshieldBar, clamped, 1, 0)
     AdjustAbsorbGlow(absorbGlow, overshieldBar, clamped)
 end
 
@@ -188,8 +188,8 @@ local function BBF_UpdatePersonalResourceFrame()
 
     overshieldBar:SetMinMaxValues(0, maxVal)
     overshieldBar:SetValue(totalAbsorbs)
-    overshieldBar:SetAlphaFromBoolean(clamped, 1, 0)
-    totalAbsorbOverlay:SetAlphaFromBoolean(clamped, 0, 1)
+    BBF.AlphaFromBoolean(overshieldBar, clamped, 1, 0)
+    BBF.AlphaFromBoolean(totalAbsorbOverlay, clamped, 0, 1)
     AdjustAbsorbGlow(absorbGlow, overshieldBar, clamped)
 end
 

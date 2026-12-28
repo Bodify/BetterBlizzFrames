@@ -298,7 +298,8 @@ local function SetBronze(texture)
             texture:SetVertexColor(BRONZE_R, BRONZE_G, BRONZE_B, 1)
         else
             local r, g, b = UnitBronzeColor()
-            texture:SetVertexColor(r, g, b, 1)
+            local shade = texture.bbfBronzeShade or 1
+            texture:SetVertexColor(r * shade, g * shade, b * shade, 1)
         end
     end
     texture.bbfBronzeChanging = false
@@ -343,7 +344,8 @@ function BBF.ExtraBronzeColor(texture)
     if texture.bbfBronzeUnit and RetailBronzeTintActive() and not BBF.RetailTexturesOn(texture.bbfBronzeUnit) then return end
     if texture.bbfClassicHD then return k, k, k, false end
     local r, g, b = UnitBronzeColor()
-    return r, g, b, true
+    local shade = texture.bbfBronzeShade or 1
+    return r * shade, g * shade, b * shade, true
 end
 
 local function GetUnitFrameBorderTextures()
@@ -867,6 +869,7 @@ function BBF.UpdateBronzeTint()
     end
     BBF.UpdateThreatBorderTint()
     BBF.RacialIndicatorCaller()
+    BBF.ClassIndicatorCaller()
     BBF.CombatIndicatorCaller()
     BBF.UpdateCastbarBronzeRemoval()
     if BronzeTintActive() then
@@ -882,7 +885,8 @@ function BBF.UpdateBronzeTint()
                 if texture.bbfBronzeRestoreSat then
                     texture:SetDesaturated(false)
                 end
-                texture:SetVertexColor(1, 1, 1, 1)
+                local shade = texture.bbfDefaultShade or 1
+                texture:SetVertexColor(shade, shade, shade, 1)
             end
         end
     end
@@ -1262,6 +1266,23 @@ end
 
 local playerManaHeightHooked, playerManaHeightFrame
 
+local PLAYER_MANA = { 11, -61, 128.5, 17.5, -1.5, 3.5, 125, 86.5 }
+
+local PLAYER_ALT_MANA = { 125, 129, 17, -2.5, 3.2, 10.5, 17.5 }
+
+function BBF.SizeForeverAltManaBar(bar)
+    local alt = PLAYER_ALT_MANA
+    bar:SetSize(alt[1], alt[6])
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 87, alt[7])
+    bar.ManaBarMask:SetSize(alt[2], alt[3])
+    bar.ManaBarMask:ClearAllPoints()
+    bar.ManaBarMask:SetPoint("TOPLEFT", bar, "TOPLEFT", alt[4], alt[5])
+end
+
+local TARGET_MANA = { 11, 0, 128.2, 17.5, 3.5, 3.5 }
+
+
 local function ApplyPlayerManaHeight()
     if BetterBlizzFramesDB.classicFrames then return end
     if BBF.HasNoPortrait("player") then return end
@@ -1278,20 +1299,24 @@ local function ApplyPlayerManaHeight()
         return
     end
     local manaBar = PlayerFrame_GetManaBar()
-    manaBar:SetHeight(11)
+    local alt = PlayerFrame.AltManaBarBBF
+    if alt and alt.ManaBarMask and not alt.bbfRetailMask then
+        BBF.SizeForeverAltManaBar(alt)
+    end
+    local mana = PLAYER_MANA
+    manaBar:SetHeight(mana[1])
     if PlayerFrame.unit == "vehicle" then return end
     local point, relativeTo, relativePoint = manaBar:GetPoint()
-    local big = BBF.BigPlayerHealthbar and BBF.BigPlayerHealthbar()
-    manaBar:SetWidth(125.5)
-    manaBar:SetPoint(point, relativeTo, relativePoint, 86, big and -61.5 or -61)
-    manaBar.ManaBarMask:SetSize(big and 129.5 or 128.5, 17)
+    manaBar:SetWidth(mana[7])
+    manaBar:SetPoint(point, relativeTo, relativePoint, mana[8], mana[2])
+    manaBar.ManaBarMask:SetSize(mana[3], mana[4])
     manaBar.ManaBarMask:ClearAllPoints()
-    manaBar.ManaBarMask:SetPoint("TOPLEFT", manaBar, "TOPLEFT", big and -2 or -1, big and 3 or 2.5)
+    manaBar.ManaBarMask:SetPoint("TOPLEFT", manaBar, "TOPLEFT", mana[5], mana[6])
 end
 
 function BBF.UpdatePlayerManaHeight()
     if BBF.ClassicStyleAddon() then return end
-    if not playerManaHeightHooked and PlayerFrame_UpdateManaBarVisuals then
+    if not playerManaHeightHooked then
         playerManaHeightHooked = true
         hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", ApplyPlayerManaHeight)
     end
@@ -1453,17 +1478,17 @@ end
 local playerMaskHooked
 local PLAYER_HEALTH_MASK = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask"
 
-local function PlaceDefaultHealthMask(mask, healthBar, width, x)
+local function PlaceDefaultHealthMask(mask, healthBar, width, height, x)
     mask:SetAtlas(PLAYER_HEALTH_MASK)
     mask:ClearAllPoints()
-    mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", x, 6.5)
-    mask:SetSize(width, 33.5)
+    mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", x, 7)
+    mask:SetSize(width, height)
 end
 
 function BBF.UpdatePlayerHealthMask()
     if BBF.ClassicStyleAddon() then return end
     local db = BetterBlizzFramesDB
-    if not playerMaskHooked and PlayerFrame_UpdateHealthBarVisuals then
+    if not playerMaskHooked then
         playerMaskHooked = true
         hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", BBF.UpdatePlayerHealthMask)
     end
@@ -1472,7 +1497,7 @@ function BBF.UpdatePlayerHealthMask()
     if BBF.BigPlayerHealthbar and BBF.BigPlayerHealthbar() then return end
     if BBF.PlayerManaHiddenArt and BBF.PlayerManaHiddenArt() then return end
     local hpContainer = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer
-    PlaceDefaultHealthMask(hpContainer.HealthBarMask, hpContainer.HealthBar, 128.5, -1.5)
+    PlaceDefaultHealthMask(hpContainer.HealthBarMask, hpContainer.HealthBar, 128.5, 34, -1.5)
 end
 
 local targetMaskHooked = {}
@@ -1523,22 +1548,20 @@ function BBF.UpdateTargetHealthMask(frame)
         BBF.MaskRetailSlot(manaBar.ManaBarMask, tex, "mana")
         return
     end
-    local mirror = BBF.GetHealthbarMirror(frame)
-    local bigMana = mirror and mirror.layout.bigMana
+    local mana = TARGET_MANA
     if not InCombatLockdown() then
-        manaBar:SetSize(bigMana and 136 or 135, 11)
+        manaBar:SetSize(135, mana[1])
         manaBar:ClearAllPoints()
-        manaBar:SetPoint("TOPRIGHT", main.HealthBarsContainer, "BOTTOMRIGHT", bigMana and 5 or 4, -0.5)
+        manaBar:SetPoint("TOPRIGHT", main.HealthBarsContainer, "BOTTOMRIGHT", 4, mana[2])
     end
     local manaMask = manaBar.ManaBarMask
-    manaMask:SetSize(bigMana and 259.5 or 257.5, 17)
+    manaMask:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask")
+    manaMask:SetSize(mana[3], mana[4])
     manaMask:ClearAllPoints()
-    manaMask:SetPoint("TOPLEFT", manaBar, "TOPLEFT", bigMana and -61.5 or -61, 3)
+    manaMask:SetPoint("TOPLEFT", manaBar, "TOPLEFT", mana[5], mana[6])
     if UnitExists(unit) and UnitClassification(unit) == "minus" then return end
     local hpContainer = frame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer
-    local healthTexture = BBF.UnitFrameTextureOnFor(unit)
-    local maskX = (healthTexture and -1 or -1.5) + (frame.bbfDefaultHealthBar and 0.5 or 0)
-    PlaceDefaultHealthMask(hpContainer.HealthBarMask, hpContainer.HealthBar, healthTexture and 128.5 or 129, maskX)
+    PlaceDefaultHealthMask(hpContainer.HealthBarMask, hpContainer.HealthBar, 128.3, 34, frame.bbfDefaultHealthBar and -0.5 or -1)
 end
 
 local groupIconHooked
@@ -1590,9 +1613,9 @@ function BBF.UpdateReducedGroupIcons()
 end
 
 local petHealth = {
-    default = { 11.5, 23.5, 6.5, 0, -24, 77, 2, -6, 77, 8.5, -3, 0.5 },
-    reduced = { 13, 30, 9, -1, -25.5, 70.5, 2.5, -5, 76.5, 7, -3, -1 },
-    big = { 23, 55, 16, -1, -25.5, 70.5, 2.5, -5, 76.5, 7, -3, -1 },
+    default = { 11.5, 24.3, 6.5, -0.5, -24.2, 72, 2, -6, 77, 9, -3, 0.5, 73, 125.8, 15, 2.5 },
+    reduced = { 13, 31, 9, -1, -24.2, 70.5, 2.5, -5, 77, 9, -3.5, -0.5, 73.5, 125.8, 15, 2.5 },
+    big = { 23, 55, 16, -1.2, -24.2, 70.5, 2.5, -5, 77, 9, -3.5, -0.5, 73.8, 125.8, 15, 2.5 },
 }
 
 function BBF.PetBigMode()
@@ -1609,7 +1632,7 @@ end
 
 function BBF.PlacePetHealthTexts()
     if BBF.ClassicStyleAddon() then return end
-    if BBF.ApplyTextArea and BBF.ApplyTextArea(PetFrame) then return end
+    if BBF.ApplyStatusTexts(PetFrame) then return end
     local db = BetterBlizzFramesDB
     local big = BBF.PetBigMode() == "big"
     local y = (db.hideUnitFramePetMana and big and -1 or 0) + (db.biggerHealthbarsNameInside and big and -5 or 0)
@@ -1635,7 +1658,7 @@ function BBF.UpdateDefaultPetBars()
     if (BBF.RetailTexturesOn and BBF.RetailTexturesOn("pet")) then
         BBF.UpdatePetFrameTexture()
         BBF.FitRetailBars(PetFrameTexture, PetFrameHealthBar, PetFrameHealthBarMask, PetFrameManaBar, PetFrameManaBarMask)
-        BBF.ApplyTextArea(PetFrame)
+        BBF.ApplyStatusTexts(PetFrame)
         return
     end
     local health = petHealth[BBF.PetBigMode() or "default"]
@@ -1643,15 +1666,15 @@ function BBF.UpdateDefaultPetBars()
     PetFrameHealthBar:ClearAllPoints()
     PetFrameHealthBar:SetPoint("BOTTOMLEFT", PetPortrait, "RIGHT", health[7], health[8])
     PetFrameHealthBarMask:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health-Mask")
-    PetFrameHealthBarMask:SetSize(73.5, health[2])
+    PetFrameHealthBarMask:SetSize(health[13], health[2])
     PetFrameHealthBarMask:ClearAllPoints()
     PetFrameHealthBarMask:SetPoint("TOPLEFT", PetFrameHealthBar, "TOPLEFT", health[4], health[3])
     PetFrameManaBar:SetSize(health[9], health[10])
     PetFrameManaBar:ClearAllPoints()
     PetFrameManaBar:SetPoint("TOPLEFT", PetFrameHealthBar, "BOTTOMLEFT", health[11], health[12])
-    PetFrameManaBarMask:SetSize(BBF.PetBigMode() and 127.5 or 125.5, 16)
+    PetFrameManaBarMask:SetSize(health[14], health[15])
     PetFrameManaBarMask:ClearAllPoints()
-    PetFrameManaBarMask:SetPoint("TOPLEFT", PetFrameManaBar, "TOPLEFT", health[5], 4)
+    PetFrameManaBarMask:SetPoint("TOPLEFT", PetFrameManaBar, "TOPLEFT", health[5], health[16])
 end
 
 function BBF.NameBorderRemovedFor(key)
@@ -1696,5 +1719,5 @@ function BBF.ForeverTweaks()
     if FocusFrame then
         BBF.UpdateTargetPlayerArt(FocusFrame)
     end
-    BBF.RefreshTextAreas()
+    BBF.RefreshStatusTexts()
 end

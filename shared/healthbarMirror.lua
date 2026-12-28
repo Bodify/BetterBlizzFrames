@@ -15,7 +15,7 @@ local FRAME_MASK = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\frameMas
 local PIXEL_MASK = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\pixelMask.png"
 local DIVIDER_MIN_PERCENT = 0.015
 local HELPER_SCALE = 0.01
-local TAGGED_SECRETS_ONLY = Enum.SecretTag ~= nil
+local TAGGED_SECRETS_ONLY = Enum.SecretCapability ~= nil
 
 local mirrors = {}
 
@@ -27,8 +27,7 @@ local function Interpolation()
     end
 end
 
-function BBF.HealthMirrorSpec(frame)
-    if not frame then return end
+local function BuildSpec(frame)
     if frame == PlayerFrame then
         local main = frame.PlayerFrameContent.PlayerFrameContentMain
         local container = main.HealthBarsContainer
@@ -88,6 +87,18 @@ function BBF.HealthMirrorSpec(frame)
     end
 end
 
+local specs = {}
+
+function BBF.HealthMirrorSpec(frame)
+    if not frame then return end
+    local spec = specs[frame]
+    if spec == nil then
+        spec = BuildSpec(frame) or false
+        specs[frame] = spec
+    end
+    return spec or nil
+end
+
 local function CreateHelper(parent)
     local helper = CreateFrame("StatusBar", nil, parent)
     helper:SetScale(HELPER_SCALE)
@@ -126,7 +137,7 @@ local function ShowSource(mirror)
 end
 
 local function CopyColor(mirror)
-    local r, g, b = mirror.spec.source:GetStatusBarColor()
+    local r, g, b = BBF.ReadColor(mirror.spec.source, true)
     mirror.bar:SetStatusBarColor(r, g, b)
 end
 
@@ -277,7 +288,7 @@ local function CreateSegment(mirror, src, info)
             hooksecurefunc(srcShadow, "SetShown", function(_, shown)
                 shadow.bbfShown = shown
                 if mirror.active then
-                    shadow:SetAlphaFromBoolean(shown, 1, 0)
+                    BBF.AlphaFromBoolean(shadow, shown, 1, 0)
                 end
             end)
         end
@@ -333,7 +344,7 @@ local function CreateLoss(mirror)
         loss:SetStatusBarTexture(HELPER_TEXTURE)
     end
     loss:GetStatusBarTexture():SetDrawLayer("BACKGROUND")
-    loss:SetStatusBarColor(src:GetStatusBarColor())
+    loss:SetStatusBarColor(BBF.ReadColor(src, true))
     loss:SetMinMaxValues(0, UnitHealthMax(src.unit))
     AddMask(mirror, loss:GetStatusBarTexture())
     loss:SetShown(src:IsShown())
@@ -358,7 +369,7 @@ end
 
 local function TempLossPercent(mirror)
     local unit = mirror.spec.source.unit
-    if not unit or not GetUnitTotalModifiedMaxHealthPercent then return 0 end
+    if not unit then return 0 end
     if not C_CVar.GetCVarBool("showTempMaxHealthLoss") then return 0 end
     local percent = GetUnitTotalModifiedMaxHealthPercent(unit)
     if type(percent) ~= "number" or issecretvalue(percent) then return 0 end
@@ -516,7 +527,7 @@ local function Snapshot(mirror)
         for _, key in ipairs(SHADOWS) do
             local shadow = seg[key]
             if shadow and type(shadow.bbfShown) ~= "nil" then
-                shadow:SetAlphaFromBoolean(shadow.bbfShown, 1, 0)
+                BBF.AlphaFromBoolean(shadow, shadow.bbfShown, 1, 0)
             end
         end
     end
@@ -543,7 +554,7 @@ local function PlaceTexts(mirror, layout)
             end
             local anchor = anchors[key] or default
             text:ClearAllPoints()
-            text:SetPoint(anchor[1], anchor.relativeTo or mirror.bar, anchor[1], anchor[2], anchor[3])
+            text:SetPoint(anchor[1], anchor.relativeTo or mirror.bar, anchor.relativePoint or anchor[1], anchor[2], anchor[3])
         end
     end
 end

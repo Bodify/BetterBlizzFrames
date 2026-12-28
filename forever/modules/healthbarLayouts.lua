@@ -9,7 +9,7 @@ local PORTRAIT_OFF_MASK = "interface/hud/uipartyframeportraitoffhealthmask"
 local FRAME_MASK = MEDIA .. "masks\\frameMask.png"
 local PLAYER_ART = MEDIA .. "foreverTextures\\Player-PortraitOn"
 local RETAIL_TEX = MEDIA .. "retailTextures\\"
-local RETAIL_RAISE = { reduced = 7.5, big = 12 }
+local RETAIL_RAISE = { reduced = 8, big = 12 }
 
 local targetLayouts = {
     classic = {
@@ -32,8 +32,8 @@ local targetLayouts = {
         mask = { atlas = PLAYER_MASK, x = -2, y = 19, width = 130.5, height = 70 },
     },
     defaultBig = {
-        point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 129.5, height = 79 },
+        point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false,
+        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 128.5, height = 78 },
         texts = {
             HealthBarText = { "CENTER", 1, -1.5 },
             LeftText = { "LEFT", 3, -1.5 },
@@ -43,8 +43,8 @@ local targetLayouts = {
         },
     },
     defaultBigInside = {
-        point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 129.5, height = 79 },
+        point = { "TOPLEFT", "LEFT", 21, 24 }, width = 126, height = 32.5, glowOffset = -7, big = true, keepArt = false,
+        mask = { atlas = PLAYER_MASK, x = -1, y = 23, width = 128.5, height = 78 },
         texts = {
             HealthBarText = { "CENTER", 1, -10 },
             LeftText = { "LEFT", 3, -10 },
@@ -54,8 +54,8 @@ local targetLayouts = {
         },
     },
     defaultBigReduced = {
-        point = { "TOPLEFT", "LEFT", 21, 16 }, width = 126, height = 25, glowOffset = -7, big = true, keepArt = false, reduced = true, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 17.5, width = 129.5, height = 60 },
+        point = { "TOPLEFT", "LEFT", 21, 16 }, width = 126, height = 25, glowOffset = -7, big = true, keepArt = false, reduced = true,
+        mask = { atlas = PLAYER_MASK, x = -1, y = 17.5, width = 128.5, height = 59 },
         texts = {
             HealthBarText = { "CENTER", 1, -1 },
             LeftText = { "LEFT", 3, -1 },
@@ -65,8 +65,8 @@ local targetLayouts = {
         },
     },
     defaultBigInsideReduced = {
-        point = { "TOPLEFT", "LEFT", 21, 16 }, width = 126, height = 25, glowOffset = -7, big = true, keepArt = false, reduced = true, bigMana = true,
-        mask = { atlas = PLAYER_MASK, x = -1, y = 17.5, width = 129.5, height = 60 },
+        point = { "TOPLEFT", "LEFT", 21, 16 }, width = 126, height = 25, glowOffset = -7, big = true, keepArt = false, reduced = true,
+        mask = { atlas = PLAYER_MASK, x = -1, y = 17.5, width = 128.5, height = 59 },
         texts = {
             HealthBarText = { "CENTER", 1, -6.5 },
             LeftText = { "LEFT", 3, -6.5 },
@@ -215,8 +215,8 @@ local MASK_PER_PX = 1.6
 local MASK_TOP = 0.1875
 -- Without Big Healthbar: same as the PlayerFrame (bar 3 higher and 38 tall, player mask 60 at 11).
 local plainNoManaLayout = {
-    point = { "TOPLEFT", "LEFT", 20, 12 }, width = 128, height = 38, glowOffset = -7, hideMana = true, noMana = true,
-    mask = { atlas = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", x = -2, y = 11, width = 131, height = 60 },
+    point = { "TOPLEFT", "LEFT", 20, 13 }, width = 128, height = 39, glowOffset = -7, hideMana = true, noMana = true,
+    mask = { atlas = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", x = -0.1, y = 13, width = 128.5, height = 64 },
 }
 local noManaLayouts = {}
 
@@ -230,9 +230,9 @@ local function NoManaLayout(layout)
     mask.height = mask.height + MANA_SPAN * MASK_PER_PX
     mask.y = mask.y + MANA_SPAN * MASK_PER_PX * MASK_TOP
     if layout.reduced then
-        mask.height, mask.y = 84, 24
+        mask.x, mask.width, mask.height, mask.y = -1, 128.5, 85, 25
     else
-        mask.height, mask.y = 105, 30
+        mask.x, mask.width, mask.height, mask.y = -1, 128.5, 105, 31
     end
     copy.mask = mask
     copy.hideMana = true
@@ -440,7 +440,7 @@ end
 
 local function SetMirroredArt(tex, art)
     if art:find("^UI%-HUD") then
-        local info = C_Texture.GetAtlasInfo(art)
+        local info = BBF.AtlasInfo(art)
         tex:SetTexture(info.file or info.filename)
         tex:SetTexCoord(info.rightTexCoord, info.leftTexCoord, info.topTexCoord, info.bottomTexCoord)
     else
@@ -462,7 +462,7 @@ local NAME_BG_SPLIT = 270 / 300
 local function SyncNameBgExtension(rep)
     local ext = rep.bbfNameBgExt
     if not ext then return end
-    ext:SetVertexColor(rep:GetVertexColor())
+    ext:SetVertexColor(BBF.ReadColor(rep, true))
     ext:SetDesaturated(rep:IsDesaturated())
     ext:SetAlpha(rep:GetAlpha())
     ext:SetShown(rep.bbfNameBgBig and rep:IsShown() or false)
@@ -557,7 +557,7 @@ local function SetRetailTargetArt(frame, layout)
         frameTexture:SetSize(192, 67)
         flash:SetTexture(RETAIL_TEX .. flashArt .. ".png")
         flash:SetTexCoord(0, 1, 0, 1)
-        flash:SetSize(188, 67)
+        flash:SetSize(190, 67)
     elseif frameTexture.bbfBigArt or not frameTexture.bbfRetailArt then
         frameTexture.bbfBigArt = nil
         local classification = UnitExists(frame.unit) and UnitClassification(frame.unit)
@@ -667,15 +667,16 @@ local function SetTargetPlayerArt(frame)
 end
 
 local function UpdateRetailMirror(frame)
+    BBF.HoldStatusTexts(frame)
     local base = BBF.GetHealthbarLayout(frame)
     SetRetailTargetArt(frame, base)
     local layout = RetailSlotLayout(frame, base)
-    layout.texts = BBF.TextAreaAnchors(frame) or base.texts
+    layout.texts = BBF.StatusTextAnchors(frame) or base.texts
     BBF.EnableHealthbarMirror(frame, layout)
     SetManaHidden(frame, layout.hideMana)
     UpdateRetailTargetDecor(frame, layout)
     BBF.UpdateTargetHealthMask(frame)
-    BBF.ApplyTextArea(frame)
+    BBF.ApplyStatusTexts(frame)
 end
 
 function BBF.UpdateHealthbarMirror(frame)
@@ -746,9 +747,7 @@ function BBF.UpdateBigHealthbars()
         return
     end
     BBF.HealthbarMirrors()
-    if BBF.RefreshTextAreas then
-        BBF.RefreshTextAreas()
-    end
+    BBF.RefreshStatusTexts()
     if not (db.bigHealthbarTarget or db.bigHealthbarFocus) then return end
     if db.classicFrames or db.noPortraitModes or db.noPortraitPixelBorder then
         BBF.ShowPopup("BBF_CONFIRM_RELOAD")

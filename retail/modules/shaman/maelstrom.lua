@@ -3,7 +3,7 @@ local MAX_POINTS = 5
 local ENHANCEMENT_SPEC_INDEX = 2
 local PRD_Y_OFFSET = 9
 
-local playerBar, prdBar, updater, specWatcher, legacyActive
+local playerBar, prdBar, updater, specWatcher, legacyActive, totemHooked
 
 local function GetStacks()
     local aura = C_UnitAuras.GetPlayerAuraBySpellID(MAELSTROM_WEAPON)
@@ -94,53 +94,27 @@ local function LegacyOwnsDisplay()
         and not BetterBlizzFramesDB.ignoreShamanLegacyCombos
 end
 
+local function TotemDrop()
+    if playerBar and playerBar:IsShown() then
+        local height = playerBar:GetHeight()
+        if height > 0 then
+            return 0, -(height * playerBar:GetScale() + 2)
+        end
+    end
+    return 0, 0
+end
+
 local function UpdateTotemOffset()
-    local totem = TotemFrame
-    if not totem or totem.bbfShifting then return end
-
-    local base = totem.bbfBasePoint
-    if not base then return end
-
-    if InCombatLockdown() and totem:IsProtected() then
+    if not totemHooked then return end
+    if InCombatLockdown() and TotemFrame:IsProtected() then
         BBF.RunAfterCombat(UpdateTotemOffset)
         return
     end
-
-    local drop = 0
-    if playerBar and playerBar:IsShown() then
-        local height = playerBar:GetHeight()
-        if height and height > 0 then
-            drop = (height * (playerBar:GetScale() or 1)) + 2
-        end
-    end
-
-    totem.bbfShifting = true
-    totem:ClearAllPoints()
-    totem:SetPoint(base.point, base.relativeTo, base.relativePoint, base.x, base.y - drop)
-    totem.bbfShifting = false
-end
-
-local function NormalizePoint(frame, point, a, b, c, d)
-    if not point then return end
-    if type(a) == "number" or a == nil then
-        return { point = point, relativeTo = frame:GetParent(), relativePoint = point, x = a or 0, y = b or 0 }
-    end
-    return { point = point, relativeTo = a, relativePoint = b or point, x = c or 0, y = d or 0 }
+    BBF.SetIconShift(TotemFrame, "player", "Totem", "maelstrom", TotemDrop)
 end
 
 local function HookTotemFrame()
-    local totem = TotemFrame
-    if not totem or totem.bbfTotemHooked then return end
-    totem.bbfTotemHooked = true
-
-    totem.bbfBasePoint = NormalizePoint(totem, totem:GetPoint())
-
-    hooksecurefunc(totem, "SetPoint", function(self, point, a, b, c, d)
-        if self.bbfShifting then return end
-        self.bbfBasePoint = NormalizePoint(self, point, a, b, c, d)
-        UpdateTotemOffset()
-    end)
-
+    totemHooked = true
     UpdateTotemOffset()
 end
 

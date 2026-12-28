@@ -1,7 +1,7 @@
 local BBG = {}
 BBF.BBG = BBG
 
-local VERSION = 2
+local VERSION = 4
 
 local lib = BBGPopupLib
 if not lib then
@@ -184,21 +184,6 @@ local function PopupOnHide(popup)
     popup.inUse = false
 end
 
-local function PopupOnKeyDown(popup, key)
-    local handled = false
-
-    if key == "ESCAPE" then
-        if popup.lockRemaining then
-            handled = true
-        elseif popup.hideOnEscape then
-            popup:Hide()
-            handled = true
-        end
-    end
-
-    popup:SetPropagateKeyboardInput(not handled)
-end
-
 local function PopupClick(popup, index)
     local btn = popup.buttons[index]
     if btn and btn:IsShown() and btn:IsEnabled() then
@@ -219,7 +204,6 @@ local function CreatePopupFrame(index)
     popup:SetFrameStrata("FULLSCREEN_DIALOG")
     popup:SetFrameLevel(BASE_LEVEL)
     popup:EnableMouse(true)
-    popup:EnableKeyboard(true)
     popup:SetClampedToScreen(true)
     popup:Hide()
 
@@ -315,8 +299,6 @@ local function CreatePopupFrame(index)
         self:ClearFocus()
         if edit and edit.onEscape then
             edit.onEscape(owner, owner.data)
-        elseif owner.hideOnEscape and not owner.lockRemaining then
-            owner:Hide()
         end
     end)
     editBox:SetScript("OnTextChanged", function(self)
@@ -332,7 +314,6 @@ local function CreatePopupFrame(index)
     popup.GetEditBoxText = PopupGetEditBoxText
 
     popup:SetScript("OnHide", PopupOnHide)
-    popup:SetScript("OnKeyDown", PopupOnKeyDown)
 
     return popup
 end
@@ -343,6 +324,16 @@ local function AcquireButton(popup, index)
         btn = CreateFrame("Button", nil, popup, "SharedButtonTemplate")
         btn:SetHeight(BTN_HEIGHT)
         btn:SetScript("OnClick", function(self) ButtonClicked(self:GetParent(), self) end)
+        btn:SetScript("OnEnter", function(self)
+            local tooltip = self.entry and self.entry.tooltip
+            if not tooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip_SetTitle(GameTooltip, tooltip, HIGHLIGHT_FONT_COLOR, true)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function(self)
+            if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
 
         if btn.UpdateButton then
             hooksecurefunc(btn, "UpdateButton", function(self)
@@ -368,13 +359,20 @@ local function LayoutPopup(popup)
     local config = popup.config
     local alert  = config.alert and true or false
     local extra  = alert and (ALERT_SIZE + ALERT_GAP) or 0
-    local rowWidth, count = 0, 0
+    local rows = {}
     for _, btn in ipairs(popup.buttons) do
         if btn:IsShown() then
-            count = count + 1
-            rowWidth = rowWidth + btn:GetWidth() + (count > 1 and BTN_GAP or 0)
+            local row = rows[#rows]
+            if not row or btn.entry.newRow then
+                row = { width = 0 }
+                rows[#rows + 1] = row
+            end
+            row.width = row.width + btn:GetWidth() + (#row > 0 and BTN_GAP or 0)
+            row[#row + 1] = btn
         end
     end
+    local rowWidth = 0
+    for _, row in ipairs(rows) do rowWidth = math.max(rowWidth, row.width) end
 
     local width  = math.max(config.width or 330, math.ceil(rowWidth) + PAD_X * 2)
     if popup.content then width = math.max(width, math.ceil(popup.content:GetWidth()) + PAD_X * 2) end
@@ -426,15 +424,13 @@ local function LayoutPopup(popup)
         y = y - popup.content:GetHeight()
     end
 
-    if count > 0 then
-        y = y - ELEMENT_GAP
-        local x = CONTENT_X - rowWidth / 2
-        for _, btn in ipairs(popup.buttons) do
-            if btn:IsShown() then
-                btn:ClearAllPoints()
-                btn:SetPoint("TOPLEFT", popup, "TOP", x, y)
-                x = x + btn:GetWidth() + BTN_GAP
-            end
+    for i, row in ipairs(rows) do
+        y = y - (i == 1 and ELEMENT_GAP or BTN_GAP)
+        local x = CONTENT_X - row.width / 2
+        for _, btn in ipairs(row) do
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", popup, "TOP", x, y)
+            x = x + btn:GetWidth() + BTN_GAP
         end
         y = y - BTN_HEIGHT
     end
@@ -512,7 +508,6 @@ local function ShowPopup(owner, config)
     popup.key          = config.key
     popup.cancelled    = true
     popup.moved        = nil
-    popup.hideOnEscape = config.hideOnEscape ~= false
     popup.timeleft     = (config.timeout and config.timeout > 0) and config.timeout or nil
     popup.lockRemaining = (config.lockDuration and config.lockDuration > 0) and config.lockDuration or nil
 

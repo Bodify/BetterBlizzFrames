@@ -101,7 +101,7 @@ function BBF.DarkModeNameplateResources()
 end
 
 function BBF.DarkModeNameplateResourceFrame(prdClassFrame)
-    local on = (BetterBlizzFramesDB.darkModeUi and BetterBlizzFramesDB.darkModeNameplateResource) and true or false
+    local on = BetterBlizzFramesDB.darkModeUi and true or false
     local desaturate = on
     local base = on and BetterBlizzFramesDB.darkModeColor or 1
     local druid = on and (base + 0.2) or 1
@@ -395,10 +395,11 @@ local function createOrUpdateBorders(frame, colorValue, textureName, bypass)
     end
 end
 
-function BBF.updateTotemBorders()
+function BBF.updateTotemBorders(frame)
+    frame = frame or TotemFrame
     local vertexColor = darkModeUi and BetterBlizzFramesDB.darkModeColor or 1
-    for i = 1, TotemFrame:GetNumChildren() do
-        local totemButton = select(i, TotemFrame:GetChildren())
+    for i = 1, frame:GetNumChildren() do
+        local totemButton = select(i, frame:GetChildren())
         if totemButton and totemButton.Border then
             totemButton.Border:SetDesaturated(darkModeUi and true or false)
             totemButton.Border:SetVertexColor(vertexColor, vertexColor, vertexColor)
@@ -535,44 +536,7 @@ local function ApplyActionBarArt(desaturationValue, actionBarColor, birdColor)
         applyButtonArt(_G[bagSlotName], bagSlotName)
     end
 
-    local BARTENDER4_NUM_MAX_BUTTONS = 180
-    for i = 1, BARTENDER4_NUM_MAX_BUTTONS do
-        local button = _G["BT4Button" .. i]
-        if button then
-            local normalTexture = button:GetNormalTexture()
-            if normalTexture then
-                applySettings(normalTexture, desaturationValue, actionBarColor)
-            end
-        end
-    end
-
-    if BlizzardArtTex0 then
-        for i = 0, 3 do
-            local texture = _G["BlizzardArtTex"..i]
-            if texture then
-                applySettings(texture, desaturationValue, actionBarColor)
-            end
-        end
-    end
-
-    local BARTENDER4_PET_BUTTONS = 10
-    for i = 1, BARTENDER4_PET_BUTTONS do
-        local button = _G["BT4PetButton" .. i]
-        if button then
-            local normalTexture = button:GetNormalTexture()
-            if normalTexture then
-                applySettings(normalTexture, desaturationValue, actionBarColor)
-            end
-        end
-    end
-
-    if BT4BarBlizzardArt and BT4BarBlizzardArt.nineSliceParent then
-        for _, child in ipairs({BT4BarBlizzardArt.nineSliceParent:GetChildren()}) do
-            applySettings(child, desaturationValue, actionBarColor)
-            local DividerArt = child:GetChildren()
-            applySettings(DividerArt, desaturationValue, actionBarColor)
-        end
-    end
+    BBF.DarkModeBartender(applySettings, desaturationValue, actionBarColor, birdColor)
 
     local NUM_ACTIONBAR_BUTTONS = NUM_ACTIONBAR_BUTTONS
     local DOMINOS_NUM_MAX_BUTTONS = 14 * NUM_ACTIONBAR_BUTTONS
@@ -600,13 +564,6 @@ local function ApplyActionBarArt(desaturationValue, actionBarColor, birdColor)
             end
         end
     end
-
-    for _, v in pairs({BlizzardArtLeftCap, BlizzardArtRightCap}) do
-        if v then
-            applySettings(v, desaturationValue, birdColor)
-        end
-    end
-
 end
 BBF.ApplyActionBarArt = ApplyActionBarArt
 
@@ -974,6 +931,7 @@ function BBF.DarkmodeFrames(bypass)
         BBF.UpdateClassicPvpCircles()
     end
     BBF.RacialIndicatorCaller()
+    BBF.ClassIndicatorCaller()
 
     for i = 1, Minimap:GetNumChildren() do
         local child = select(i, Minimap:GetChildren())
@@ -1171,8 +1129,10 @@ function BBF.DarkmodeFrames(bypass)
 
     for i = 1, ExpansionLandingPageMinimapButton:GetNumRegions() do
         local region = select(i, ExpansionLandingPageMinimapButton:GetRegions())
-        if region:IsObjectType("Texture") then
-            applyMinimapSettings(region, minimapSat, minimapColor)
+        if region:IsObjectType("Texture") and (minimapSat or region.bbfMinimapDark) then
+            region.bbfMinimapDark = minimapSat or nil
+            region:SetDesaturated(minimapSat)
+            region:SetVertexColor(minimapColor, minimapColor, minimapColor, region:GetAlpha())
         end
     end
 
@@ -1228,7 +1188,7 @@ function BBF.DarkmodeFrames(bypass)
             PlayerFrame.AltManaBarBBF.LeftBorder,
             PlayerFrame.AltManaBarBBF.RightBorder
         }) do
-            applyUnitFrameArt(v, unitFramesOn, frameDarkerColor)
+            applySettings(v, unitFramesOn, unitFramesOn and frameDarkerColor * 0.8 or v.bbfDefaultShade or 1)
         end
     end
 
@@ -1402,9 +1362,7 @@ specChangeListener:SetScript("OnEvent", function(self, event, ...)
                 local vertexColor = BetterBlizzFramesDB.darkModeUi and BetterBlizzFramesDB.darkModeColor or 1
                 local desaturationValue = BetterBlizzFramesDB.darkModeUi
 
-                if BetterBlizzFramesDB.darkModeNameplateResource then
-                    BBF.DarkModeNameplateResources()
-                end
+                BBF.DarkModeNameplateResources()
 
                 if playerClass == "ROGUE" then
                     local rogueCombo = vertexColor + 0.45

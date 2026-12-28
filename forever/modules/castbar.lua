@@ -1,4 +1,5 @@
 local L = BBF.L
+local capSecrets = Enum.SecretCapability ~= nil
 local spellBars = {}
 local castBarsCreated = false
 local petCastbarCreated = false
@@ -51,53 +52,64 @@ function BBF.UpdateCastbarBackgrounds()
     end
 end
 
+local castBarNoInterruptColor = BetterBlizzFramesDB.castBarNoInterruptColor
+local castBarRecolorInterrupt = BetterBlizzFramesDB.castBarRecolorInterrupt
+local recolorCastbars = BetterBlizzFramesDB.recolorCastbars
+local castbarMask = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\RetailCastMask.png"
+
+local fillColors = {
+    cast            = CreateColor(1, 0.7, 0),
+    channel         = CreateColor(0, 1, 0),
+    uninterruptible = CreateColor(0.7, 0.7, 0.7),
+    crafting        = CreateColor(0.35, 0.65, 1),
+    notReady        = CreateColor(0.7, 0.7, 0.7),
+}
+
+local function SetFillTexture(bar, classic, custom)
+    bar.bbfFill = (classic or custom) and classicCastbarTexture or nil
+    local masked = custom and not classic
+    if masked and not bar.bbfFillSetup then
+        bar.bbfFillSetup = true
+        local originalTexture = bar:GetStatusBarTexture()
+        bar:SetStatusBarTexture(classicCastbarTexture)
+        originalTexture:SetDrawLayer("ARTWORK", 0)
+        if not BetterBlizzFramesDB.castbarPixelBorder then
+            bar.MaskTexture = bar:CreateMaskTexture()
+            bar.MaskTexture:SetTexture(castbarMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            bar.MaskTexture:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 0)
+            bar.MaskTexture:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, 0)
+            bar:GetStatusBarTexture():AddMaskTexture(bar.MaskTexture)
+        end
+        local bg = bar.Background
+        bg:ClearAllPoints()
+        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+    end
+    if bar.MaskTexture then
+        bar.MaskTexture:SetShown(masked)
+    end
+end
+
 function BBF.UpdateClassicCastbarTexture(texture, nonIntTexture)
-    customCastbarTexture = BetterBlizzFramesDB.changeUnitFrameCastbarTexture or false
+    local db = BetterBlizzFramesDB
+    customCastbarTexture = db.changeUnitFrameCastbarTexture or false
     classicCastbarTexture = customCastbarTexture and texture or 137012
     nonInterruptibleTexture = customCastbarTexture and nonIntTexture ~= texture and nonIntTexture or nil
+    SetFillTexture(PlayerCastingBarFrame, db.classicCastbarsPlayer, customCastbarTexture)
+    SetFillTexture(PetCastingBarFrame, db.classicCastbarsPlayer, false)
+    SetFillTexture(TargetFrameSpellBar, db.classicCastbars, customCastbarTexture)
+    SetFillTexture(FocusFrameSpellBar, db.classicCastbars, customCastbarTexture)
     for _, castBar in ipairs({ PlayerCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar }) do
         BBF.UpdateNonInterruptibleTexture(castBar)
     end
     for _, spellbar in pairs(spellBars) do
         UpdateCustomSpellBarTexture(spellbar)
     end
+    if customCastbarTexture then
+        BBF.CastbarColorHooks()
+    end
     BBF.UpdateCastbarBackgrounds()
 end
-
-local targetSpellBarTexture = TargetFrameSpellBar:GetStatusBarTexture()
-local focusSpellBarTexture = FocusFrameSpellBar:GetStatusBarTexture()
-local highlightStartTime = BetterBlizzFramesDB.castBarInterruptHighlighterStartTime
-local highlightEndTime = BetterBlizzFramesDB.castBarInterruptHighlighterEndTime
-local edgeColor = BetterBlizzFramesDB.castBarInterruptHighlighterInterruptRGB
-local middleColor = BetterBlizzFramesDB.castBarInterruptHighlighterDontInterruptRGB
-local colorMiddle = BetterBlizzFramesDB.castBarInterruptHighlighterColorDontInterrupt
-local castBarNoInterruptColor = BetterBlizzFramesDB.castBarNoInterruptColor
-local castBarDelayedInterruptColor = BetterBlizzFramesDB.castBarDelayedInterruptColor
-local castBarRecolorInterrupt = BetterBlizzFramesDB.castBarRecolorInterrupt
-local castBarInterruptHighlighter = BetterBlizzFramesDB.castBarInterruptHighlighter
-local targetCastbarEdgeHighlight = BetterBlizzFramesDB.targetCastbarEdgeHighlight
-local focusCastbarEdgeHighlight = BetterBlizzFramesDB.focusCastbarEdgeHighlight
-local recolorCastbars = BetterBlizzFramesDB.recolorCastbars
-local castbarColors = {
-    standard        = BetterBlizzFramesDB.castbarCastColor,
-    interrupted     = { 1, 0, 0 },
-    channel       = BetterBlizzFramesDB.castbarChannelColor,
-    uninterruptable = BetterBlizzFramesDB.castbarUninterruptableColor,
-}
-local defaultCastbarColors = {
-    standard        = { 1, 0.7, 0 },
-    interrupted     = { 1, 0, 0 },
-    channel       = { 0, 1, 0 },
-    uninterruptable = { 0.7, 0.7, 0.7 },
-}
-
-
-castbarColors.defaultStandard = { 1.0, 0.7, 0.0 }
-castbarColors.defaultChannel = { 0.0, 1.0, 0.0 }
-castbarColors.defaultUninterruptable = { 0.7, 0.7, 0.7 }
-castbarColors.colorDefaultStandard = CreateColor(1.0, 0.7, 0.0, 1)
-castbarColors.colorDefaultChannel = CreateColor(0.0, 1.0, 0.0, 1)
-castbarColors.colorDefaultUninterruptable = CreateColor(0.7, 0.7, 0.7, 1)
 
 local function BarHasCast(castBar)
     return castBar.casting or castBar.channeling or castBar.reverseChanneling
@@ -124,221 +136,11 @@ local CastUpdateEvents = {
     UNIT_SPELLCAST_EMPOWER_UPDATE   = true,
 }
 
-local function CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
-    local colors = castbarColors
-    local unitToken = self.unit
-    local castBarTexture = self:GetStatusBarTexture()
-    local notInterruptible
-    local isAttackable
-    local _
-
-    if CastStopEvents[event] then
-        if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-            self.channelDone = event == "UNIT_SPELLCAST_CHANNEL_STOP" and interruptedByOrCastBarID == nil and (self.channelDone or not self.stoppedCast)
-            self.stoppedCast = true
-            if interruptedByOrCastBarID ~= nil then
-                self.wasKicked = true
-            end
-        end
-    elseif CastStartEvents[event] then
-        self.wasKicked = nil
-        self.stoppedCast = nil
-        self.channelDone = nil
-        self.lastNotInterruptible = nil
-    end
-
-    local stoppedCast = self.stoppedCast
-
-    if unitToken then
-        if self.casting then
-            self.lastCastType = "cast"
-            _, _, _, _, _, _, _, notInterruptible = UnitCastingInfo(unitToken)
-        elseif self.channeling then
-            self.lastCastType = "channel"
-            _, _, _, _, _, _, notInterruptible = UnitChannelInfo(unitToken)
-        end
-        isAttackable = UnitCanAttack("player", unitToken)
-    end
-
-    if notInterruptible ~= nil then
-        self.lastNotInterruptible = notInterruptible
-    end
-
-    local kickNotReady = castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable
-    if kickNotReady then
-        if notInterruptible == nil then
-            notInterruptible = self.lastNotInterruptible
-        end
-        if self.channelDone then
-            stoppedCast = nil
-        end
-    end
-    self.kickSoon = kickNotReady and not self.stoppedCast
-    self.kickSoonNotInterruptible = notInterruptible
-
-    if not self.textureChangedNeedsColor then
-        if stoppedCast then
-            castBarTexture:SetDesaturated(false)
-            self:SetStatusBarColor(1, 1, 1, 1)
-            return
-        end
-        if colors.enabled then
-            if castBarTexture then
-                castBarTexture:SetDesaturated(true)
-            end
-            if kickNotReady then
-                if colors.colorInterruptNotReady and notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.casting then
-                if colors.colorStandard then
-                    if notInterruptible ~= nil then
-                        castBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            colors.colorUninterruptable,
-                            colors.colorStandard
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-                    end
-                else
-                    self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-                end
-            elseif self.channeling then
-                if colors.colorChannel then
-                    if notInterruptible ~= nil then
-                        castBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            colors.colorUninterruptable,
-                            colors.colorChannel
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(colors.channel or {0.0, 1.0, 0.0, 1}))
-                    end
-                else
-                    self:SetStatusBarColor(unpack(colors.channel or {0.0, 1.0, 0.0, 1}))
-                end
-            else
-                self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-            end
-            self.changedBarColor = true
-        elseif kickNotReady then
-            if castBarTexture then
-                castBarTexture:SetDesaturated(true)
-            end
-            if notInterruptible ~= nil then
-                castBarTexture:SetVertexColorFromBoolean(
-                    notInterruptible,
-                    colors.colorDefaultUninterruptable,
-                    colors.colorInterruptNotReady
-                )
-            else
-                self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-            end
-            self.changedBarColor = true
-        elseif self.changedBarColor then
-            if castBarTexture then
-                castBarTexture:SetDesaturated(false)
-            end
-            self:SetStatusBarColor(1, 1, 1)
-            self.changedBarColor = nil
-        end
-    else
-        self:SetStatusBarTexture(classicCastbarTexture)
-        if stoppedCast then
-            self:SetStatusBarColor(1, 0, 0, 1)
-            return
-        end
-        if colors.enabled then
-            if kickNotReady then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.casting then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorStandard
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-                end
-            elseif self.channeling then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorUninterruptable,
-                        colors.colorChannel
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.channel or {0.0, 1.0, 0.0, 1}))
-                end
-            else
-                self:SetStatusBarColor(unpack(colors.standard or {1.0, 0.7, 0.0, 1}))
-            end
-        else
-            if kickNotReady then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorDefaultUninterruptable,
-                        colors.colorInterruptNotReady
-                    )
-                else
-                    self:SetStatusBarColor(unpack(colors.interruptNotReady or {0.7, 0.7, 0.7, 1}))
-                end
-            elseif self.channeling then
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorDefaultUninterruptable,
-                        colors.colorDefaultChannel
-                    )
-                else
-                    self:SetStatusBarColor(0, 1, 0)
-                end
-            else
-                if notInterruptible ~= nil then
-                    castBarTexture:SetVertexColorFromBoolean(
-                        notInterruptible,
-                        colors.colorDefaultUninterruptable,
-                        colors.colorDefaultStandard
-                    )
-                else
-                    self:SetStatusBarColor(1, 0.7, 0)
-                end
-            end
-        end
-    end
-end
-
-local function CastbarColorOnEvent(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
-    CastbarColorOnEventBody(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
-    BBF.UpdateKickSoon(self, self.kickSoon, self.kickSoonNotInterruptible)
-    if not self.unitType then
-        BBF.UpdateNonInterruptibleTexture(self)
-    end
-end
-
 local function ShowNonInterruptibleTexture(overlay, mask, fill, notInterruptible)
-    local c = castbarColors.uninterruptable or defaultCastbarColors.uninterruptable
     mask:SetAllPoints(fill)
     overlay:SetTexture(nonInterruptibleTexture)
     overlay:SetDesaturated(true)
-    overlay:SetVertexColor(c[1], c[2], c[3])
+    overlay:SetVertexColor(fillColors.uninterruptible:GetRGB())
     overlay:SetAlphaFromBoolean(notInterruptible, 1, 0)
 end
 
@@ -374,36 +176,168 @@ function BBF.UpdateNonInterruptibleTexture(castBar, testNotInterruptible)
     end
 end
 
-local function CastbarFinishAnimColor(self)
-    local castBarTexture = self:GetStatusBarTexture()
-    local borderShield = self.BorderShield
-    if not castBarTexture then return end
+local function ReadCast(unit)
+    if UnitChannelDuration(unit) ~= nil then
+        local _, _, _, _, _, isTradeSkill, notInterruptible, _, isEmpowered = UnitChannelInfo(unit)
+        local empowered = not issecretvalue(isEmpowered) and isEmpowered
+        return isTradeSkill, notInterruptible, not empowered
+    end
+    local _, _, _, _, _, isTradeSkill, _, notInterruptible = UnitCastingInfo(unit)
+    return isTradeSkill, notInterruptible, false
+end
 
-    local colors = castbarColors
-    local unitToken = self.unit
-    local color, uninterruptableColor
+local function PaintFill(bar, state)
+    local texture = bar.bbfFill
+    if texture then
+        bar:SetStatusBarTexture(texture)
+    end
+    local fill = bar:GetStatusBarTexture()
 
-    if castBarRecolorInterrupt and BBF.interruptReady == false and UnitCanAttack("player", unitToken) then
-        color = colors.colorInterruptNotReady
-        uninterruptableColor = colors.enabled and colors.colorUninterruptable or colors.colorDefaultUninterruptable
-    elseif self.isTradeskillCast and (colors.enabled or self.textureChangedNeedsColor) then
-        color = colors.colorCrafting
-        uninterruptableColor = colors.colorCrafting
-    elseif colors.enabled then
-        local isChannel = self.channeling or (not self.casting and self.lastCastType == "channel")
-        color = isChannel and colors.colorChannel or colors.colorStandard
-        uninterruptableColor = colors.colorUninterruptable
-    elseif self.textureChangedNeedsColor then
-        local isChannel = self.channeling or (not self.casting and self.lastCastType == "channel")
-        color = isChannel and colors.colorDefaultChannel or colors.colorDefaultStandard
-        uninterruptableColor = colors.colorDefaultUninterruptable
-    else
+    if state == "interrupted" then
+        fill:SetDesaturated(false)
+        if texture then
+            bar:SetStatusBarColor(1, 0, 0)
+        end
+        if bar.NonInterruptibleTexture then
+            bar.NonInterruptibleTexture:SetAlpha(0)
+        end
         return
     end
 
-    if not color or not uninterruptableColor then return end
+    local isTradeSkill, notInterruptible, channel
+    if state == "cast" then
+        isTradeSkill, notInterruptible, channel = ReadCast(bar.unit)
+        bar.bbfCrafting = isTradeSkill
+        if not bar.unitType then
+            BBF.UpdateNonInterruptibleTexture(bar, notInterruptible)
+        end
+    else
+        isTradeSkill, channel = bar.bbfCrafting, bar.channeling
+        if capSecrets then
+            notInterruptible = bar.lastNotInterruptible
+        else
+            notInterruptible = bar.BorderShield:IsShown()
+        end
+        if bar.NonInterruptibleTexture then
+            bar.NonInterruptibleTexture:SetAlpha(0)
+        end
+    end
 
-    castBarTexture:SetVertexColorFromBoolean(borderShield:IsShown(), uninterruptableColor, color)
+    local kickNotReady = castBarRecolorInterrupt and BBF.interruptReady == false and UnitCanAttack("player", bar.unit)
+    if not (texture or recolorCastbars or kickNotReady) then
+        fill:SetDesaturated(false)
+        if bar.bbfPainted then
+            bar.bbfPainted = nil
+            bar:SetStatusBarColor(bar.bbfOwnR, bar.bbfOwnG, bar.bbfOwnB)
+        end
+        return
+    end
+
+    if not bar.bbfPainted then
+        bar.bbfPainted = true
+        if texture or recolorCastbars then
+            bar.bbfOwnR, bar.bbfOwnG, bar.bbfOwnB = 1, 1, 1
+        else
+            bar.bbfOwnR, bar.bbfOwnG, bar.bbfOwnB = BBF.ReadColor(fill, true)
+        end
+    end
+
+    fill:SetDesaturated(not texture)
+    if isTradeSkill or bar.bbfTradeSkill then
+        bar:SetStatusBarColor(fillColors.crafting:GetRGB())
+        return
+    end
+    if kickNotReady then
+        if notInterruptible ~= nil then
+            fill:SetVertexColorFromBoolean(notInterruptible, fillColors.uninterruptible, fillColors.notReady)
+        else
+            if bar.NonInterruptibleTexture then
+                bar.NonInterruptibleTexture:SetAlpha(0)
+            end
+            bar:SetStatusBarColor(fillColors.notReady:GetRGB())
+        end
+        return
+    end
+    local base = channel and fillColors.channel or fillColors.cast
+    if notInterruptible ~= nil then
+        fill:SetVertexColorFromBoolean(notInterruptible, fillColors.uninterruptible, base)
+    else
+        bar:SetStatusBarColor(base:GetRGB())
+    end
+end
+
+local function CastbarOnEvent(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
+    if CastStopEvents[event] then
+        if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+            self.channelDone = event == "UNIT_SPELLCAST_CHANNEL_STOP" and interruptedByOrCastBarID == nil and (self.channelDone or not self.stoppedCast)
+            self.stoppedCast = true
+            if interruptedByOrCastBarID ~= nil then
+                self.wasKicked = true
+            end
+        end
+    elseif CastStartEvents[event] then
+        self.wasKicked = nil
+        self.stoppedCast = nil
+        self.channelDone = nil
+        self.lastNotInterruptible = nil
+    end
+
+    local stoppedCast = self.stoppedCast
+    local unitToken = self.unit
+    local notInterruptible, isAttackable
+    if unitToken then
+        if self.casting then
+            notInterruptible = select(8, UnitCastingInfo(unitToken))
+        elseif self.channeling then
+            notInterruptible = select(7, UnitChannelInfo(unitToken))
+        end
+        isAttackable = UnitCanAttack("player", unitToken)
+    end
+
+    if notInterruptible ~= nil then
+        self.lastNotInterruptible = notInterruptible
+    end
+
+    local kickNotReady = castBarRecolorInterrupt and BBF.interruptReady == false and isAttackable
+    if kickNotReady then
+        if notInterruptible == nil then
+            notInterruptible = self.lastNotInterruptible
+        end
+        if self.channelDone then
+            stoppedCast = nil
+        end
+    end
+    BBF.UpdateKickSoon(self, kickNotReady and not self.stoppedCast, notInterruptible)
+end
+
+local function OnUpdateBarFillTexture(self, isFull)
+    self.bbfPainted = nil
+    PaintFill(self, isFull and "interrupted" or "cast")
+end
+
+local function OnPlayFinishAnim(self)
+    PaintFill(self, "finished")
+end
+
+local function OnSetColorFill(self)
+    if self.bbfFill then
+        PaintFill(self, "cast")
+    end
+end
+
+local function HookFill(bar)
+    hooksecurefunc(bar, "UpdateBarFillTexture", OnUpdateBarFillTexture)
+    hooksecurefunc(bar, "PlayFinishAnim", OnPlayFinishAnim)
+    hooksecurefunc(bar, "SetColorFill", OnSetColorFill)
+    bar:HookScript("OnEvent", CastbarOnEvent)
+end
+
+function BBF.SetTradeSkillFill(bar)
+    if not bar.bbfFill then
+        bar:SetStatusBarTexture(CastingBarTypeInfo[CastingBarType.ApplyingCrafting].filling)
+        bar:SetStatusBarColor(1, 1, 1)
+    end
+    PaintFill(bar, "cast")
 end
 
 local function CreateBorder(frame, r, g, b, a)
@@ -784,6 +718,32 @@ function BBF.HideCastFinishSparkles()
     BBF.castFinishSparklesHooked = true
 end
 
+local function OnPlayInterruptAnims(bar)
+    bar.bbfInterruptRan = true
+end
+
+local function OnHandleInterruptOrSpellFailed(bar, _, event)
+    if bar.bbfInterruptRan then
+        bar.bbfInterruptRan = nil
+        if BetterBlizzFramesDB.hideInterruptedBy and event ~= "UNIT_SPELLCAST_FAILED" then
+            bar.Text:SetText(INTERRUPTED)
+        end
+    end
+end
+
+function BBF.HideInterruptedBy()
+    if BBF.interruptedByHooked or not BetterBlizzFramesDB.hideInterruptedBy then return end
+    local bars = { PlayerCastingBarFrame, OverlayPlayerCastingBarFrame, PetCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar }
+    for i = 1, 5 do
+        bars[#bars + 1] = _G["Boss" .. i .. "TargetFrame"].spellbar
+    end
+    for _, bar in ipairs(bars) do
+        hooksecurefunc(bar, "PlayInterruptAnims", OnPlayInterruptAnims)
+        hooksecurefunc(bar, "HandleInterruptOrSpellFailed", OnHandleInterruptOrSpellFailed)
+    end
+    BBF.interruptedByHooked = true
+end
+
 function BBF.EnableHideCastFinishSparkles()
     BetterBlizzFramesDB.hideCastFinishSparkles = true
     BBF.HideCastFinishSparkles()
@@ -857,10 +817,10 @@ function BBF.ClassicCastbar(castBar, unitType)
 
     AdjustBorderSize(castBar)
     AdjustBorderShieldSize(castBar)
+    castBar.bbfFill = classicCastbarTexture
 
     if not castBar.isClassicStyle then
         castBar.bbfApplyClassicStyle = function(self, notInterruptible)
-            self:SetStatusBarTexture(classicCastbarTexture)
             castBar.TextBorder:SetAlpha(0)
             if castBar == PlayerCastingBarFrame or castBar == PetCastingBarFrame then
                 castBar.Text:ClearAllPoints()
@@ -939,8 +899,7 @@ function BBF.ClassicCastbar(castBar, unitType)
         end)
 
         if castBar == PlayerCastingBarFrame or castBar == PetCastingBarFrame then
-            hooksecurefunc(castBar, "PlayFinishAnim", function(self)
-                self:SetStatusBarTexture(classicCastbarTexture)
+            hooksecurefunc(castBar, "PlayFinishAnim", function()
                 AdjustFlash(castBar)
             end)
         end
@@ -961,8 +920,6 @@ function BBF.ClassicCastbar(castBar, unitType)
 
         BBF.CastbarColorHooks()
 
-
-        castBar.textureChangedNeedsColor = true
         castBar.isClassicStyle = true
     end
 end
@@ -970,16 +927,18 @@ end
 function UpdateCustomSpellBarTexture(spellbar)
     if not spellbar then return end
     ApplyCastbarBackground(spellbar)
-    if spellbar.isClassicStyle then return end
+    if spellbar.isClassicStyle then
+        spellbar.bbfFill = classicCastbarTexture
+        return
+    end
 
-    spellbar.textureChangedNeedsColor = customCastbarTexture or nil
+    spellbar.bbfFill = customCastbarTexture and classicCastbarTexture or nil
 
     if customCastbarTexture then
         spellbar:SetStatusBarTexture(classicCastbarTexture)
         if not spellbar.MaskTexture and not BetterBlizzFramesDB.castbarPixelBorder then
             spellbar.MaskTexture = spellbar:CreateMaskTexture()
-            spellbar.MaskTexture:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\RetailCastMask.png",
-                "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            spellbar.MaskTexture:SetTexture(castbarMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
             spellbar.MaskTexture:SetPoint("TOPLEFT", spellbar, "TOPLEFT", -1, 0)
             spellbar.MaskTexture:SetPoint("BOTTOMRIGHT", spellbar, "BOTTOMRIGHT", 1, 0)
             spellbar:GetStatusBarTexture():AddMaskTexture(spellbar.MaskTexture)
@@ -988,8 +947,7 @@ function UpdateCustomSpellBarTexture(spellbar)
             spellbar.MaskTexture:Show()
         end
         spellbar.UninterruptibleTexture:SetAlpha(0)
-        local color = castbarColors.standard or { 1.0, 0.7, 0.0 }
-        spellbar:SetStatusBarColor(color[1], color[2], color[3], 1)
+        spellbar:SetStatusBarColor(fillColors.cast:GetRGB())
     else
         if spellbar.MaskTexture then
             spellbar.MaskTexture:Hide()
@@ -1002,7 +960,7 @@ end
 local function SpellBarCastDurationUpdate(spellbar, channeling)
     local unit, empowering = spellbar.unit, spellbar.empowering
     local duration
-    if empowering and UnitEmpoweredChannelDuration then
+    if empowering then
         duration = UnitEmpoweredChannelDuration(unit)
     elseif channeling then
         duration = UnitChannelDuration(unit)
@@ -1085,6 +1043,9 @@ local function SpellBarStart(spellbar, unit, channeling)
     end
     local textureToUse = ((classicStyle or customCastbarTexture) and classicCastbarTexture) or (channeling and "UI-CastingBar-Filling-Channel" or "UI-CastingBar-Filling-Standard")
     spellbar:SetStatusBarTexture(textureToUse)
+    spellbar:SetStatusBarColor(1, 1, 1)
+    spellbar.bbfPainted = nil
+    PaintFill(spellbar, "cast")
     spellbar.UninterruptibleMask:SetAllPoints(spellbar:GetStatusBarTexture())
     if nonInterruptibleTexture and notInterruptible ~= nil then
         if spellbar.MaskTexture and not spellbar.UninterruptibleTexture.hasCastMask then
@@ -1137,14 +1098,15 @@ local function CustomSpellBarOnEvent(self, event, unit, castGUID, _, interrupted
         ClearSpellBar(self)
     end
 
-    CastbarColorOnEvent(self, event, unit, castGUID, nil, interruptedByOrCastBarID)
+    CastbarOnEvent(self, event, unit, castGUID, nil, interruptedByOrCastBarID)
 end
 
 local function ApplyCastbarFont(spellbar)
     local db = BetterBlizzFramesDB
     local _, size, flags = spellbar.Text:GetFont()
     if db.changeUnitFrameFont then
-        spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.unitFrameFont), size, db.unitFrameFontOutline or "OUTLINE")
+        BBF.SetFontShadow(spellbar.Text, "unitFrameFontShadow")
+        spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.unitFrameFont), size, BBF.FontFlags(db.unitFrameFontOutline or "OUTLINE"))
     elseif db.changeAllFontsIngame then
         spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont), size, flags)
     end
@@ -1237,11 +1199,7 @@ function BBF.UpdateCastbars()
 
                         if BBF.castbarTestMode then
                             spellbar:SetStatusBarTexture(137012)
-                            if recolorCastbars then
-                                spellbar:SetStatusBarColor(castbarColors.standard[1], castbarColors.standard[2], castbarColors.standard[3], 1)
-                            else
-                                spellbar:SetStatusBarColor(1, 0.7, 0, 1)
-                            end
+                            spellbar:SetStatusBarColor(fillColors.cast:GetRGB())
                             spellbar.Background:SetTexture("Interface\\RaidFrame\\Raid-Bar-Hp-Fill")
                             spellbar.Background:SetVertexColor(0, 0, 0, 0.6)
                         end
@@ -1386,11 +1344,7 @@ function BBF.UpdatePetCastbar()
 
             if BBF.castbarTestMode then
                 petSpellBar:SetStatusBarTexture(classicCastbarTexture)
-                if recolorCastbars then
-                    petSpellBar:SetStatusBarColor(castbarColors.standard[1], castbarColors.standard[2], castbarColors.standard[3], 1)
-                else
-                    petSpellBar:SetStatusBarColor(1, 0.7, 0, 1)
-                end
+                petSpellBar:SetStatusBarColor(fillColors.cast:GetRGB())
                 petSpellBar.Background:SetTexture(classicCastbarTexture)
                 petSpellBar.Background:SetVertexColor(0, 0, 0, 0.6)
             end
@@ -2235,6 +2189,7 @@ function BBF.ChangeCastbarSizes()
     end
     BBF.CastbarShakeAnimationCancel()
     BBF.HideCastFinishSparkles()
+    BBF.HideInterruptedBy()
     if BetterBlizzFramesDB.classicCastbarsPlayer then
         BBF.ClassicCastbar(PlayerCastingBarFrame, "player")
         BBF.ClassicCastbar(PetCastingBarFrame, "player")
@@ -2289,27 +2244,13 @@ end
 hooksecurefunc(PlayerCastingBarFrame, "SetScale", PlayerCastingBarUpdateNextFrame)
 
 local function GetCastbarTargetName(unit)
-    local name = UnitSpellTargetName(unit)
-    if not name then return end
-
-    local class = UnitIsPlayer(unit .. "target") and UnitSpellTargetClass(unit)
-    return name, class
+    return UnitSpellTargetName(unit), UnitSpellTargetClass(unit)
 end
-
 
 local function GetColoredTargetString(name, class)
     if not name then return end
-    if class then
-        local color = C_ClassColor and C_ClassColor.GetClassColor(class)
-        if color then
-            if color.WrapTextInColorCode then
-                return color:WrapTextInColorCode(name)
-            elseif color.colorStr then
-                return "|c" .. color.colorStr .. name .. "|r"
-            end
-        end
-    end
-    return name
+    local color = class and C_ClassColor.GetClassColor(class) or WHITE_FONT_COLOR
+    return color:WrapTextInColorCode(name)
 end
 
 local TARGET_TEXT_ANCHORS = {
@@ -2356,7 +2297,6 @@ local function TargetTextHiddenForUnit(unit)
 end
 
 local function IsSelfCast(unit)
-    if not PlayerIsSpellTarget then return end
     local isSelf = PlayerIsSpellTarget(unit)
     if issecretvalue(isSelf) then return end
     return isSelf
@@ -2433,16 +2373,82 @@ function BBF.CastbarTargetText(castBar)
     end)
 end
 
+local CAST_ON_ME_GLOW = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\newplayertutorial-drag-slotgreen.png"
+
+local function PlaceCastOnMeGlow(castBar)
+    local icon = castBar.Icon
+    local db = BetterBlizzFramesDB
+    local size = db.classicCastbars and 18 or 16
+    local scale = castBar == FocusFrameSpellBar and db.focusCastBarIconScale or db.targetCastBarIconScale
+    local pad = size * scale * 1.2
+    local glow = castBar.castOnMeIconGlow
+    glow:ClearAllPoints()
+    glow:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad, pad)
+    glow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad, -pad)
+end
+
+local function ApplyCastOnMeLook(castBar)
+    local db = BetterBlizzFramesDB
+    local color = db.castBarTargetHighlightUseColor and db.castBarTargetHighlightColor
+    local bar = castBar.castOnMeHighlight
+    if color then
+        bar:SetDesaturated(true)
+        bar:SetVertexColor(color[1], color[2], color[3], color[4])
+    else
+        bar:SetDesaturated(false)
+        bar:SetVertexColor(1, 1, 1, 1)
+    end
+
+    local glow = castBar.castOnMeIconGlow
+    if not db.castBarTargetHighlightGlowIcon then
+        if glow then glow:SetAlpha(0) end
+        return
+    end
+    if not glow then
+        glow = castBar:CreateTexture(nil, "OVERLAY", nil, 7)
+        glow:SetTexture(CAST_ON_ME_GLOW)
+        glow:SetDesaturated(true)
+        glow:SetAlpha(0)
+        castBar.castOnMeIconGlow = glow
+    end
+    if color then
+        glow:SetVertexColor(color[1], color[2], color[3], color[4])
+    else
+        glow:SetVertexColor(1, 0.55, 0.55, 1)
+    end
+    PlaceCastOnMeGlow(castBar)
+end
+
 function BBF.CastbarTargetHighlight(castBar)
     castBar.castOnMeHighlight = castBar:CreateTexture(nil, "OVERLAY", nil, 7)
     castBar.castOnMeHighlight:SetAtlas("ui-hud-nameplates-targetedbyenemy")
     castBar.castOnMeHighlight:SetPoint("TOPLEFT", -2.5, 2)
     castBar.castOnMeHighlight:SetPoint("BOTTOMRIGHT", 2.5, -2)
     castBar.castOnMeHighlight:SetAlpha(0)
+    ApplyCastOnMeLook(castBar)
 
     castBar:HookScript("OnEvent", function(self)
-        self.castOnMeHighlight:SetAlphaFromBoolean(PlayerIsSpellTarget(self.unit))
+        local isMe = PlayerIsSpellTarget(self.unit)
+        BBF.AlphaFromBoolean(self.castOnMeHighlight, isMe)
+        local glow = self.castOnMeIconGlow
+        if glow and BetterBlizzFramesDB.castBarTargetHighlightGlowIcon then
+            local iconAlpha = self.Icon:GetAlpha()
+            if self.Icon:IsShown() and (issecretvalue(iconAlpha) or iconAlpha > 0) then
+                PlaceCastOnMeGlow(self)
+                BBF.AlphaFromBoolean(glow, isMe)
+            else
+                glow:SetAlpha(0)
+            end
+        end
     end)
+end
+
+function BBF.UpdateCastOnMeHighlight()
+    for _, castBar in ipairs({ TargetFrameSpellBar, FocusFrameSpellBar }) do
+        if castBar.castOnMeHighlight then
+            ApplyCastOnMeLook(castBar)
+        end
+    end
 end
 
 function BBF.HookCastbars()
@@ -2497,191 +2503,30 @@ end
 
 function BBF.ColorCastbar(castBar)
     if BetterBlizzFramesDB.disableCastbarTweaks then return end
-    CastbarColorOnEvent(castBar)
+    if BarHasCast(castBar) then
+        PaintFill(castBar, "cast")
+    end
+    CastbarOnEvent(castBar)
 end
 
+local fillHooked
+
 function BBF.CastbarColorHooks()
-    castBarNoInterruptColor = BetterBlizzFramesDB.castBarNoInterruptColor
-    castBarDelayedInterruptColor = BetterBlizzFramesDB.castBarDelayedInterruptColor
-    castBarRecolorInterrupt = BetterBlizzFramesDB.castBarRecolorInterrupt
-    recolorCastbars = BetterBlizzFramesDB.recolorCastbars
-    if recolorCastbars then
-        castbarColors = {
-            enabled         = true,
-            standard        = BetterBlizzFramesDB.castbarCastColor,
-            interruptNotReady = castBarNoInterruptColor,
-            interrupted     = { 1, 0, 0 },
-            channel         = BetterBlizzFramesDB.castbarChannelColor,
-            uninterruptable = BetterBlizzFramesDB.castbarUninterruptableColor,
-        }
-    else
-        castbarColors = {
-            enabled         = false,
-            full            = { 0.0, 1.0, 0.0, 1 },
-            standard        = { 1.0, 0.7, 0.0, 1 },
-            channel         = { 0.0, 1.0, 0.0, 1 },
-            uninterruptable = { 0.7, 0.7, 0.7, 1 },
-            interrupted     = { 1.0, 0.0, 0.0, 1 },
-            interruptNotReady = castBarNoInterruptColor,
-        }
-    end
+    local db = BetterBlizzFramesDB
+    local tweaks = not db.disableCastbarTweaks
+    castBarNoInterruptColor = db.castBarNoInterruptColor
+    castBarRecolorInterrupt = tweaks and db.castBarRecolorInterrupt
+    recolorCastbars = tweaks and db.recolorCastbars
 
-    local standardColor = recolorCastbars and BetterBlizzFramesDB.castbarCastColor or { 1.0, 0.7, 0.0, 1 }
-    local channelColor = recolorCastbars and BetterBlizzFramesDB.castbarChannelColor or { 0.0, 1.0, 0.0, 1 }
-    local uninterruptableColor = recolorCastbars and BetterBlizzFramesDB.castbarUninterruptableColor or { 0.7, 0.7, 0.7, 1 }
-    local interruptNotReadyColor = castBarNoInterruptColor or { 0.7, 0.7, 0.7, 1 }
+    fillColors.cast = CreateColor(unpack(recolorCastbars and db.castbarCastColor or { 1, 0.7, 0 }))
+    fillColors.channel = CreateColor(unpack(recolorCastbars and db.castbarChannelColor or { 0, 1, 0 }))
+    fillColors.uninterruptible = CreateColor(unpack(recolorCastbars and db.castbarUninterruptableColor or { 0.7, 0.7, 0.7 }))
+    fillColors.notReady = CreateColor(unpack(castBarNoInterruptColor or { 0.7, 0.7, 0.7 }))
 
-    castbarColors.colorStandard = CreateColor(unpack(standardColor))
-    castbarColors.colorChannel = CreateColor(unpack(channelColor))
-    castbarColors.colorUninterruptable = CreateColor(unpack(uninterruptableColor))
-    castbarColors.colorInterruptNotReady = CreateColor(unpack(interruptNotReadyColor))
-    castbarColors.colorDefaultStandard = CreateColor(1.0, 0.7, 0.0, 1)
-    castbarColors.colorDefaultChannel = CreateColor(0.0, 1.0, 0.0, 1)
-    castbarColors.colorDefaultUninterruptable = CreateColor(0.7, 0.7, 0.7, 1)
-    castbarColors.crafting = { 0.35, 0.65, 1.0, 1 }
-    castbarColors.colorCrafting = CreateColor(0.35, 0.65, 1.0, 1)
-
-    local playerCastBarTexture = PlayerCastingBarFrame:GetStatusBarTexture()
-    if not BBF.RecolorCastbarHooked and not BetterBlizzFramesDB.disableCastbarTweaks then
-        BBF.RecolorCastbarHooked = true
-        PlayerCastingBarFrame:HookScript("OnEvent", function(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
-            if CastStopEvents[event] then
-                if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-                    self.stoppedCast = true
-                    if interruptedByOrCastBarID ~= nil then
-                        self.wasKicked = true
-                    end
-                end
-            elseif CastStartEvents[event] then
-                self.wasKicked = nil
-                self.stoppedCast = nil
-            end
-
-            if recolorCastbars or self.textureChangedNeedsColor then
-                if self.stoppedCast then
-                    if self.textureChangedNeedsColor then
-                        self:SetStatusBarColor(1, 0, 0, 1)
-                    else
-                        playerCastBarTexture:SetDesaturated(false)
-                        self:SetStatusBarColor(1, 1, 1, 1)
-                    end
-                    return
-                end
-
-                local notInterruptible
-                local unitToken = self.unit
-                if unitToken then
-                    local _
-                    if self.casting then
-                        self.lastCastType = "cast"
-                        _, _, _, _, _, self.isTradeskillCast, _, notInterruptible = UnitCastingInfo(unitToken)
-                    elseif self.channeling then
-                        self.lastCastType = "channel"
-                        _, _, _, _, _, self.isTradeskillCast, notInterruptible = UnitChannelInfo(unitToken)
-                    end
-                end
-                playerCastBarTexture:SetDesaturated(true)
-
-                if self.isTradeskillCast then
-                    self:SetStatusBarColor(unpack(castbarColors.crafting))
-                elseif self.casting then
-                    if castbarColors.colorStandard and notInterruptible ~= nil then
-                        playerCastBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            castbarColors.colorUninterruptable,
-                            castbarColors.colorStandard
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(castbarColors.standard))
-                    end
-                elseif self.channeling then
-                    if castbarColors.colorChannel and notInterruptible ~= nil then
-                        playerCastBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            castbarColors.colorUninterruptable,
-                            castbarColors.colorChannel
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(castbarColors.channel))
-                    end
-                else
-                    self:SetStatusBarColor(unpack(castbarColors.standard))
-                end
-            end
-        end)
-        PetCastingBarFrame:HookScript("OnEvent", function(self, event, unitTarget, castGUID, spellID, interruptedByOrCastBarID)
-            if CastStopEvents[event] then
-                if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-                    self.stoppedCast = true
-                    if interruptedByOrCastBarID ~= nil then
-                        self.wasKicked = true
-                    end
-                end
-            elseif CastStartEvents[event] then
-                self.wasKicked = nil
-                self.stoppedCast = nil
-            end
-
-            if recolorCastbars or self.textureChangedNeedsColor then
-                if self.stoppedCast then
-                    if self.textureChangedNeedsColor then
-                        self:SetStatusBarColor(1, 0, 0, 1)
-                    else
-                        playerCastBarTexture:SetDesaturated(false)
-                        self:SetStatusBarColor(1, 1, 1, 1)
-                    end
-                    return
-                end
-
-                local notInterruptible
-                local unitToken = self.unit
-                if unitToken then
-                    local _
-                    if self.casting then
-                        self.lastCastType = "cast"
-                        _, _, _, _, _, self.isTradeskillCast, _, notInterruptible = UnitCastingInfo(unitToken)
-                    elseif self.channeling then
-                        self.lastCastType = "channel"
-                        _, _, _, _, _, self.isTradeskillCast, notInterruptible = UnitChannelInfo(unitToken)
-                    end
-                end
-                playerCastBarTexture:SetDesaturated(true)
-
-                if self.isTradeskillCast then
-                    self:SetStatusBarColor(unpack(castbarColors.crafting))
-                elseif self.casting then
-                    if castbarColors.colorStandard and notInterruptible ~= nil then
-                        playerCastBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            castbarColors.colorUninterruptable,
-                            castbarColors.colorStandard
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(castbarColors.standard))
-                    end
-                elseif self.channeling then
-                    if castbarColors.colorChannel and notInterruptible ~= nil then
-                        playerCastBarTexture:SetVertexColorFromBoolean(
-                            notInterruptible,
-                            castbarColors.colorUninterruptable,
-                            castbarColors.colorChannel
-                        )
-                    else
-                        self:SetStatusBarColor(unpack(castbarColors.channel))
-                    end
-                else
-                    self:SetStatusBarColor(unpack(castbarColors.standard))
-                end
-            end
-        end)
-        TargetFrameSpellBar:HookScript("OnEvent", CastbarColorOnEvent)
-        FocusFrameSpellBar:HookScript("OnEvent", CastbarColorOnEvent)
-    end
-
-    if not BBF.CastbarFinishAnimHooked and not BetterBlizzFramesDB.disableCastbarTweaks then
-        BBF.CastbarFinishAnimHooked = true
-        for _, castBar in ipairs({ PlayerCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar, PetCastingBarFrame }) do
-            hooksecurefunc(castBar, "PlayFinishAnim", CastbarFinishAnimColor)
+    if not fillHooked and (tweaks or customCastbarTexture) then
+        fillHooked = true
+        for _, castBar in ipairs({ PlayerCastingBarFrame, PetCastingBarFrame, TargetFrameSpellBar, FocusFrameSpellBar }) do
+            HookFill(castBar)
         end
     end
 end
@@ -2697,7 +2542,6 @@ local UnitCastTest = {
         nonInt = { spell = 19434, name = "Aimed Shot", icon = 135130, atlas = "UI-CastingBar-Uninterruptable" },
         channel = { spell = 47540, name = "Penance", icon = "Interface\\Icons\\Spell_Holy_Penance", atlas = "UI-CastingBar-Filling-Channel" },
     },
-    defaults = { cast = { 1, 0.7, 0, 1 }, channel = { 0, 1, 0, 1 }, nonInt = { 0.7, 0.7, 0.7, 1 } },
     cycle = { "cast", "channel", "nonInt" },
     duration = 2,
     steps = 50,
@@ -2719,37 +2563,26 @@ function UnitCastTest.Active(entry, bar)
 end
 
 function UnitCastTest.Color(bar, kind, nonInt)
-    local colors = castbarColors
-    local defaults = UnitCastTest.defaults
-    local notReady = colors.interruptNotReady or defaults.nonInt
     local texture = bar:GetStatusBarTexture()
     local kickNotReady = castBarRecolorInterrupt and BBF.interruptReady == false and bar ~= PlayerCastingBarFrame
         and UnitCanAttack("player", bar == TargetFrameSpellBar and "target" or "focus")
-    local color
-    if colors.enabled then
-        texture:SetDesaturated(true)
-        if kickNotReady then
-            color = nonInt and colors.uninterruptable or notReady
-        elseif nonInt then
-            color = colors.uninterruptable
-        elseif kind == "channel" then
-            color = colors.channel
-        else
-            color = colors.standard
-        end
-    elseif bar.textureChangedNeedsColor or customCastbarTexture then
-        if kickNotReady then
-            color = nonInt and defaults.nonInt or notReady
-        else
-            color = defaults[kind]
-        end
-    elseif kickNotReady then
-        texture:SetDesaturated(true)
-        color = nonInt and defaults.nonInt or notReady
-    else
+    if not (recolorCastbars or bar.bbfFill or kickNotReady) then
         texture:SetDesaturated(false)
+        bar:SetStatusBarColor(1, 1, 1)
+        return
     end
-    bar:SetStatusBarColor(unpack(color or { 1, 1, 1, 1 }))
+    texture:SetDesaturated(not bar.bbfFill)
+    local color
+    if nonInt then
+        color = fillColors.uninterruptible
+    elseif kickNotReady then
+        color = fillColors.notReady
+    elseif kind == "channel" then
+        color = fillColors.channel
+    else
+        color = fillColors.cast
+    end
+    bar:SetStatusBarColor(color:GetRGB())
 end
 
 function UnitCastTest.TargetText(bar, spellName)
@@ -2770,11 +2603,7 @@ end
 function UnitCastTest.StartCast(bar, kind)
     local info = UnitCastTest.casts[kind]
     local nonInt = kind == "nonInt"
-    if bar.textureChangedNeedsColor or customCastbarTexture then
-        bar:SetStatusBarTexture(classicCastbarTexture)
-    else
-        bar:SetStatusBarTexture(info.atlas)
-    end
+    bar:SetStatusBarTexture(bar.bbfFill or info.atlas)
     if bar.bbfApplyClassicStyle then
         bar.bbfApplyClassicStyle(bar, nonInt)
     end

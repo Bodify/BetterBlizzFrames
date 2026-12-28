@@ -205,6 +205,7 @@ function BBF.ImportProfile(encodedString)
         return false, errorMessage
     end
 
+    BBF.MigrateClassicIndicators(profileData)
     BBF.DeepMergeTables(BetterBlizzFramesDB, profileData)
     if BBF.isForever then
         BetterBlizzFramesDB.hideBagsBarImportCheck = true

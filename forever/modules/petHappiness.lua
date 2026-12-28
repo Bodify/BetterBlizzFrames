@@ -13,7 +13,7 @@ local minimalColors = {
 local function ApplyMinimalTexture(frame)
     local texture = frame.Texture
     if not texture then return end
-    local happiness = C_PetInfo and C_PetInfo.GetPetHappiness and C_PetInfo.GetPetHappiness()
+    local happiness = C_PetInfo.GetPetHappiness()
     local color = minimalColors[happiness] or minimalColors[3]
     texture:SetAtlas("WildBattlePetCapturable")
     texture:SetDesaturated(true)

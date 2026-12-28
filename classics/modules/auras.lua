@@ -312,7 +312,6 @@ local purgeableBuffSortingFirst
 local playerAuraBuffScale
 local playerAuraXOffset
 local playerAuraYOffset
-local maxPlayerAurasPerRow
 local customPurgeSize
 local enlargedTextureAdjustmentSmall = 1
 local compactedTextureAdjustmentSmall = 1
@@ -340,7 +339,6 @@ local function UpdateMore()
     playerAuraBuffScale = BetterBlizzFramesDB.playerAuraBuffScale
     playerAuraXOffset = BetterBlizzFramesDB.playerAuraXOffset
     playerAuraYOffset = BetterBlizzFramesDB.playerAuraYOffset
-    maxPlayerAurasPerRow = BetterBlizzFramesDB.maxPlayerAurasPerRow
     onlyPandemicMine = BetterBlizzFramesDB.onlyPandemicAuraMine
     buffsOnTopReverseCastbarMovement = BetterBlizzFramesDB.buffsOnTopReverseCastbarMovement
     customPurgeSize = BetterBlizzFramesDB.customPurgeSize
@@ -441,14 +439,14 @@ local function isInBlacklist(spellName, spellId)
     end
 end
 
-local function GetAuraDetails(spellName, spellId)
+local function GetAuraDetails(spellName, spellId, castByPlayer)
     local db = BetterBlizzFramesDB
     local entry = db["auraWhitelist"][spellId] or (spellName and db["auraWhitelist"][string.lower(spellName)])
 
     if entry then
-        local isImportant = entry.important
+        local isImportant = entry.important and (castByPlayer or not entry.onlyImportantMine)
         local isPandemic = entry.pandemic
-        local isEnlarged = entry.enlarged
+        local isEnlarged = entry.enlarged and (castByPlayer or not entry.onlyEnlargeMine)
         local isCompacted = entry.compacted
         local auraColor = entry.color
         local onlyMine = entry.onlyMine
@@ -472,7 +470,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
         -- Buffs
         if db["targetBuffEnable"] and auraData.isHelpful then
             local isTargetFriendly = UnitIsFriend("target", "player")
-            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
             local shouldBlacklist = db["targetBuffFilterBlacklist"]
             local filterMount = db["targetBuffFilterMount"]
             local filterWatchlist = db["targetBuffFilterWatchList"] and isInWhitelist
@@ -495,7 +493,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
         end
         -- Debuffs
         if db["targetdeBuffEnable"] and auraData.isHarmful then
-            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
             local shouldBlacklist = db["targetdeBuffFilterBlacklist"]
             local filterWatchlist = db["targetdeBuffFilterWatchList"] and isInWhitelist
             local filterLessMinite = db["targetdeBuffFilterLessMinite"] and (duration < 61 and duration ~= 0 and expirationTime ~= 0)
@@ -516,7 +514,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
     elseif frameType == "focus" then
         -- Buffs
         if db["focusBuffEnable"] and auraData.isHelpful then
-            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
             local shouldBlacklist = db["focusBuffFilterBlacklist"]
             local isTargetFriendly = UnitIsFriend("focus", "player")
             local filterMount = db["focusBuffFilterMount"]
@@ -540,7 +538,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
         end
         -- Debuffs
         if db["focusdeBuffEnable"] and auraData.isHarmful then
-            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+            local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
             local filterWatchlist = db["focusdeBuffFilterWatchList"] and isInWhitelist
             local shouldBlacklist = db["focusdeBuffFilterBlacklist"]
             local filterLessMinite = db["focusdeBuffFilterLessMinite"] and (duration < 61 and duration ~= 0 and expirationTime ~= 0)
@@ -562,7 +560,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
         if frameType == "playerBuffFrame" then
             -- Buffs
             if db["PlayerAuraFrameBuffEnable"] and (auraData.auraType == "Buff" or auraData.auraType == "TempEnchant") then
-                local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+                local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
                 local shouldBlacklist = db["playerBuffFilterBlacklist"]
                 local filterMount = db["playerBuffFilterMount"]
                 local filterWatchlist = db["PlayerAuraFrameBuffFilterWatchList"] and isInWhitelist
@@ -583,7 +581,7 @@ local function ShouldShowBuff(unit, auraData, frameType)
         else
             -- Debuffs
             if db["PlayerAuraFramedeBuffEnable"] and auraData.auraType == "Debuff" then
-                local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId)
+                local isInWhitelist, isImportant, isPandemic, isEnlarged, isCompacted, auraColor, onlyMine = GetAuraDetails(spellName, spellId, castByPlayer)
                 local shouldBlacklist = db["playerdeBuffFilterBlacklist"]
                 local filterWatchlist = db["PlayerAuraFramedeBuffFilterWatchList"] and isInWhitelist
                 local filterLessMinite = db["PlayerAuraFramedeBuffFilterLessMinite"] and (duration < 61 and duration ~= 0 and expirationTime ~= 0)

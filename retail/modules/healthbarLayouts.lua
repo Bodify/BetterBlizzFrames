@@ -3,7 +3,7 @@ local TARGET_MASK = "UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health-Mask"
 local PORTRAIT_OFF_MASK = "interface/hud/uipartyframeportraitoffhealthmask"
 local FRAME_MASK = MEDIA .. "masks\\frameMask.png"
 local RETAIL_TEX = MEDIA .. "retailTextures\\"
-local BIG_RAISE = { reduced = 7.5, big = 12 }
+local BIG_RAISE = { reduced = 8, big = 12 }
 local MANA_SPAN = 11
 
 local targetLayouts = {
@@ -146,7 +146,7 @@ local function NoManaLayout(layout)
         local p = layout.point
         copy.point = { p[1], p[2], p[3] - 1, p[4] + 0.5 }
         copy.height = copy.height + 1
-        copy.maskAdjust = { left = -1, right = 0.5, top = -0.5, bottom = -0.5 }
+        copy.maskAdjust = { left = -0.5, right = 0.5, top = -0.5, bottom = -0.5 }
     end
     copy.mask = StretchedTargetMask(copy.height)
     copy.hideMana = true
@@ -303,7 +303,7 @@ local NAME_BG_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn-Type"
 local NAME_BG_SPLIT = 270 / 300
 
 function BBF.SetAtlasFresh(tex, atlas, flip, width, height)
-    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+    local info = BBF.AtlasInfo(atlas)
     if not info or not info.file then
         tex:SetAtlas(atlas, not width)
         if flip then tex:SetTexCoord(1, 0, 0, 1) end
@@ -322,7 +322,7 @@ end
 local function SyncNameBgExtension(rep)
     local ext = rep.bbfNameBgExt
     if not ext then return end
-    ext:SetVertexColor(rep:GetVertexColor())
+    ext:SetVertexColor(BBF.ReadColor(rep, true))
     ext:SetDesaturated(rep:IsDesaturated())
     ext:SetAlpha(rep:GetAlpha())
     ext:SetShown(rep.bbfNameBgBig and rep:IsShown() or false)
@@ -414,6 +414,7 @@ local function SetDefaultBigArt(frame)
         if flash then
             flash:SetTexture(flashArt)
             flash:SetTexCoord(0, 1, 0, 1)
+            flash:SetSize(190, 67)
         end
     elseif frameTexture.bbfBigArt then
         frameTexture.bbfBigArt = nil
@@ -440,6 +441,7 @@ function BBF.UpdateHealthbarMirror(frame)
         return
     end
     NormalMinusHealthArt(frame)
+    BBF.HoldStatusTexts(frame)
     local layout = BBF.GetHealthbarLayout(frame)
     if layout then
         layout = GrownLayout(frame, layout)
@@ -456,7 +458,7 @@ function BBF.UpdateHealthbarMirror(frame)
     BBF.ShiftRegionY(contextual and contextual.LeaderIcon, raise)
     BBF.ShiftRegionY(contextual and contextual.GuideIcon, raise)
     SetDefaultBigArt(frame)
-    BBF.ApplyTextArea(frame)
+    BBF.ApplyStatusTexts(frame)
     if BetterBlizzFramesDB.addUnitFrameBgTexture and BBF.AddBackgroundTextureToUnitFrames then
         BBF.AddBackgroundTextureToUnitFrames(frame)
     end
@@ -499,9 +501,7 @@ function BBF.UpdateBigHealthbars()
         return
     end
     BBF.HealthbarMirrors()
-    if BBF.RefreshTextAreas then
-        BBF.RefreshTextAreas()
-    end
+    BBF.RefreshStatusTexts()
     if not (db.bigHealthbarTarget or db.bigHealthbarFocus) then return end
     if db.classicFrames or db.noPortraitModes or db.noPortraitPixelBorder then
         BBF.ShowPopup("BBF_CONFIRM_RELOAD")

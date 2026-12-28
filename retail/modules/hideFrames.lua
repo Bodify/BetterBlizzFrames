@@ -228,11 +228,9 @@ function BBF.UpdatePlayerStatusGlow()
             end
         end)
 
-        if PlayerFrame_UpdateStatus then
-            hooksecurefunc("PlayerFrame_UpdateStatus", function()
-                BBF.UpdatePlayerStatusGlow()
-            end)
-        end
+        hooksecurefunc("PlayerFrame_UpdateStatus", function()
+            BBF.UpdatePlayerStatusGlow()
+        end)
 
         local watcher = CreateFrame("Frame")
         watcher:RegisterEvent("PLAYER_UPDATE_RESTING")
@@ -267,7 +265,7 @@ end
 
 function BBF.UpdatePlayerCombatIcon()
     if not combatIconHooked then
-        if not BetterBlizzFramesDB.hideCombatIcon or not PlayerFrame_UpdateStatus then return end
+        if not BetterBlizzFramesDB.hideCombatIcon then return end
         combatIconHooked = true
         hooksecurefunc("PlayerFrame_UpdateStatus", function()
             if BetterBlizzFramesDB.hideCombatIcon then
@@ -652,6 +650,9 @@ function BBF.HideFrames()
             changes.hideManaFeedback = manaFeedbackFrame:GetParent()
             manaFeedbackFrame:SetParent(hiddenFrame)
             manaFeedbackFrame:SetAlpha(0)
+            local costBar = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar.ManaCostPredictionBar
+            changes.hideManaCostPrediction = costBar:GetParent()
+            costBar:SetParent(hiddenFrame)
             if not manaFeedbackFrame.bbfHideHooked then
                 manaFeedbackFrame.bbfHideHooked = true
                 hooksecurefunc(manaFeedbackFrame, "SetParent", function(self, parent)
@@ -679,6 +680,8 @@ function BBF.HideFrames()
             changes.hideManaFeedback = nil
             manaFeedbackFrame:SetParent(parent)
             manaFeedbackFrame:SetAlpha(1)
+            PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar.ManaCostPredictionBar:SetParent(changes.hideManaCostPrediction)
+            changes.hideManaCostPrediction = nil
             if changes.hideManaFeedbackPRD then
                 if PersonalResourceDisplayFrame and not BetterBlizzFramesDB.hidePersonalManaFX then
                     PersonalResourceDisplayFrame.PowerBar.FeedbackFrame:SetParent(changes.hideManaFeedbackPRD)
@@ -765,7 +768,7 @@ function BBF.HideFrames()
             BBF.UpdatePlayerFrameFlash()
             TargetFrame.TargetFrameContainer.Flash:SetParent(TargetFrame.TargetFrameContainer)
             FocusFrame.TargetFrameContainer.Flash:SetParent(FocusFrame.TargetFrameContainer)
-            PetFrameFlash:SetParent(PetFrame)
+            PetFrameFlash:SetParent(PetFrame.noPortraitMode or PetFrame)
             PetAttackModeTexture:SetParent(PetFrame)
             for i = 1, 5 do
                 local frame = _G["Boss"..i.."TargetFrame"]
@@ -775,6 +778,7 @@ function BBF.HideFrames()
             end
             changes.hideCombatGlow = nil
         end
+        BBF.RefreshPixelBorderGlows()
 
         -- Hide Player level text
         BBF.UpdateAlwaysHiddenLevelText()

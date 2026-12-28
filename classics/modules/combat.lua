@@ -180,9 +180,9 @@ function BBF.RacialIndicator(unitFrame, unit)
     local racialIndicatorOn = BetterBlizzFramesDB[settingsPrefix .. "RacialIndicator"]
     if not racialIndicatorOn then return end
 
-    local xPos = BetterBlizzFramesDB.racialIndicatorXPos + (BBF.isTBC and 44 or 26)
-    local yPos = BetterBlizzFramesDB.racialIndicatorYPos + (BBF.isTBC and 16 or 20)
-    local scale = BetterBlizzFramesDB.racialIndicatorScale
+    local xPos = BetterBlizzFramesDB.racialIndicatorXPos + 29.5
+    local yPos = BetterBlizzFramesDB.racialIndicatorYPos + 25
+    local scale = BetterBlizzFramesDB.racialIndicatorScale * 1.2
 
     local raceIcon, isAtlas, npcIcon, shouldShow
     if UnitIsPlayer(unit) then
@@ -214,7 +214,7 @@ function BBF.RacialIndicator(unitFrame, unit)
         unitFrame.racialIndicator.icon:AddMaskTexture(unitFrame.racialIndicator.mask)
 
         unitFrame.racialIndicator.border = unitFrame.racialIndicator:CreateTexture(nil, "OVERLAY")
-        unitFrame.racialIndicator.border:SetAtlas("ui-frame-genericplayerchoice-portrait-border")
+        unitFrame.racialIndicator.border:SetAtlas("Capacitance-General-PortraitRing")
         unitFrame.racialIndicator.border:SetAllPoints(unitFrame.racialIndicator)
         unitFrame.racialIndicator.border:SetDesaturated(true)
 --[[
@@ -233,7 +233,7 @@ function BBF.RacialIndicator(unitFrame, unit)
 ]]
     end
 
-    unitFrame.racialIndicator:SetPoint("CENTER", unitFrame, "CENTER", xPos+37.5, yPos-36)
+    unitFrame.racialIndicator:SetPoint("CENTER", unitFrame, "CENTER", xPos, yPos)
     unitFrame.racialIndicator:SetScale(scale)
 
     BBF.ColorRoundIndicatorBorder(unitFrame.racialIndicator, unit)
@@ -297,6 +297,8 @@ combatIndicatorFrame:SetScript("OnEvent", function(self, event, unit)
     if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
         BBF.RacialIndicator(TargetFrame, "target")
         BBF.RacialIndicator(FocusFrame, "focus")
+        BBF.ClassIndicator(TargetFrame, "target")
+        BBF.ClassIndicator(FocusFrame, "focus")
         BBF.CombatIndicator(TargetFrame, "target")
         BBF.CombatIndicator(FocusFrame, "focus")
         BBF.CombatIndicator(PlayerFrame, "player")

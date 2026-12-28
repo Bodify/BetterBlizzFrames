@@ -1,4 +1,7 @@
 local PIXEL_MASK = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\pixelMask.png"
+local GLOW_EDGE = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\pixelGlowEdge.png"
+local GLOW_CORNER = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\pixelGlowCorner.png"
+local GLOW_SIZE = 2
 
 local GROUPS = {
     Main = { gap = 1 },
@@ -191,8 +194,7 @@ end
 
 local function StatusTexts(frame)
     local list = {}
-    local health, mana = {}, {}
-    if BBF.TextAreaTexts then health, mana = BBF.TextAreaTexts(frame) end
+    local health, mana = BBF.StatusTexts(frame)
     for _, texts in ipairs({ health, mana }) do
         for _, text in pairs(texts) do list[#list + 1] = text end
     end
@@ -312,6 +314,130 @@ local function Bars(frame)
     end
 end
 
+local function AltBoxShown()
+    if BBF.HidePlayerSecondResource() then return false end
+    for _, bar in ipairs({ AlternatePowerBar, MonkStaggerBar, EvokerEbonMightBar, DemonHunterSoulFragmentsBar, PlayerFrame.AltManaBarBBF }) do
+        if bar and bar.bbfPixelAltBox and bar.bbfPixelAltBox:IsVisible() then return true end
+    end
+    return false
+end
+
+local function GlowBounds(frame, g)
+    local rects = { g.health }
+    local manaBox = frame.bbfPixelManaBox
+    if manaBox and manaBox:IsShown() then rects[#rects + 1] = g.mana end
+    if frame == PlayerFrame and AltBoxShown() then
+        local _, altRect = BBF.PixelBorderAltRect()
+        rects[#rects + 1] = altRect
+    end
+    local left, right, top, bottom
+    for _, r in ipairs(rects) do
+        local l = g.point == "TOPLEFT" and r.x or r.x - r.w
+        left = left and math.min(left, l) or l
+        right = right and math.max(right, l + r.w) or l + r.w
+        top = top and math.max(top, r.y) or r.y
+        bottom = bottom and math.min(bottom, r.y - r.h) or r.y - r.h
+    end
+    return left - g.edge, right + g.edge, top + g.edge, bottom - g.edge
+end
+
+local GLOW_COORDS = {
+    { 1, 0, 0, 0, 1, 1, 0, 1 },
+    { 0, 0, 1, 0, 0, 1, 1, 1 },
+    { 1, 0, 1, 1, 0, 0, 0, 1 },
+    { 0, 0, 0, 1, 1, 0, 1, 1 },
+    { 1, 1, 1, 0, 0, 1, 0, 0 },
+    { 0, 1, 0, 0, 1, 1, 1, 0 },
+    { 1, 0, 1, 1, 0, 0, 0, 1 },
+    { 0, 0, 0, 1, 1, 0, 1, 1 },
+}
+
+local function GetGlow(frame)
+    local holder = frame.bbfPixelGlow
+    if holder then return holder end
+    holder = CreateFrame("Frame", nil, frame)
+    holder.pieces = {}
+    for i, coords in ipairs(GLOW_COORDS) do
+        local piece = holder:CreateTexture(nil, "ARTWORK")
+        piece:SetTexture(i <= 4 and GLOW_EDGE or GLOW_CORNER)
+        piece:SetTexCoord(unpack(coords))
+        piece:SetBlendMode("ADD")
+        holder.pieces[i] = piece
+    end
+    holder:Hide()
+    frame.bbfPixelGlow = holder
+    return holder
+end
+
+local function PlaceGlow(frame, holder, g)
+    local point = g.point
+    local left, right, top, bottom = GlowBounds(frame, g)
+    local s = GLOW_SIZE
+    local spots = {
+        { left, top + s, right, top },
+        { left, bottom, right, bottom - s },
+        { left - s, top, left, bottom },
+        { right, top, right + s, bottom },
+        { left - s, top + s, left, top },
+        { right, top + s, right + s, top },
+        { left - s, bottom, left, bottom - s },
+        { right, bottom, right + s, bottom - s },
+    }
+    for i, spot in ipairs(spots) do
+        local piece = holder.pieces[i]
+        piece:ClearAllPoints()
+        piece:SetPoint("TOPLEFT", frame, point, spot[1], spot[2])
+        piece:SetPoint("BOTTOMRIGHT", frame, point, spot[3], spot[4])
+    end
+    local box = frame.bbfPixelHealthBox
+    holder:SetFrameStrata(box:GetFrameStrata())
+    holder:SetFrameLevel(box:GetFrameLevel())
+end
+
+local function PaintGlow(frame)
+    local holder = frame.bbfPixelGlow
+    local indicator = frame.threatIndicator
+    if not holder or not indicator then return end
+    local show = indicator:IsShown() and not BetterBlizzFramesDB.hideCombatGlow
+    holder:SetShown(show)
+    if not show then return end
+    local r, g, b = BBF.ReadColor(indicator, true)
+    for _, piece in ipairs(holder.pieces) do
+        piece:SetVertexColor(r, g, b)
+    end
+    holder:SetAlpha(indicator:GetAlpha())
+end
+
+local function WatchIndicator(frame)
+    local indicator = frame.threatIndicator
+    if indicator.bbfPixelGlowHooked then return end
+    indicator.bbfPixelGlowHooked = true
+    local function Update() PaintGlow(frame) end
+    hooksecurefunc(indicator, "Show", Update)
+    hooksecurefunc(indicator, "Hide", Update)
+    hooksecurefunc(indicator, "SetShown", Update)
+    hooksecurefunc(indicator, "SetVertexColor", Update)
+    hooksecurefunc(indicator, "SetAlpha", Update)
+end
+
+local function UpdateGlow(frame)
+    if not frame.threatIndicator or not frame.bbfPixelHealthBox then return end
+    local g = BBF.PixelBorderGeometry(frame)
+    if not g then return end
+    local holder = GetGlow(frame)
+    PlaceGlow(frame, holder, g)
+    WatchIndicator(frame)
+    PaintGlow(frame)
+end
+
+local function WatchAltGlow(bar)
+    if bar.bbfPixelGlowWatched then return end
+    bar.bbfPixelGlowWatched = true
+    local function Update() UpdateGlow(PlayerFrame) end
+    bar:HookScript("OnShow", Update)
+    bar:HookScript("OnHide", Update)
+end
+
 local function KeepEmptyManaBox(frame)
     return frame == TargetFrame or frame == FocusFrame
 end
@@ -322,9 +448,8 @@ local function UpdateManaBox(frame)
     if not box or not manaBar then return end
     local g = BBF.PixelBorderGeometry(frame)
     SetBoxShown(box, g.manaShown and (KeepEmptyManaBox(frame) or manaBar:IsShown()), manaBar:IsShown())
-    if BBF.TextAreaActive and BBF.TextAreaActive(frame) then
-        BBF.ApplyTextArea(frame)
-    end
+    BBF.ApplyStatusTexts(frame)
+    UpdateGlow(frame)
 end
 
 local function WatchMana(frame, manaBar)
@@ -369,7 +494,7 @@ local function HitInsets(frame, g)
     if not frame.SetHitRectInsets then return end
     if not frame.bbfDefaultHitInsets then
         local l, r, t, b = frame:GetHitRectInsets()
-        if not l or issecretvalue(l) or issecretvalue(r) or issecretvalue(t) or issecretvalue(b) then return end
+        if not l or issecretvalue(l) then return end
         frame.bbfDefaultHitInsets = { l, r, t, b }
     end
     local width, height = frame:GetSize()
@@ -431,6 +556,7 @@ function BBF.ApplyPixelBorderLayout(frame)
         BBF.ApplyPixelBorderAltBar()
     end
     BBF.HideMiniFrameBarArt(frame)
+    UpdateGlow(frame)
 end
 
 function BBF.PixelBorderBoxes(frame)
@@ -451,6 +577,8 @@ function BBF.PlacePixelBorderBox(bar, anchor, point, rect)
     local box = GetBox(bar, bar, "MEDIUM", "bbfPixelAltBox")
     PlaceBox(box, anchor, point, rect)
     SetBoxShown(box, true)
+    WatchAltGlow(bar)
+    UpdateGlow(PlayerFrame)
     return box
 end
 
@@ -464,6 +592,15 @@ local function AllFrames()
         end
     end
     return list
+end
+
+function BBF.RefreshPixelBorderGlows()
+    for _, frame in ipairs(AllFrames()) do
+        if frame.bbfPixelGlow then
+            frame.threatIndicator:SetParent(BBF.hiddenFrame)
+            PaintGlow(frame)
+        end
+    end
 end
 
 local function HasNoPortraitFrame(frame)
@@ -483,9 +620,7 @@ function BBF.UpdatePixelBorderLayout()
             BBF.ApplyPixelBorderLayout(frame)
         end
     end
-    if BBF.RefreshTextAreas then
-        BBF.RefreshTextAreas()
-    end
+    BBF.RefreshStatusTexts()
 end
 
 local scaleWatcher

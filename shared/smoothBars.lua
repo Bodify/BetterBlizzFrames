@@ -23,7 +23,7 @@ local function MirrorTexture(stock)
     end
     local layer, sub = src:GetDrawLayer()
     dst:SetDrawLayer(layer, (sub or 0) + 1)
-    local r, g, b = stock:GetStatusBarColor()
+    local r, g, b = BBF.ReadColor(stock, true)
     ov:SetStatusBarColor(r, g, b, 1)
 
     for i = 1, src:GetNumMaskTextures() do

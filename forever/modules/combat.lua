@@ -283,6 +283,7 @@ local unitFrameMap = {
 local function updateIndicators(frame, unit)
     BBF.CombatIndicator(frame, unit)
     BBF.RacialIndicator(frame, unit)
+    BBF.ClassIndicator(frame, unit)
 end
 
 local function UpdateCombatIndicator(self, event, unit)

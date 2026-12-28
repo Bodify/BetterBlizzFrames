@@ -354,11 +354,18 @@ local function UpdateAltManaBar(cf)
         bar:SetValue(UnitPower("player", Enum.PowerType.Mana))
 
         local display = GetCVar("statusTextDisplay")
+        if display == "BOTH" and BetterBlizzFramesDB.centerCurrentValueOnBars then
+            display = "NUMERIC"
+        end
 
         if display == "NONE" then
             bar.TextString:SetText("")
         elseif display == "NUMERIC" then
             bar.TextString:SetText(AbbreviateNumbers(UnitPower("player", Enum.PowerType.Mana)))
+            if bar.LeftText then
+                bar.LeftText:SetText("")
+                bar.RightText:SetText("")
+            end
         elseif display == "PERCENT" then
             bar.TextString:SetText(percentMana)
         elseif display == "BOTH" and bar.LeftText and bar.RightText then
@@ -468,7 +475,7 @@ local function CreateManaOnlyBar(isActive, extraEvent)
         bar.fill:SetTexCoord(src:GetTexCoord())
         bar.fill:SetDrawLayer(src:GetDrawLayer())
         bar.fill:SetDesaturated(src:IsDesaturated())
-        local r, g, b = stock:GetStatusBarColor()
+        local r, g, b = BBF.ReadColor(stock, true)
         bar:SetStatusBarColor(r, g, b, 1)
         AddMasks(src)
     end
@@ -585,7 +592,7 @@ local function CreateManaOnlyBar(isActive, extraEvent)
         if font then
             own:SetFont(font, size, flags)
         end
-        own:SetTextColor(src:GetTextColor())
+        own:SetTextColor(BBF.ReadColor(src, true))
         own:SetShadowColor(src:GetShadowColor())
         own:SetShadowOffset(src:GetShadowOffset())
         own:SetScale(src:GetScale())
@@ -695,7 +702,7 @@ local function CreateManaOnlyBar(isActive, extraEvent)
     end
 
     local function Refresh()
-        local state = isActive() and not (UnitHasVehicleUI and UnitHasVehicleUI("player")) or false
+        local state = isActive() and not UnitHasVehicleUI("player") or false
         if state == active then
             if state then
                 SetStockAlpha(0)
@@ -763,10 +770,19 @@ local function SetAltBarLook(bar)
         bar:SetStatusBarDesaturated(r and true or false)
         bar:SetStatusBarColor(r or 1, g or 1, b or 1, a or 1)
     end
+    local fill = bar:GetStatusBarTexture()
+    if bar.ManaBarMask and fill.bbfMask ~= bar.ManaBarMask then
+        fill:AddMaskTexture(bar.ManaBarMask)
+        fill.bbfMask = bar.ManaBarMask
+    end
 end
 
 function BBF.UpdateAltManaBarLook()
     SetAltBarLook(PlayerFrame.AltManaBarBBF)
+end
+
+function BBF.UpdateAltManaBar()
+    UpdateAltManaBar(BetterBlizzFramesDB.classicFrames)
 end
 
 function BBF.CreateAltManaBar()
@@ -805,13 +821,21 @@ function BBF.CreateAltManaBar()
 
     local bar = CreateFrame("StatusBar", "AltManaBarBBF", PlayerFrame)
     if cf then
-        bar:SetSize(104, 12)
-        bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 95, 17)
-    elseif db.noPortrait then
+        bar:SetSize(108, 12)
+        bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 93, 17)
+    elseif noPortrait and db.noPortraitPixelBorder then
+        bar.ManaBarMask = bar:CreateMaskTexture()
+        BBF.PlacePixelBorderAltBar(bar)
+    elseif noPortrait then
         bar:SetSize(124, 10)
         bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 85, 17.5)
+    elseif db.symmetricPlayerFrame then
+        bar:SetSize(132, 8.5)
+        bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 78, 19.5)
+        bar.ManaBarMask = bar:CreateMaskTexture()
+        BBF.MaskSymmetricAltBar(bar.ManaBarMask)
     else
-        bar:SetSize(124, 10)
+        bar:SetSize(124, 9)
         bar:SetPoint("BOTTOMLEFT", PlayerFrame, "BOTTOMLEFT", 85, 18)
     end
     SetAltBarLook(bar)
@@ -830,8 +854,8 @@ function BBF.CreateAltManaBar()
         bar.Border:SetSize(0, 16)
         bar.Border:SetTexture("Interface\\CharacterFrame\\UI-CharacterFrame-GroupIndicator")
         bar.Border:SetTexCoord(0.125, 0.250, 1, 0)
-        bar.Border:SetPoint("TOPLEFT", 4, 0)
-        bar.Border:SetPoint("TOPRIGHT", -4, 0)
+        bar.Border:SetPoint("TOPLEFT", 6, 0)
+        bar.Border:SetPoint("TOPRIGHT", -6, 0)
 
         bar.LeftBorder = bar:CreateTexture(nil, "OVERLAY")
         bar.LeftBorder:SetSize(16, 16)
@@ -844,7 +868,12 @@ function BBF.CreateAltManaBar()
         bar.RightBorder:SetTexture("Interface\\CharacterFrame\\UI-CharacterFrame-GroupIndicator")
         bar.RightBorder:SetTexCoord(0.125, 0, 1, 0)
         bar.RightBorder:SetPoint("LEFT", bar.Border, "RIGHT")
-    elseif noPortrait then
+
+        for _, border in ipairs({ bar.Border, bar.LeftBorder, bar.RightBorder }) do
+            border.bbfDefaultShade = 0x8B / 255
+            border:SetVertexColor(border.bbfDefaultShade, border.bbfDefaultShade, border.bbfDefaultShade)
+        end
+    elseif noPortrait and not db.noPortraitPixelBorder then
         bar.Background = bar:CreateTexture(nil, "BACKGROUND")
         bar.Background:SetAllPoints()
         bar.Background:SetColorTexture(0, 0, 0, 0.5)
@@ -871,12 +900,12 @@ function BBF.CreateAltManaBar()
         bar.LeftText = bar.overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
         local f,s,o = AlternatePowerBar.LeftText:GetFont()
         bar.LeftText:SetFont(f,s,o)
-        bar.LeftText:SetPoint("LEFT",bar,"LEFT",noPortrait and 2 or cf and 0 or 2,xtraOffset)
+        bar.LeftText:SetPoint("LEFT",bar,"LEFT",2,xtraOffset)
 
         bar.RightText = bar.overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
         local f,s,o = AlternatePowerBar.RightText:GetFont()
         bar.RightText:SetFont(f,s,o)
-        bar.RightText:SetPoint("RIGHT",bar,"RIGHT",0,xtraOffset)
+        bar.RightText:SetPoint("RIGHT",bar,"RIGHT",cf and -2 or 0,xtraOffset)
 
         C_Timer.After(0.5, function()
             local f, s, o = AlternatePowerBar.LeftText:GetFont()
@@ -910,5 +939,6 @@ function BBF.CreateAltManaBar()
         end)
     end
     PlayerFrame.AltManaBarBBF = bar
+    BBF.ApplyStatusTexts(PlayerFrame)
     UpdateAltManaBar(cf)
 end

@@ -16,8 +16,7 @@ end
 
 local function UpdateNumericText(bar, centerText)
     if not centerText or bar.isZero then return end
-    local value = bar:GetValue()
-    local _, maxValue = bar:GetMinMaxValues()
+    local value, maxValue = BBF.StatusBarValues(bar)
     local formattedValue = FormatText(value)
     local formattedMaxValue = FormatText(maxValue)
     centerText:SetText(string.format("%s / %s", formattedValue, formattedMaxValue))
@@ -25,7 +24,7 @@ end
 
 local function UpdateSingleText(bar, fontObj)
     if not fontObj or bar.isZero then return end
-    local value = bar:GetValue()
+    local value = BBF.StatusBarValues(bar)
     fontObj:SetText(FormatText(value))
 end
 
@@ -212,11 +211,11 @@ end
 
 local function ApplyCenteredBarPoint(entry)
     centeredBarsApplying = true
-    local placing = entry.right.bbfTextAreaPlacing
-    entry.right.bbfTextAreaPlacing = true
+    local placing = entry.right.bbfStatusTextPlacing
+    entry.right.bbfStatusTextPlacing = true
     entry.right:ClearAllPoints()
     entry.right:SetPoint("CENTER", entry.center, "CENTER", 0, 0)
-    entry.right.bbfTextAreaPlacing = placing
+    entry.right.bbfStatusTextPlacing = placing
     entry.right:SetJustifyH("CENTER")
     entry.right:SetJustifyV("MIDDLE")
     centeredBarsApplying = false

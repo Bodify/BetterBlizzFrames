@@ -1,5 +1,5 @@
 local hooked
-local active, classOn, npcOn, levelOn, factionOn, hideFaction, factionIcon, hideHealthbar, hideClass, classHealthbar, classInLevel, showToT, hidePlayerTag
+local active, classOn, npcOn, levelOn, factionOn, guildOn, hideFaction, factionIcon, hideHealthbar, hideClass, classHealthbar, classInLevel, showToT, hidePlayerTag
 local barColor
 
 local reactionColors = {
@@ -7,7 +7,6 @@ local reactionColors = {
     neutral = { 1, 1, 0 },
     friendly = { 0.25, 1, 0.25 },
 }
-local guildColor = { 0.25, 1, 0.25 }
 local factionColors = {
     Alliance = { 0.29, 0.55, 1 },
     Horde = { 0.9, 0.15, 0.15 },
@@ -37,7 +36,7 @@ local function FactionMarkup(faction)
 end
 
 local function Clean(value)
-    if value == nil or issecretvalue(value) then return nil end
+    if issecretvalue(value) then return nil end
     return value
 end
 
@@ -49,18 +48,15 @@ end
 local function CopyLine(from, to)
     if not from or not to then return end
     local text = from:GetText()
+    to:ClearText()
     to:SetText(text)
-    to:SetTextColor(from:GetTextColor())
+    to:SetTextColor(BBF.ReadColor(from, true))
     to:SetShown(from:IsShown())
 end
 
 local function RemoveLine(tooltip, index, numLines)
     local name = tooltip:GetName()
     if not name then return end
-    for i = index, numLines do
-        local left, right = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
-        if (left and issecretvalue(left:GetText())) or (right and issecretvalue(right:GetText())) then return end
-    end
     for i = index, numLines - 1 do
         CopyLine(_G[name .. "TextLeft" .. (i + 1)], _G[name .. "TextLeft" .. i])
         CopyLine(_G[name .. "TextRight" .. (i + 1)], _G[name .. "TextRight" .. i])
@@ -68,7 +64,7 @@ local function RemoveLine(tooltip, index, numLines)
     for _, side in ipairs({ "TextLeft", "TextRight" }) do
         local line = _G[name .. side .. numLines]
         if line then
-            line:SetText(nil)
+            line:ClearText()
             line:Hide()
         end
     end
@@ -79,17 +75,34 @@ end
 local function AddFactionIcon(tooltip, faction)
     local markup = FactionMarkup(faction)
     local nameLine = markup and GetLine(tooltip, 1)
-    local text = nameLine and Clean(nameLine:GetText())
+    if not nameLine then return end
+    local text = nameLine:GetText()
+    if issecretvalue(text) then
+        nameLine:SetText(text .. " " .. markup)
+        tooltip:Show()
+        return
+    end
     if not text or text:find(markup, 1, true) then return end
     nameLine:SetText(text .. " " .. markup)
     tooltip:Show()
 end
 
-local function HandleFaction(tooltip, unit, firstLine, numLines)
-    if not factionOn and not hideFaction and not factionIcon then return end
+local oppositeFaction = { Horde = "Alliance", Alliance = "Horde" }
+
+local function FactionOf(unit)
     local faction, factionName = UnitFactionGroup(unit)
     faction, factionName = Clean(faction), Clean(factionName)
-    if not faction or not factionName then return end
+    if faction and factionName and factionName ~= "" then return faction, factionName end
+    local isPlayer = UnitIsPlayer(unit)
+    if not (issecretvalue(isPlayer) or isPlayer) then return end
+    local opposite = Clean(UnitCanAttack("player", unit)) and oppositeFaction[UnitFactionGroup("player")]
+    if opposite then return opposite, opposite == "Horde" and FACTION_HORDE or FACTION_ALLIANCE end
+end
+
+local function HandleFaction(tooltip, unit, firstLine, numLines)
+    if not factionOn and not hideFaction and not factionIcon then return end
+    local faction, factionName = FactionOf(unit)
+    if not faction then return end
     if factionIcon then
         AddFactionIcon(tooltip, faction)
     end
@@ -132,7 +145,7 @@ local function ReactionColor(unit)
     return CustomReactionColor(kind) or reactionColors[kind]
 end
 
-local CreatureDifficulty = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer
+local CreatureDifficulty = C_PlayerInfo.GetContentDifficultyCreatureForPlayer
 
 local function LevelColor(unit, level)
     if level <= 0 then return QuestDifficultyColors and QuestDifficultyColors.impossible end
@@ -140,8 +153,7 @@ local function LevelColor(unit, level)
         local difficulty = Clean(CreatureDifficulty(unit))
         if difficulty then return GetDifficultyColor(difficulty) end
     end
-    if GetCreatureDifficultyColor then return GetCreatureDifficultyColor(level) end
-    return GetQuestDifficultyColor(level)
+    return GetCreatureDifficultyColor(level)
 end
 
 local function ColorLevel(tooltip, unit, firstLine, numLines)
@@ -274,8 +286,117 @@ local function AddTargetLine(tooltip, unit)
     tooltip:Show()
 end
 
-local function ColorPlayer(tooltip, unit, numLines)
+local LINE_LEVEL, LINE_TYPE = 47, 48
+
+local function Rebuild(line, text)
+    line:ClearText()
+    line:SetText(text)
+end
+
+local function SecretClassColor(unit)
+    local class = (UnitClassBase(unit))
+    if issecretvalue(class) then return C_ClassColor.GetClassColor(class) end
+end
+
+local WHITE = "|cffffffff"
+
+local function LevelLineText(unit)
+    local level = Clean(UnitEffectiveLevel and UnitEffectiveLevel(unit) or UnitLevel(unit))
+    local race, className = (UnitRace(unit)), (UnitClass(unit))
+    local levelText = LEVEL .. " " .. ((level and level > 0) and level or "??")
+    if not issecretvalue(race) and not issecretvalue(className) then
+        if race then levelText = levelText .. " " .. race end
+        return levelText .. " (" .. PLAYER .. ")"
+    end
+    local color = levelOn and level and Clean(UnitCanAttack("player", unit)) and LevelColor(unit, level)
+    local text = (color and Hex(color.r, color.g, color.b) or WHITE) .. levelText .. "|r"
+    if issecretvalue(race) or race then text = text .. " " .. WHITE .. race .. "|r" end
+    local tint
+    if classInLevel then
+        if issecretvalue(className) or className then
+            local class = Clean(UnitClassBase(unit))
+            local classColor = classOn and class and RAID_CLASS_COLORS[class]
+            if classColor then
+                text = text .. " " .. Hex(classColor.r, classColor.g, classColor.b) .. className .. "|r"
+            else
+                text = text .. " " .. className
+                tint = classOn
+            end
+        end
+    elseif not hidePlayerTag then
+        text = text .. " " .. WHITE .. "(" .. PLAYER .. ")|r"
+    end
+    return text, tint
+end
+
+local function HasSecretLine(tooltip, numLines)
+    for i = 2, numLines do
+        local line = GetLine(tooltip, i)
+        if line and issecretvalue(line:GetText()) then return true end
+    end
+end
+
+-- Retail tags level/class lines 47/48, Forever tags every line 0
+local function RebuildPlayerLines(tooltip, data, unit, guildName, numLines)
+    local lines = data and data.lines
+    if not lines or not HasSecretLine(tooltip, numLines) then return numLines end
+    local levelIndex, classIndex, typed
+    for i = 2, #lines do
+        local lineType = Clean(lines[i].type)
+        if lineType == LINE_LEVEL then levelIndex, typed = i, true end
+        if lineType == LINE_TYPE then classIndex = i end
+    end
+    if not typed then
+        levelIndex = guildName and 3 or 2
+        if not Clean(UnitIsDeadOrGhost(unit)) then classIndex = levelIndex + 1 end
+    end
+    local extras = {}
+    local faction, factionName = FactionOf(unit)
+    if factionName then extras[#extras + 1] = factionName end
+    local pvp = UnitIsPVP(unit)
+    if issecretvalue(pvp) or pvp then extras[#extras + 1] = PVP_ENABLED end
+    local nextExtra = 1
+    local lastFixed = math.max(levelIndex, classIndex or 0)
+    for i = 2, math.min(#lines, numLines) do
+        local line = GetLine(tooltip, i)
+        local lineType = Clean(lines[i].type)
+        if line and issecretvalue(line:GetText()) then
+            if i == 2 and guildName then
+                Rebuild(line, guildName)
+            elseif i == levelIndex then
+                local text, tint = LevelLineText(unit)
+                Rebuild(line, text)
+                local color = tint and SecretClassColor(unit)
+                if color then line:SetTextColor(color.r, color.g, color.b) end
+            elseif i ~= classIndex and lineType == 0 and i > lastFixed and extras[nextExtra] then
+                Rebuild(line, extras[nextExtra])
+                local color = extras[nextExtra] == factionName and factionOn and factionColors[faction]
+                if color then line:SetTextColor(color[1], color[2], color[3]) end
+                nextExtra = nextExtra + 1
+            end
+        end
+    end
+    local classLine = classIndex and GetLine(tooltip, classIndex)
+    if classLine and issecretvalue(classLine:GetText()) then
+        local className = (UnitClass(unit))
+        if not issecretvalue(className) then
+            if className then Rebuild(classLine, className) end
+        elseif classInLevel then
+            if RemoveLine(tooltip, classIndex, numLines) then
+                numLines = numLines - 1
+            end
+        else
+            Rebuild(classLine, className)
+            local color = classOn and SecretClassColor(unit)
+            if color then classLine:SetTextColor(color.r, color.g, color.b) end
+        end
+    end
+    return numLines
+end
+
+local function ColorPlayer(tooltip, unit, numLines, data)
     local guildName = Clean(GetGuildInfo(unit))
+    numLines = RebuildPlayerLines(tooltip, data, unit, guildName, numLines)
     local firstLine = guildName and 3 or 2
     if levelOn then
         ColorLevel(tooltip, unit, firstLine, numLines)
@@ -284,14 +405,18 @@ local function ColorPlayer(tooltip, unit, numLines)
     local nameLine = GetLine(tooltip, 1)
     local class = classOn and Clean(UnitClassBase(unit))
     local classColor = class and RAID_CLASS_COLORS[class]
+    local secretColor = classOn and not classColor and SecretClassColor(unit)
     if nameLine and classColor then
         nameLine:SetTextColor(classColor.r, classColor.g, classColor.b)
+    elseif nameLine and secretColor then
+        nameLine:SetTextColor(secretColor.r, secretColor.g, secretColor.b)
     end
 
-    if guildName and numLines >= 2 then
+    if guildOn and guildName and numLines >= 2 then
         local guildLine = GetLine(tooltip, 2)
         if guildLine then
-            guildLine:SetTextColor(guildColor[1], guildColor[2], guildColor[3])
+            local color = BetterBlizzFramesDB.colorTooltipsGuildColor
+            guildLine:SetTextColor(color[1], color[2], color[3])
         end
     end
 
@@ -334,8 +459,10 @@ end
 
 local function ColorHealthbar(unit)
     local bar = GetHealthbar()
-    local class = classHealthbar and Clean(UnitIsPlayer(unit)) and Clean(UnitClassBase(unit))
-    barColor = class and RAID_CLASS_COLORS[class]
+    local isPlayer = unit and UnitIsPlayer(unit)
+    local playerBar = classHealthbar and (issecretvalue(isPlayer) or isPlayer)
+    local class = playerBar and Clean(UnitClassBase(unit))
+    barColor = class and RAID_CLASS_COLORS[class] or playerBar and SecretClassColor(unit) or nil
     if barColor then
         bar:SetStatusBarColor(barColor.r, barColor.g, barColor.b)
     elseif bar.bbfClassColored then
@@ -360,19 +487,25 @@ local function ColorNpc(tooltip, unit, numLines)
     end
 end
 
-local function ColorUnitTooltip(tooltip)
-    if not active or not tooltip or not tooltip.GetUnit then return end
+local function ResolveUnit(tooltip)
     local _, unit = tooltip:GetUnit()
-    unit = Clean(unit)
-    if not unit then return end
+    if not issecretvalue(unit) and unit then return unit end
+    if tooltip == GameTooltip and UnitExists("mouseover") then return "mouseover" end
+end
+
+local function ColorUnitTooltip(tooltip, data)
+    if not active or not tooltip or not tooltip.GetUnit then return end
+    local unit = ResolveUnit(tooltip)
     if tooltip == GameTooltip and (classHealthbar or barColor) then
         ColorHealthbar(unit)
     end
+    if not unit then return end
     local numLines = Clean(tooltip:NumLines()) or 0
     if numLines < 1 then return end
 
-    if Clean(UnitIsPlayer(unit)) then
-        ColorPlayer(tooltip, unit, numLines)
+    local isPlayer = UnitIsPlayer(unit)
+    if issecretvalue(isPlayer) or isPlayer then
+        ColorPlayer(tooltip, unit, numLines, data)
     else
         ColorNpc(tooltip, unit, numLines)
     end
@@ -435,6 +568,7 @@ function BBF.ColorTooltips()
     npcOn = db.colorTooltipsNpc and true or false
     levelOn = db.colorTooltipsLevel and true or false
     factionOn = db.colorTooltipsFaction and true or false
+    guildOn = db.colorTooltipsGuild and true or false
     hideFaction = db.colorTooltipsHideFaction and true or false
     factionIcon = db.colorTooltipsFactionIcon and true or false
     hideHealthbar = db.colorTooltipsHideHealthbar and true or false

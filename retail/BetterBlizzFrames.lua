@@ -67,6 +67,12 @@ local defaultSettings = {
     iconTweakPlayerCombatX = 0,
     iconTweakPlayerCombatY = 0,
     iconTweakPlayerCombatScale = 1,
+    iconTweakPlayerTotemX = 0,
+    iconTweakPlayerTotemY = 0,
+    iconTweakPlayerTotemScale = 1,
+    iconTweakPlayerPvpTimerX = 0,
+    iconTweakPlayerPvpTimerY = 0,
+    iconTweakPlayerPvpTimerScale = 1,
     iconTweakTargetLeaderX = 0,
     iconTweakTargetLeaderY = 0,
     iconTweakTargetLeaderScale = 1,
@@ -106,6 +112,54 @@ local defaultSettings = {
     iconTweakPartyNotPresentX = 0,
     iconTweakPartyNotPresentY = 0,
     iconTweakPartyNotPresentScale = 1,
+    statusTextTweakPlayerHealthX = 0,
+    statusTextTweakPlayerHealthY = 0,
+    statusTextTweakPlayerHealthCenter = 0,
+    statusTextTweakPlayerHealthScale = 1,
+    statusTextTweakPlayerHealthLeftInset = 0,
+    statusTextTweakPlayerHealthRightInset = 0,
+    statusTextTweakPlayerManaX = 0,
+    statusTextTweakPlayerManaY = 0,
+    statusTextTweakPlayerManaCenter = 0,
+    statusTextTweakPlayerManaScale = 1,
+    statusTextTweakPlayerManaLeftInset = 0,
+    statusTextTweakPlayerManaRightInset = 0,
+    statusTextTweakTargetHealthX = 0,
+    statusTextTweakTargetHealthY = 0,
+    statusTextTweakTargetHealthCenter = 0,
+    statusTextTweakTargetHealthScale = 1,
+    statusTextTweakTargetHealthLeftInset = 0,
+    statusTextTweakTargetHealthRightInset = 0,
+    statusTextTweakTargetManaX = 0,
+    statusTextTweakTargetManaY = 0,
+    statusTextTweakTargetManaCenter = 0,
+    statusTextTweakTargetManaScale = 1,
+    statusTextTweakTargetManaLeftInset = 0,
+    statusTextTweakTargetManaRightInset = 0,
+    statusTextTweakPartyHealthX = 0,
+    statusTextTweakPartyHealthY = 0,
+    statusTextTweakPartyHealthCenter = 0,
+    statusTextTweakPartyHealthScale = 1,
+    statusTextTweakPartyHealthLeftInset = 0,
+    statusTextTweakPartyHealthRightInset = 0,
+    statusTextTweakPartyManaX = 0,
+    statusTextTweakPartyManaY = 0,
+    statusTextTweakPartyManaCenter = 0,
+    statusTextTweakPartyManaScale = 1,
+    statusTextTweakPartyManaLeftInset = 0,
+    statusTextTweakPartyManaRightInset = 0,
+    statusTextTweakToTHealthX = 0,
+    statusTextTweakToTHealthY = 0,
+    statusTextTweakToTHealthCenter = 0,
+    statusTextTweakToTHealthScale = 1,
+    statusTextTweakToTHealthLeftInset = 0,
+    statusTextTweakToTHealthRightInset = 0,
+    statusTextTweakToTManaX = 0,
+    statusTextTweakToTManaY = 0,
+    statusTextTweakToTManaCenter = 0,
+    statusTextTweakToTManaScale = 1,
+    statusTextTweakToTManaLeftInset = 0,
+    statusTextTweakToTManaRightInset = 0,
     -- General
     enableBigDebuffs = true,
     removeRealmNames = true,
@@ -209,7 +263,6 @@ local defaultSettings = {
     darkModeColor = 0.20,
     darkModeColorElite = 0.1,
     darkModeVigor = true,
-    darkModeNameplateResource = true,
     hideGroupIndicator = false,
     hideFocusCombatGlow = false,
     bigHealthbars = false,
@@ -227,6 +280,9 @@ local defaultSettings = {
     bigHealthbarExtraLargeParty = false,
     bigHealthbarExtraLargePet = false,
     raiseTargetCastbarStrata = true,
+    castBarTargetHighlightGlowIcon = false,
+    castBarTargetHighlightUseColor = false,
+    castBarTargetHighlightColor = {0, 1, 0, 1},
     targetToTScale = 1,
     focusToTScale = 1,
     targetToTXPos = 0,
@@ -275,6 +331,8 @@ local defaultSettings = {
     colorTooltipsNpc = true,
     colorTooltipsLevel = true,
     colorTooltipsFaction = true,
+    colorTooltipsGuild = true,
+    colorTooltipsGuildColor = { 0.25, 1, 0.25 },
     colorTooltipsHideFaction = false,
     colorTooltipsFactionIcon = true,
     colorTooltipsHideHealthbar = true,
@@ -365,6 +423,13 @@ local defaultSettings = {
     questIndicatorScale = 1,
     questIndicatorXPos = 0,
     questIndicatorYPos = 0,
+    classIndicator = false,
+    targetClassIndicator = true,
+    focusClassIndicator = true,
+    classIndicatorXPos = 0,
+    classIndicatorYPos = 0,
+    classIndicatorScale = 1,
+    classIndicatorClassColorBorder = false,
     racialIndicator = false,
     playerDispelGlow = false,
     playerDispelGlowMine = true,
@@ -495,6 +560,7 @@ local defaultSettings = {
     bigDebuffsBlacklist = {},
     bigDebuffsSpellGroups = {},
     bigDebuffsInterrupts = true,
+    bigDebuffsAlwaysEnabled = false,
     bigDebuffsPlayer = true,
     bigDebuffsTarget = true,
     bigDebuffsFocus = true,
@@ -520,6 +586,14 @@ local defaultSettings = {
     playerAuraSpacingY = 0,
     auraLegacyBorder = false,
     playerAuraDurationOnIcon = false,
+    playerAuraOnIconDurationAnchor = "BOTTOM",
+    playerAuraOnIconDurationSize = 1,
+    playerAuraOnIconDurationXPos = 0,
+    playerAuraOnIconDurationYPos = 0,
+    playerAuraOnIconStackAnchor = "TOPRIGHT",
+    playerAuraOnIconStackSize = 1,
+    playerAuraOnIconStackXPos = 0,
+    playerAuraOnIconStackYPos = 0,
     playerAuraDurationColor = false,
     playerAuraDurationColorRGB = {1, 1, 1, 1},
     hidePlayerWeaponEnchants = false,
@@ -540,6 +614,7 @@ local defaultSettings = {
     purgeTextureColorRGB = {0, 0.92, 1, 0.85},
     hiddenIconDirection = "BOTTOM",
     increaseAuraStrata = true,
+    raisePlayerAuraStrata = false,
     castbarCastColor  = {1, 0.7, 0},
     castbarChannelColor = {0, 1, 0},
     castbarUninterruptableColor = {0.7, 0.7, 0.7},
@@ -556,6 +631,8 @@ local defaultSettings = {
     displayDispelGlowAlways = false,
     hidePurgeTexture = false,
     showPurgeTextureOnFriendly = false,
+    hdPurgeGlow = false,
+    purgeGlowOverDarkBorder = false,
     overShieldsUnitFrames = true,
     overShieldsCompactUnitFrames = true,
 
@@ -629,6 +706,7 @@ local defaultSettings = {
     prdBuffFilterDefensives = true,
     prdBuffFilterImportant = true,
     prdBuffFilterLessMinite = false,
+    auraShortDuration = 60,
     prdBuffFilterOnlyMe = false,
     prdAuraScale = 1,
     prdAuraXPos = 0,
@@ -675,6 +753,8 @@ local defaultSettings = {
     actionBarRangeColor = false,
     actionBarSlotArt = false,
     snowfallKeypress = false,
+    shortenKeybinds = false,
+    fastLoot = false,
     questXpBarColor = {0.847, 0.51, 0.125, 1},
     healPredictionColor = {0, 1, 0, 1},
     healPredictionColorUnitFrames = true,
@@ -691,7 +771,29 @@ local defaultSettings = {
     interruptIconRangeUseOverlay = false,
     interruptIconRangeDesaturate = false,
     interruptIconRangeBorder = false,
+    interruptIconCDText = false,
+    interruptIconCDTextMilliseconds = true,
+    interruptIconCDTextLowColor = {1, 0.1, 0.1, 1},
+    interruptIconCDTextBaseColor = {1, 1, 0.1, 1},
+    interruptIconCDTextHighColor = {1, 1, 1, 1},
+    interruptIconCDTextLowThreshold = 6,
+    interruptIconCDTextHighThreshold = 30,
+    interruptIconCDTextSize = 1,
+    interruptIconCDTextFontEnabled = false,
+    interruptIconCDTextFontOutline = "OUTLINE",
+    interruptIconCDTextFontShadow = false,
     changeActionBarCDFont = false,
+    unitFrameFontShadow = true,
+    unitFrameValueFontShadow = false,
+    partyFrameFontShadow = true,
+    actionBarFontShadow = false,
+    actionBarCDFontShadow = true,
+    changeCDMFont = false,
+    cdmFontShadow = true,
+    cdmCDFontX = 0,
+    cdmCDFontY = 0,
+    buffDurationFontShadow = true,
+    useSlugFonts = false,
     changeBuffDurationFont = false,
     actionBarCDTextColor = false,
     actionBarCDTextBaseColor = {1, 1, 0.1, 1},
@@ -700,6 +802,15 @@ local defaultSettings = {
     actionBarCDTextLowThreshold = 6,
     actionBarCDTextHighThreshold = 30,
     actionBarCDTextMilliseconds = true,
+    cdmCDTextColor = false,
+    cdmCDTextBaseColor = {1, 1, 0.1, 1},
+    cdmCDTextLowColor = {1, 0.1, 0.1, 1},
+    cdmCDTextHighColor = {1, 1, 1, 1},
+    cdmCDTextLowThreshold = 6,
+    cdmCDTextHighThreshold = 30,
+    cdmCDTextMilliseconds = true,
+    cdmHideSwipe = false,
+    cdmDarkSwipe = false,
 
     -- Custom Healthbar Colors
     customHealthbarColors = false,
@@ -1059,8 +1170,8 @@ function BBF.checkCombatAndWarn()
     return false -- Player is not in combat
 end
 
-function BBF.GetOppositeAnchor(anchor)
-    local opposites = {
+do
+    local OPPOSITE_ANCHORS = {
         LEFT = "RIGHT",
         RIGHT = "LEFT",
         TOP = "BOTTOM",
@@ -1070,7 +1181,10 @@ function BBF.GetOppositeAnchor(anchor)
         BOTTOMLEFT = "TOPRIGHT",
         BOTTOMRIGHT = "TOPLEFT",
     }
-    return opposites[anchor] or "CENTER"
+
+    function BBF.GetOppositeAnchor(anchor)
+        return OPPOSITE_ANCHORS[anchor] or "CENTER"
+    end
 end
 
 --------------------------------------
@@ -1637,7 +1751,6 @@ local raidRoleProxies = setmetatable({}, { __mode = "k" })
 
 local function UpdateModernRaidRoleIcon(frame)
     if issecretvalue(frame) or not frame.roleIcon or not frame.unit then return end
-    if not (UnitFrameUtil and UnitFrameUtil.UpdateUnitFrameRoleIcon) then return end
     local proxy = raidRoleProxies[frame]
     if not proxy then
         proxy = { optionTable = { textureMap = modernRoleTextures } }
@@ -1692,7 +1805,7 @@ end
 
 function BBF.UpdatePartyRoleIcons()
     if not BetterBlizzFramesDB.newRaidFrameRoleIcons then return end
-    if not PartyFrame or not (UnitFrameUtil and UnitFrameUtil.UpdateUnitFrameRoleIcon) then return end
+    if not PartyFrame then return end
     for i = 1, 4 do
         local frame = PartyFrame["MemberFrame" .. i]
         local overlay = frame and frame.PartyMemberOverlay
@@ -1734,16 +1847,14 @@ function BBF.ClassColorFriendlist()
     local CLASS_COLOR_BY_ID = {}
     local CLASS_COLOR_BY_LOCALIZED_NAME = {}
 
-    if C_CreatureInfo and C_CreatureInfo.GetClassInfo then
-        for i = 1, 20 do
-            local info = C_CreatureInfo.GetClassInfo(i)
-            if info then
-                local color = C_ClassColor.GetClassColor(info.classFile)
-                if color then
-                    CLASS_COLOR_BY_ID[info.classID] = color
-                    if info.className then
-                        CLASS_COLOR_BY_LOCALIZED_NAME[info.className] = color
-                    end
+    for i = 1, 20 do
+        local info = C_CreatureInfo.GetClassInfo(i)
+        if info then
+            local color = C_ClassColor.GetClassColor(info.classFile)
+            if color then
+                CLASS_COLOR_BY_ID[info.classID] = color
+                if info.className then
+                    CLASS_COLOR_BY_LOCALIZED_NAME[info.className] = color
                 end
             end
         end
@@ -1812,7 +1923,7 @@ function BBF.ClassColorFriendlist()
     end
 
     local function GetWoWFriendClassColor(index)
-        local info = C_FriendList.GetFriendInfoByIndex and C_FriendList.GetFriendInfoByIndex(index)
+        local info = C_FriendList.GetFriendInfoByIndex(index)
         if not info or not info.connected then return end
         if info.guid then
             local _, classFile = GetPlayerInfoByGUID(info.guid)
@@ -1828,7 +1939,7 @@ function BBF.ClassColorFriendlist()
     end
 
     local function GetBNFriendGameInfo(index)
-        local numGames = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(index) or 0
+        local numGames = C_BattleNet.GetFriendNumGameAccounts(index)
         for i = 1, numGames do
             local gameInfo = C_BattleNet.GetFriendGameAccountInfo(index, i)
             if gameInfo and gameInfo.isOnline and gameInfo.clientProgram == BNET_CLIENT_WOW then
@@ -2335,6 +2446,23 @@ local dkPositions = {
     { "TOPLEFT", RuneFrame, "TOPLEFT", 25, -38 },
     { "TOPLEFT", RuneFrame, "TOPLEFT", 11, -54 },
 }
+
+local function NudgeSevenComboPoints(bar)
+    local db = BetterBlizzFramesDB
+    if db.moveResourceToTarget and db.moveResourceToTargetRogue then return end
+    if #bar.classResourceButtonTable ~= 7 then return end
+    for _, point in ipairs(bar.classResourceButtonTable) do
+        local anchor, relativeTo, relativePoint, x, y = point:GetPoint(1)
+        point:SetPoint(anchor, relativeTo, relativePoint, x + 1, y)
+    end
+end
+
+function BBF.NudgeRogueComboPoints()
+    if UnitClassBase("player") ~= "ROGUE" or BBF.rogueComboNudgeHooked then return end
+    BBF.rogueComboNudgeHooked = true
+    hooksecurefunc(RogueComboPointBarFrame, "Layout", NudgeSevenComboPoints)
+    RogueComboPointBarFrame:Layout()
+end
 
 local function HookClassComboPoints()
     local db = BetterBlizzFramesDB
@@ -3350,34 +3478,6 @@ function BBF.HDLegacyComboPoints()
     end
 end
 
-function BBF.ApplyLegacyBlueCombos(isEnabled)
-    if not BBF.LegacyComboFrame or not BBF.LegacyComboFrame.ComboPoints then return end
-
-    local frame = BBF.LegacyComboFrame
-    local comboIndex = 1--frame.startComboPointIndex or 2
-    local maxPoints = UnitPowerMax("player", Enum.PowerType.Chi)
-
-    for i = 1, maxPoints do
-        local point = frame.ComboPoints[comboIndex]
-        if point then
-            if isEnabled then
-                point.Highlight:SetAtlas("AncientMana")
-                point.Highlight:SetTexCoord(0, 1, 0, 1)
-                point.Highlight:SetSize(14, 14)
-                point.Highlight:SetPoint("TOPLEFT", point, "TOPLEFT", -1, 1.5)
-                point.charged = true
-            else
-                point.Highlight:SetTexture(LegacyComboPointTexture())
-                point.Highlight:SetTexCoord(0.375, 0.5625, 0, 1)
-                point.Highlight:SetSize(8, 16)
-                point.Highlight:SetPoint("TOPLEFT", point, "TOPLEFT", 2, 0)
-                point.charged = false
-            end
-        end
-        comboIndex = comboIndex + 1
-    end
-end
-
 function BBF.LegacyBlueCombos()
     if not BetterBlizzFramesDB.legacyBlueComboPoints then return end
     if not BBF.LegacyCombosOn() then return end
@@ -3391,7 +3491,7 @@ function BBF.LegacyBlueCombos()
 
             local comboIndex = frame.startComboPointIndex or 2
 
-            for i = 1, 2 do
+            for i = 1, frame.maxComboPoints do
                 local point = frame.ComboPoints[comboIndex]
                 if point then
                     local isCharged = tContains(chargedPowerPoints, i)
@@ -4632,103 +4732,6 @@ function BBF.HookUnitFrameTextures()
             ApplyTextureChange("mana", AlternatePowerBar, nil, nil, nil, true)
         end
 
-        if db.changeUnitFrameCastbarTexture and not BBF.castbarTexturesHooked then
-            local function ApplyCastbarTexture(statusBar)
-                local originalTexture = statusBar:GetStatusBarTexture()
-                --local originalLayer = originalTexture:GetDrawLayer()
-                statusBar:SetStatusBarTexture(castbarTexture)
-                originalTexture:SetDrawLayer("ARTWORK", 0)
-
-                local castTexture = statusBar:GetStatusBarTexture()
-                if not db.castbarPixelBorder then
-                    statusBar.MaskTexture = statusBar:CreateMaskTexture()
-                    statusBar.MaskTexture:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\RetailCastMask.png",
-                        "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-                    statusBar.MaskTexture:SetPoint("TOPLEFT", statusBar, "TOPLEFT", -1, 0)
-                    statusBar.MaskTexture:SetPoint("BOTTOMRIGHT", statusBar, "BOTTOMRIGHT", 1, 0)
-                    statusBar.MaskTexture:Show()
-                    castTexture:AddMaskTexture(statusBar.MaskTexture)
-                end
-
-                local bg = statusBar.Background
-                bg:ClearAllPoints()
-                bg:SetPoint("TOPLEFT", bg:GetParent(), "TOPLEFT", -1, 1)
-                bg:SetPoint("BOTTOMRIGHT", bg:GetParent(), "BOTTOMRIGHT", 1, -1)
-
-                if not BBF.RecolorCastbarHooked then
-                    local green = CreateColor(0, 1, 0, 1)
-                    local yellow = CreateColor(1, 0.7, 0, 1)
-                    local unInt = CreateColor(0.7, 0.7, 0.7, 1)
-                    statusBar:HookScript("OnEvent", function(self)
-                        self:SetStatusBarTexture(castbarTexture)
-                        local notInterruptible
-                        local sbTex = self:GetStatusBarTexture()
-                        local unit = statusBar.unit
-                        if unit and ((self.casting and select(6, UnitCastingInfo(unit))) or (self.channeling and select(6, UnitChannelInfo(unit)))) then
-                            self:SetStatusBarColor(0.35, 0.65, 1)
-                        elseif self.channeling then
-                            notInterruptible = statusBar.unit and select(7, UnitChannelInfo(statusBar.unit))
-                            if notInterruptible ~= nil then
-                                sbTex:SetVertexColorFromBoolean(
-                                    notInterruptible,
-                                    unInt,
-                                    green
-                                )
-                            else
-                                self:SetStatusBarColor(0, 1, 0)
-                            end
-                        else
-                            notInterruptible = statusBar.unit and select(8, UnitCastingInfo(statusBar.unit))
-                            if notInterruptible ~= nil then
-                                sbTex:SetVertexColorFromBoolean(
-                                    notInterruptible,
-                                    unInt,
-                                    yellow
-                                )
-                            else
-                                self:SetStatusBarColor(1, 0.7, 0)
-                            end
-                        end
-                        -- if self.barType == "uninterruptable" then
-                        --     self:SetStatusBarColor(0.7, 0.7, 0.7)
-                        -- elseif self.barType == "channel" then
-                        --     self:SetStatusBarColor(0, 1, 0)
-                        -- elseif self.barType == "interrupted" then
-                        --     self:SetStatusBarColor(1, 0, 0)
-                        -- else
-                        --     self:SetStatusBarColor(1, 0.7, 0)
-                        -- end
-                        BBF.UpdateNonInterruptibleTexture(self)
-                    end)
-                else
-                    statusBar:HookScript("OnEvent", function(self)
-                        self:SetStatusBarTexture(castbarTexture)
-                        BBF.UpdateNonInterruptibleTexture(self)
-                    end)
-                end
-
-                if statusBar.PlayFinishAnim then
-                    hooksecurefunc(statusBar, "PlayFinishAnim", function(self)
-                        self:SetStatusBarTexture(castbarTexture)
-                    end)
-                end
-
-                statusBar.textureChangedNeedsColor = true
-            end
-
-            BBF.CastbarColorHooks()
-            if not db.classicCastbarsPlayer then
-                ApplyCastbarTexture(PlayerCastingBarFrame)
-            end
-            if not db.classicCastbars then
-                ApplyCastbarTexture(TargetFrameSpellBar)
-                ApplyCastbarTexture(FocusFrameSpellBar)
-            end
-
-            BBF.castbarTexturesHooked = true
-            BBF.CustomCastbarColor = true
-        end
-
         if not db.classColorFrames and not (db.customHealthbarColors and db.customColorsUnitFrames) then
             local healthbars = {
                 PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar,
@@ -4847,7 +4850,7 @@ function BBF.SymmetricPlayerFrame()
     portraitMask:SetSize(56, 56)
     portraitMask:SetPoint("TOPLEFT", 27, -20)
 
-    PlayerLevelText:SetPoint("TOPRIGHT", PlayerFrame.PlayerFrameContent.PlayerFrameContentMain, "TOPRIGHT", -24, -27.7)
+    PlayerLevelText:SetPoint("TOPRIGHT", PlayerFrame.PlayerFrameContent.PlayerFrameContentMain, "TOPRIGHT", -25, -27.7)
 
     hooksecurefunc(portraitMask, "SetSize", function(self)
         if not self.changing then
@@ -5013,7 +5016,7 @@ function BBF.SymmetricPlayerFrame()
     local function ApplyThreatLayout(self)
         if BBF.MirrorPlayerTargetArt() then
             self:SetTexture(BBF.MirrorPlayerTargetArt(true))
-            self:SetSize(188, 67)
+            self:SetSize(190, 67)
             self:SetTexCoord(1,0,0,1)
         elseif UsesAltThreat() then
             self:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOn-InCombat-Alt-Mirror.png")
@@ -5026,7 +5029,7 @@ function BBF.SymmetricPlayerFrame()
     end
     local function ApplyThreatPoint(self)
         if UsesAltThreat() and not BBF.MirrorPlayerTargetArt() then
-            self:SetPoint("CENTER", 0, 1.5)
+            self:SetPoint("CENTER", 0, 2)
         else
             self:SetPoint("CENTER", 0.5, 1)
         end
@@ -5048,37 +5051,15 @@ function BBF.SymmetricPlayerFrame()
         self.changing = false
     end)
 
-    local function ConfigurePowerBar(frame)
-        if not frame then return end
-
-        frame:SetPoint("TOPLEFT", 77, -72.5)
-        frame:SetWidth(133)
-        frame:SetHeight(10)
-
-        frame.LeftText:SetPoint("LEFT", 10, 0.5)
-        frame.TextString:SetPoint("CENTER", 10, 0.5)
-        frame.RightText:SetPoint("RIGHT", -3, 0.5)
-
-        hooksecurefunc(frame.PowerBarMask, "SetAtlas", function(self)
-            self:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UIUnitFrameTargetManaMask2x-Alt.png")
-            self:SetWidth(249)
-        end)
-
-        frame.PowerBarMask:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UIUnitFrameTargetManaMask2x-Alt.png")
-        frame.PowerBarMask:SetWidth(249)
-        frame.PowerBarMask:SetHeight(13)
-        frame.PowerBarMask:SetPoint("TOPLEFT", -57, 3)
+    local function RefreshThreat()
+        playerThreat.changing = true
+        ApplyThreatLayout(playerThreat)
+        ApplyThreatPoint(playerThreat)
+        playerThreat.changing = false
     end
-
-    local playerClass = UnitClassBase("player")
-
-    if playerClass == "MONK" then
-        ConfigurePowerBar(MonkStaggerBar)
-    elseif playerClass == "EVOKER" then
-        ConfigurePowerBar(EvokerEbonMightBar)
-    elseif playerClass == "SHAMAN" or playerClass == "PRIEST" or playerClass == "DRUID" then
-        ConfigurePowerBar(AlternatePowerBar)
-    end
+    hooksecurefunc(playerAltTex, "Show", RefreshThreat)
+    hooksecurefunc(playerAltTex, "Hide", RefreshThreat)
+    hooksecurefunc(playerAltTex, "SetShown", RefreshThreat)
 end
 
 function BBF.AddBackgroundTextureToUnitFrames(frame)
@@ -5958,6 +5939,8 @@ Frame:SetScript("OnEvent", function(...)
     CheckForUpdate()
     --BBF.HideFrames()
     DisableClickForClassSpecificFrame()
+    BBF.KeepPlayerFrameArt()
+    BBF.NudgeRogueComboPoints()
     BBF.SetResourcePosition()
     BBF.UnclampMinimap()
     BBF.MoveToTFrames()
@@ -5976,6 +5959,7 @@ Frame:SetScript("OnEvent", function(...)
             BBF.ArenaOptimizer(nil, true)
             -- add setings updates
             BBF.AllNameChanges()
+            BBF.ClassicMinimap()
             BBF.UpdateUserDarkModeSettings()
             HookClassComboPoints()
             BBF.FadeMicroMenu()
@@ -6104,6 +6088,8 @@ SlashCmdList["BBF"] = function(msg)
     elseif command == "dump" then
         local exportVersion = BetterBlizzFramesDB.exportVersion or L["Chat_No_Export_Version"]
         BBF.Print("\n\n"..exportVersion)
+    elseif command == "discord" then
+        BBF.ShowPopup("BBF_DISCORD")
     elseif command == "profiles" then
         BBF.CreateIntroMessageWindow()
     elseif command == "noprint" then
@@ -6317,6 +6303,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
         BBF.GenericLegacyComboSupport()
         BBF.HDLegacyComboPoints()
         BBF.RaiseTargetFrameLevel()
+        BBF.ApplyPlayerAuraStrata()
         BBF.RaiseTargetCastbarStratas()
         BBF.RaidFramePixelBorder()
         BBF.ModernRoleIcons()
@@ -6355,7 +6342,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
         BBF.PlayerElite(BetterBlizzFramesDB.playerEliteFrameMode)
         BBF.ReduceEditModeAlpha()
         BBF.SymmetricPlayerFrame()
-        BBF.RefreshTextAreas()
+        BBF.RefreshStatusTexts()
         BBF.HookCastbars()
         BBF.HookCooldownManagerTweaks()
         BBF.EnableQueueTimer()
@@ -6384,9 +6371,14 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.ActionBarRangeColor()
             BBF.ActionBarSlotArt()
             BBF.SnowfallKeypress()
+            BBF.ShortenKeybinds()
+            BBF.FastLoot()
             BBF.ActionBarCooldownFont()
             BBF.BuffDurationFont()
             BBF.ActionBarCooldownTextColor()
+            BBF.CDMCooldownTextColor()
+            BBF.CDMSwipe()
+            BBF.CDMFonts()
             BBF.HookStatusBarText()
             BBF.UnitFrameBackgroundTexture()
             BBF.DarkModeUnitframeBorders()
@@ -6482,6 +6474,15 @@ First:SetScript("OnEvent", function(_, event, addonName)
             if BetterBlizzFramesDB.filterSystemMessages and not (BetterBlizzFramesDB.skipUpdateMsg or BBF.skippedUpdateMsg) then
                 C_Timer.After(7, function()
                     BBF.ShowPopup("BBF_SYSTEM_MESSAGES_SPAM")
+                end)
+            end
+        end
+
+        if not BetterBlizzFramesDB.updatePopup226 then
+            BetterBlizzFramesDB.updatePopup226 = true
+            if BetterBlizzFramesDB.hasSaved and not (BetterBlizzFramesDB.skipUpdateMsg or BBF.skippedUpdateMsg) and BBF.Update226Text() then
+                C_Timer.After(7, function()
+                    BBF.ShowPopup("BBF_UPDATE_226")
                 end)
             end
         end

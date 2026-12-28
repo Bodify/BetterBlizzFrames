@@ -183,10 +183,10 @@ local questEnabled
 local levelTime, levelTimeAt
 local silencedChatFrames
 
-local GetNumQuestLogEntries = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries) or GetNumQuestLogEntries
-local GetQuestLogInfo = C_QuestLog and C_QuestLog.GetInfo
-local IsQuestComplete = (C_QuestLog and C_QuestLog.IsComplete) or IsQuestComplete
-local ReadyForTurnIn = C_QuestLog and C_QuestLog.ReadyForTurnIn
+local GetNumQuestLogEntries = C_QuestLog.GetNumQuestLogEntries or GetNumQuestLogEntries
+local GetQuestLogInfo = C_QuestLog.GetInfo
+local IsQuestComplete = C_QuestLog.IsComplete or IsQuestComplete
+local ReadyForTurnIn = C_QuestLog.ReadyForTurnIn
 
 local function GetLogEntry(index)
     if GetQuestLogInfo then
@@ -204,7 +204,6 @@ end
 
 local function GetCompletedQuestXp()
     local total = 0
-    if not GetNumQuestLogEntries or not GetQuestLogRewardXP then return total end
     for i = 1, GetNumQuestLogEntries() do
         local questID, complete = GetLogEntry(i)
         if questID and questID > 0 then
@@ -238,16 +237,15 @@ local function ApplyQuestTexture(quest, statusBar, startFrac, endFrac, width)
     end
     local fill = statusBar:GetStatusBarTexture()
     local atlas = statusBar.bbfXpAtlas or (fill and fill.GetAtlas and fill:GetAtlas())
-    local GetAtlasInfo = C_Texture and C_Texture.GetAtlasInfo
-    if atlas and GetAtlasInfo and atlas:find("^UI%-HUD%-ExperienceBar%-Fill") then
-        local info = GetAtlasInfo(QUEST_ATLAS)
+    if atlas and atlas:find("^UI%-HUD%-ExperienceBar%-Fill") then
+        local info = BBF.AtlasInfo(QUEST_ATLAS)
         if info and (info.file or info.filename) then
             SetAtlasSlice(tex, info, startFrac, endFrac)
             tex:SetDesaturated(false)
             return
         end
     end
-    local info = atlas and GetAtlasInfo and GetAtlasInfo(atlas)
+    local info = BBF.AtlasInfo(atlas)
     if info and (info.file or info.filename) then
         SetAtlasSlice(tex, info, startFrac, endFrac)
     else
@@ -317,7 +315,7 @@ end
 
 local function AppendQuestPercent()
     if not questEnabled then return end
-    local tooltip = GetAppropriateTooltip and GetAppropriateTooltip() or GameTooltip
+    local tooltip = GetAppropriateTooltip()
     local maxXp = UnitXPMax("player") or 0
     if not tooltip:IsShown() or maxXp <= 0 then return end
     local seconds = GetLevelTime()
@@ -437,7 +435,7 @@ local function RestoreChatFrames()
 end
 
 local function RequestLevelTime()
-    if levelTime or silencedChatFrames or not RequestTimePlayed then return end
+    if levelTime or silencedChatFrames then return end
     silencedChatFrames = {}
     for i = 1, NUM_CHAT_WINDOWS or 10 do
         local frame = _G["ChatFrame" .. i]

@@ -2,8 +2,82 @@ local L = BBF.L
 
 BBF.popupBuilders = {}
 
+local capSecrets = Enum.SecretCapability ~= nil
+local colorKinds = {
+    { "GetStatusBarColor", { "SetStatusBarColor" } },
+    { "GetTextColor", { "SetTextColor", "SetVertexColor" } },
+    { "GetVertexColor", { "SetVertexColor" } },
+}
+
+local function ColorKind(region)
+    for _, kind in ipairs(colorKinds) do
+        if region[kind[1]] then return kind end
+    end
+end
+
+local function UsableColor(color)
+    for i = 1, 4 do
+        if issecretvalue(color[i]) and not hasallsecretcaps(color[i], Enum.SecretCapability.Color) then
+            return false
+        end
+    end
+    return true
+end
+
+local function RememberColor(region, r, g, b, a)
+    local color = region.bbfSetColor or {}
+    color[1], color[2], color[3], color[4] = r, g, b, a
+    region.bbfSetColor = color
+end
+
+function BBF.ReadColor(region, orWhite)
+    local kind = ColorKind(region)
+    local r, g, b, a = region[kind[1]](region)
+    if not capSecrets then return r, g, b, a end
+    if not region.bbfColorHooked then
+        region.bbfColorHooked = true
+        for _, method in ipairs(kind[2]) do
+            hooksecurefunc(region, method, RememberColor)
+        end
+    end
+    if not issecretvalue(r) then return r, g, b, a end
+    local color = region.bbfSetColor
+    if color and UsableColor(color) then
+        return color[1], color[2], color[3], color[4]
+    end
+    if orWhite then return 1, 1, 1, 1 end
+end
+
+function BBF.SetSecretClassIcon(texture, unit, class)
+    if not (capSecrets and issecretvalue(class)) then return end
+    texture:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\classIconSheet.png")
+    texture:SetSpriteSheetCell(select(2, UnitClassBase(unit)), 4, 4)
+    return true
+end
+
+function BBF.AlphaFromBoolean(region, value, alphaIfTrue, alphaIfFalse)
+    alphaIfTrue, alphaIfFalse = alphaIfTrue or 1, alphaIfFalse or 0
+    if capSecrets and issecretvalue(value) and not hasallsecretcaps(value, Enum.SecretCapability.Toggle) then
+        region:SetAlpha(alphaIfFalse)
+        return
+    end
+    region:SetAlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+end
+
+local atlasInfo = {}
+function BBF.AtlasInfo(atlas)
+    if not atlas then return end
+    local info = atlasInfo[atlas]
+    if info == nil then
+        info = C_Texture.GetAtlasInfo(atlas) or false
+        atlasInfo[atlas] = info
+    end
+    return info or nil
+end
+
 function BBF.KnownSpellRank(spellID, isPet)
-    if IsSpellKnownOrOverridesKnown(spellID, isPet) then return spellID end
+    local spellBank = isPet and Enum.SpellBookSpellBank.Pet or Enum.SpellBookSpellBank.Player
+    if C_SpellBook.IsSpellInSpellBook(spellID, spellBank, true) then return spellID end
     local name = C_Spell.GetSpellName(spellID)
     if not name then return end
     local slot, bank = C_SpellBook.FindSpellBookSlotForSpell(name)
@@ -93,6 +167,91 @@ BBF.popupBuilders["BBF_UPDATE_220"] = function()
 		buttons = {
 			{ text = OKAY },
 		},
+	}
+end
+
+function BBF.Update226Text()
+	local db = BetterBlizzFramesDB
+	local lines = {}
+	if BBF.isForever and BBF.HasNoPortrait("target") then
+		lines[#lines + 1] = L["Popup_NoPortrait_Combo_Row"]
+	end
+	if BBF.isMainline and db.noPortraitModes and db.noPortraitPixelBorder and not db.hideCombatGlow then
+		lines[#lines + 1] = L["Popup_NoPortrait_Pixel_Glow"]:format(L["No_Portrait"], L["Pixel_Border"], L["Hide_Combat_Glow"], L["Hide_Options"], L["All_Frames"])
+	end
+	if BBF.isMainline and db.playerAuraDurationOnIcon then
+		lines[#lines + 1] = L["Popup_Duration_Text_Tweaks"]:format(L["Aura_Duration_On_Icon"])
+	end
+	if BBF.racialIndicatorMoved then
+		lines[#lines + 1] = L["Popup_Racial_Indicator_Look"]:format(L["Racial_Indicator"], L["Module_Name_Advanced"])
+	end
+	if #lines == 0 then return nil end
+	return BBF.Update226Body(lines)
+end
+
+function BBF.Update226Body(lines)
+	local version = (BBF.VersionNumber or ""):gsub("^v", "")
+	local dash = "|cff00c0ff-|r "
+	return L["Popup_Updated_To"]:format("Better|cff00c0ffBlizz|rFrames", "|cffffffff" .. version .. "|r")
+		.. "\n\n" .. L["Popup_Update_226_Intro"] .. "\n\n" .. dash .. table.concat(lines, "\n\n" .. dash)
+end
+
+BBF.popupBuilders["BBF_UPDATE_226"] = function()
+	return {
+		text = BBF.Update226Text(),
+		textJustify = "LEFT",
+		width = 520,
+		buttons = {
+			{ text = OKAY },
+		},
+	}
+end
+
+function BBF.AddMasterNotice(window, checkbox, point, x, y, coveredText)
+	local notice = CreateFrame("Frame", nil, window)
+	notice:SetPoint(point, window, point, x, y)
+	local icon = notice:CreateTexture(nil, "ARTWORK")
+	icon:SetAtlas("services-icon-warning")
+	icon:SetSize(18, 18)
+	icon:SetPoint("LEFT")
+	local text = notice:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	text:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+	text:SetText(L["Setting_Is_Off"])
+	text:SetTextColor(1, 0.25, 0.25)
+	local button = CreateFrame("Button", nil, notice, "UIPanelButtonTemplate")
+	button:SetText(L["Turn_On"])
+	button:SetSize(math.max(80, button:GetTextWidth() + 24), 22)
+	button:SetPoint("LEFT", text, "RIGHT", 10, 0)
+	button:SetScript("OnClick", function()
+		checkbox:Click()
+	end)
+	notice:SetSize(33 + text:GetStringWidth() + button:GetWidth(), 24)
+
+	local shade = CreateFrame("Frame", nil, window)
+	shade:SetPoint("TOPLEFT", window, "TOPLEFT", 7, -62)
+	shade:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -3, 3)
+	shade:SetFrameLevel(window:GetFrameLevel() + 5)
+	local shadeTexture = shade:CreateTexture(nil, "OVERLAY")
+	shadeTexture:SetAllPoints()
+	shadeTexture:SetColorTexture(0, 0, 0, 0.55)
+
+	local function Refresh()
+		local off = not checkbox:GetChecked()
+		notice:SetShown(off)
+		shade:SetShown(off)
+		if coveredText then
+			coveredText:SetShown(not off)
+		end
+	end
+	window:HookScript("OnShow", Refresh)
+	checkbox:HookScript("OnClick", Refresh)
+	Refresh()
+end
+
+BBF.popupBuilders["BBF_DISCORD"] = function()
+	return {
+		text = BBF.L["Discord_Text"],
+		editBox = { text = BBF.DISCORD_LINK },
 	}
 end
 
@@ -619,8 +778,7 @@ BBF.LSM = setmetatable({}, {
 				if type(data) == "string" and not C_UIFileAsset.IsKnownFile(data) then
 					return false
 				end
-				local ok, registered = pcall(LSM.Register, LSM, mediaType, key, data, langMask)
-				return ok and registered
+				return LSM:Register(mediaType, key, data, langMask)
 			end
 		end
 
@@ -725,12 +883,11 @@ function BBF.RunAfterCombat(func)
 	if not combatCheck:IsEventRegistered("PLAYER_REGEN_ENABLED") then
 		combatCheck:RegisterEvent("PLAYER_REGEN_ENABLED")
 		combatCheck:SetScript("OnEvent", function(self, event)
-			if event == "PLAYER_REGEN_ENABLED" then
-				for _, queuedFunc in ipairs(combatQueue) do
-					pcall(queuedFunc)
-				end
-				combatQueue = {}
-				self:UnregisterEvent(event)
+			self:UnregisterEvent(event)
+			local queue = combatQueue
+			combatQueue = {}
+			for _, queuedFunc in ipairs(queue) do
+				queuedFunc()
 			end
 		end)
 	end
@@ -912,4 +1069,158 @@ function BBF.OnCompactFrameSetup(fn)
         end)
     end
     compactSetupCallbacks[#compactSetupCallbacks + 1] = fn
+end
+
+function BBF.LayoutSettingsBoxes(titles, relativeTo, columns, rows)
+    table.sort(titles, function(a, b)
+        return strcmputf8i(a:GetText(), b:GetText()) < 0
+    end)
+    for i, title in ipairs(titles) do
+        local column = (i - 1) % #columns + 1
+        local row = math.floor((i - 1) / #columns) + 1
+        title:SetPoint("CENTER", relativeTo, "CENTER", columns[column], rows[row])
+    end
+end
+
+do
+    local stack = {}
+    local tracked = {}
+    local GAP = 4
+    local LEVEL_BASE, LEVEL_MAX = 550, 8000
+    local strataRank = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+
+    local function Descendants(frame, out)
+        for _, child in ipairs({ frame:GetChildren() }) do
+            out[#out + 1] = child
+            Descendants(child, out)
+        end
+        return out
+    end
+
+    local function TopLevel(frame)
+        local top = frame:GetFrameLevel()
+        for _, child in ipairs(Descendants(frame, {})) do
+            local level = child:GetFrameLevel()
+            if level > top then top = level end
+        end
+        return top
+    end
+
+    local function SetLevel(frame, level)
+        local delta = level - frame:GetFrameLevel()
+        if delta == 0 then return end
+        local children = Descendants(frame, {})
+        local before = {}
+        for i, child in ipairs(children) do
+            before[i] = child:GetFrameLevel()
+        end
+        frame:SetFrameLevel(level)
+        for i, child in ipairs(children) do
+            if child:GetFrameLevel() == before[i] then
+                child:SetFrameLevel(before[i] + delta)
+            end
+        end
+    end
+
+    local function Remove(frame)
+        for i = #stack, 1, -1 do
+            if stack[i] == frame then
+                table.remove(stack, i)
+            end
+        end
+    end
+
+    local function Repack()
+        local level = LEVEL_BASE
+        for _, frame in ipairs(stack) do
+            SetLevel(frame, level)
+            level = TopLevel(frame) + 5
+        end
+    end
+
+    local function BringToFront(frame)
+        Remove(frame)
+        local top, strata = 0, frame:GetFrameStrata()
+        for _, other in ipairs(stack) do
+            if other:IsVisible() then
+                local otherStrata = other:GetFrameStrata()
+                if strataRank[otherStrata] < strataRank[strata] then
+                    strata = otherStrata
+                end
+            end
+        end
+        if strata ~= frame:GetFrameStrata() then
+            frame:SetFrameStrata(strata)
+        end
+        for _, other in ipairs(stack) do
+            if other:IsVisible() and other:GetFrameStrata() ~= strata then
+                other:SetFrameStrata(strata)
+            end
+        end
+        frame:Raise()
+        for _, other in ipairs(stack) do
+            if other:IsVisible() and other:GetFrameStrata() == strata then
+                local level = TopLevel(other)
+                if level > top then top = level end
+            end
+        end
+        stack[#stack + 1] = frame
+        if frame:GetFrameLevel() <= top then
+            if top + 5 > LEVEL_MAX then
+                Repack()
+            else
+                SetLevel(frame, top + 5)
+            end
+        end
+    end
+
+    local function LastOpen(frame)
+        for i = #stack, 1, -1 do
+            local other = stack[i]
+            if other ~= frame and other:IsVisible() then
+                return other
+            end
+        end
+    end
+
+    local function PlaceBeside(frame, other)
+        local scale = other:GetEffectiveScale() / frame:GetEffectiveScale()
+        local left, right, top = other:GetLeft(), other:GetRight(), other:GetTop()
+        if not (left and right and top) then return end
+        local width = frame:GetWidth()
+        local screen = UIParent:GetRight() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+        local x = right * scale + GAP
+        if x + width > screen and left * scale - GAP - width >= 0 then
+            x = left * scale - GAP - width
+        end
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top * scale)
+    end
+
+    local function OnOpen(frame)
+        if frame.bbPopupOpen then return end
+        frame.bbPopupOpen = true
+        local other = LastOpen(frame)
+        if other then
+            PlaceBeside(frame, other)
+        end
+        BringToFront(frame)
+    end
+
+    local function OnClose(frame)
+        frame.bbPopupOpen = nil
+        Remove(frame)
+    end
+
+    BBF.RaisePopup = BringToFront
+
+    function BBF.TrackPopup(frame)
+        if tracked[frame] then return end
+        tracked[frame] = true
+        frame:HookScript("OnShow", OnOpen)
+        hooksecurefunc(frame, "Show", OnOpen)
+        frame:HookScript("OnHide", OnClose)
+        frame:HookScript("OnMouseDown", BringToFront)
+        frame:HookScript("OnDragStart", BringToFront)
+    end
 end

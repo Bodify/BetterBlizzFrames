@@ -4,6 +4,8 @@ local function DB()
     return BetterBlizzFramesDB
 end
 
+local capSecrets = Enum.SecretCapability ~= nil
+
 local LoC = {}
 BBF.LoC = LoC
 
@@ -101,7 +103,7 @@ local function ActiveIndex()
 end
 
 function LoC.Supported()
-    return LossOfControlFrame ~= nil and C_LossOfControl ~= nil and LossOfControlFrame.SetUpDisplay ~= nil
+    return LossOfControlFrame ~= nil and LossOfControlFrame.SetUpDisplay ~= nil
 end
 
 function LoC.HasEditMode()
@@ -115,6 +117,9 @@ local function ReadEntry(index)
     data.secret = issecretvalue(data.locType) or issecretvalue(data.spellID) or issecretvalue(data.iconTexture)
         or issecretvalue(data.startTime) or issecretvalue(data.duration) or issecretvalue(data.lockoutSchool)
         or issecretvalue(data.displayText)
+    if capSecrets and issecretvalue(data.iconTexture) then
+        data.iconTexture = C_Spell.GetSpellTexture(data.spellID)
+    end
     return data
 end
 
@@ -699,6 +704,14 @@ local function ShowInterrupt(data)
     frame:Show()
 end
 
+local function CanPair(main, data, isInterrupt)
+    if not main then return true end
+    if data.priority ~= main.priority then
+        return data.priority < main.priority
+    end
+    return not (isInterrupt and IsInterrupt(main))
+end
+
 local function SelectEntries()
     local count = C_LossOfControl.GetActiveLossOfControlDataCount()
     if not count or issecretvalue(count) then return end
@@ -712,7 +725,7 @@ local function SelectEntries()
             if isInterrupt and (not interrupt or Expiration(data) > Expiration(interrupt)) then
                 interrupt = data
             end
-            if i ~= activeIndex and not (main and not main.secret and not data.secret and data.spellID == main.spellID) then
+            if i ~= activeIndex and CanPair(main, data, isInterrupt) then
                 if not secondary or (isInterrupt and not secondaryInterrupt)
                     or (isInterrupt == secondaryInterrupt and (data.priority > secondary.priority
                     or (data.priority == secondary.priority and Expiration(data) > Expiration(secondary)))) then

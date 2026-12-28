@@ -1,3 +1,12 @@
+local SOUL_FRAGMENT_ART = { "CollapsingStarBackground", "Glow", "Ready", "Deplete", "CollapsingStarDepleteFin" }
+
+function BBF.FitSoulFragmentArt(bar)
+    if bar ~= DemonHunterSoulFragmentsBar then return end
+    for _, key in ipairs(SOUL_FRAGMENT_ART) do
+        bar[key]:SetAllPoints(bar)
+    end
+end
+
 -- Mana feedback fix
 local function ResolveOverlayTexture(overlay)
     if not overlay then return nil end
@@ -222,6 +231,140 @@ function BBF.ReleaseTargetArtLayer(frame)
     end
 end
 
+local STRATA_BY_ORDER = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+local playerAuraStrataHooked = {}
+
+local function PlayerAuraStrataOn()
+    local db = BetterBlizzFramesDB
+    return db.raisePlayerAuraStrata and db.enablePlayerBuffFiltering
+end
+
+local function UnitFrameTopStrata(hook)
+    local top = strataOrder.LOW
+    for _, frame in ipairs({ PlayerFrame, TargetFrame, FocusFrame }) do
+        for _, region in ipairs({ frame, frame.ClassicFrame or frame, frame.noPortraitMode or frame, frame.combatParent or frame }) do
+            hook(region)
+            top = math.max(top, strataOrder[region:GetFrameStrata()])
+        end
+    end
+    return top
+end
+
+local function HookStrata(frame)
+    if playerAuraStrataHooked[frame] then return end
+    playerAuraStrataHooked[frame] = true
+    hooksecurefunc(frame, "SetFrameStrata", function(self)
+        if self.bbfSettingAuraStrata or not PlayerAuraStrataOn() then return end
+        BBF.ApplyPlayerAuraStrata()
+    end)
+end
+
+local function SetAuraFrameStrata(frame, strata)
+    if frame:GetFrameStrata() == strata then return end
+    frame.bbfSettingAuraStrata = true
+    frame:SetFrameStrata(strata)
+    frame.bbfSettingAuraStrata = nil
+end
+
+function BBF.ApplyPlayerAuraStrata()
+    local on = PlayerAuraStrataOn()
+    local strata = on and STRATA_BY_ORDER[math.min(UnitFrameTopStrata(HookStrata) + 1, strataOrder.DIALOG)]
+    for _, frame in ipairs({ BuffFrame, DebuffFrame }) do
+        if on then
+            frame.bbfBaseAuraStrata = frame.bbfBaseAuraStrata or frame:GetFrameStrata()
+            HookStrata(frame)
+            SetAuraFrameStrata(frame, strata)
+        elseif frame.bbfBaseAuraStrata then
+            SetAuraFrameStrata(frame, frame.bbfBaseAuraStrata)
+            frame.bbfBaseAuraStrata = nil
+        end
+    end
+    BBF.playerAuraStrata = strata
+    local prd = BBF.auraHosts.prd
+    if prd then
+        prd.buffs:SetFrameStrata(strata or prd.buffs:GetParent():GetFrameStrata())
+    end
+end
+
+function BBF.UpdatePlayerAuraStrata()
+    BBF.ApplyPlayerAuraStrata()
+    BBF.RefreshAllAuraFrames()
+end
+
+local bartenderDark = {}
+
+local function TintTextures(frame, apply, desat, color)
+    if not frame then return end
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region:IsObjectType("Texture") then
+            apply(region, desat, color, true)
+        end
+    end
+end
+
+local function TintTree(frame, apply, desat, color)
+    if not frame then return end
+    TintTextures(frame, apply, desat, color)
+    for _, child in ipairs({ frame:GetChildren() }) do
+        TintTree(child, apply, desat, color)
+    end
+end
+
+local function ApplyBartenderDark()
+    local apply, desat, color = bartenderDark.apply, bartenderDark.desat, bartenderDark.color
+    for i = 1, 180 do
+        local button = _G["BT4Button" .. i]
+        if button then
+            apply(button:GetNormalTexture(), desat, color)
+        end
+    end
+    for i = 1, 10 do
+        local button = _G["BT4PetButton" .. i]
+        if button then
+            apply(button:GetNormalTexture(), desat, color)
+        end
+    end
+
+    local art = BT4BarBlizzardArt
+    if art then
+        for _, name in ipairs({ "BlizzardArtTex0", "BlizzardArtTex1", "BlizzardArtTex1b", "BlizzardArtTex2", "BlizzardArtTex3", "BlizzardArtTex3b" }) do
+            apply(_G[name], desat, color, true)
+        end
+        apply(art.modernArtBorder, desat, color, true)
+        TintTree(art.nineSliceParent, apply, desat, color)
+        TintTree(art.modernArtParent, apply, desat, color)
+        TintTree(art.nineSliceMenuBagParent, apply, desat, color)
+        apply(BlizzardArtLeftCap, desat, bartenderDark.birdColor, true)
+        apply(BlizzardArtRightCap, desat, bartenderDark.birdColor, true)
+    end
+
+    local statusColor = desat and math.max(color - 0.1, 0) or color
+    for i = 1, 2 do
+        local container = _G["BT4StatusTrackingBarContainer" .. i]
+        if container then
+            TintTextures(container, apply, desat, statusColor)
+            for _, divider in ipairs(container.dividers or {}) do
+                TintTextures(divider, apply, desat, statusColor)
+            end
+        end
+    end
+end
+
+function BBF.DarkModeBartender(apply, desat, color, birdColor)
+    if not Bartender4 then return end
+    bartenderDark.apply, bartenderDark.desat, bartenderDark.color, bartenderDark.birdColor = apply, desat, color, birdColor
+    if not bartenderDark.hooked then
+        bartenderDark.hooked = true
+        for _, name in ipairs({ "BlizzardArt", "StatusTrackingBar" }) do
+            local module = Bartender4:GetModule(name, true)
+            if module then
+                hooksecurefunc(module, "ApplyConfig", ApplyBartenderDark)
+            end
+        end
+    end
+    ApplyBartenderDark()
+end
+
 function BBF.RaiseCombosAboveTargetArt()
     local legacyCombo = BBF.LegacyComboFrame
     if legacyCombo and legacyCombo:GetParent() == TargetFrame then
@@ -400,3 +543,15 @@ function BBF.FormatSpellIDs(id, ids)
     end
     return string.format(BBF.L["Spell_ID_And_Others"], id, others)
 end
+
+local function PartyBuffTooltipClickThrough(self)
+    local mouse = EditModeManagerFrame:UseRaidStylePartyFrames()
+    self:EnableMouse(mouse and not BetterBlizzFramesDB.hidePartyBuffTooltip)
+    for aura in self.PartyMemberBuffPool:EnumerateActive() do
+        aura:EnableMouse(mouse)
+    end
+    for aura in self.PartyMemberDebuffPool:EnumerateActive() do
+        aura:EnableMouse(mouse)
+    end
+end
+hooksecurefunc(PartyMemberBuffTooltip, "UpdateTooltip", PartyBuffTooltipClickThrough)

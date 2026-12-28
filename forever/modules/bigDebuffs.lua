@@ -100,11 +100,6 @@ local EXTRA_BUFFS = {
     [14530] = true,     -- Nifty Stopwatch
 }
 
--- Auras Blizzard flags as CROWD_CONTROL that aren't CC
-local CC_BLACKLIST = {
-    [1280457] = true,   -- Mind Flay (Priest)
-}
-
 local INTERRUPTS = {
     [1766]    = 5,      -- Kick (Rogue)
     [1767]    = 5,      -- Kick (Rogue)
@@ -155,7 +150,7 @@ local TIERS = {
     { key = "Important",    filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE" },
     { key = "Interrupt",    interrupt = true },
     { key = "OtherCC",      filter = "HARMFUL", needsSpellIDs = true, candidateFilters = { includeSpellIDs = OTHER_CC } },
-    { key = "CC",           filter = "HARMFUL|CROWD_CONTROL", candidateFilters = { excludeSpellIDs = CC_BLACKLIST } },
+    { key = "CC",           filter = "HARMFUL|CROWD_CONTROL" },
 }
 
 local INTERRUPT_INDEX
@@ -184,6 +179,7 @@ local partyBuilt = false
 local buildQueued = false
 local hostsEnabled = false
 local cooldowns = {}
+local auraCooldowns = {}
 
 local TEXT_SIZE_BASE = 1.3
 local PREVIEW_DURATION = 8
@@ -249,13 +245,16 @@ local function ApplyTimerStyle(cooldown)
             local useValueFont = not db.bigDebuffsFont and db.changeUnitFrameValueFont
             local fontName = db.bigDebuffsFont or (useValueFont and db.unitFrameValueFont)
             local font = fontName and LibStub("LibSharedMedia-3.0"):Fetch("font", fontName, true) or base[1]
-            local flags = useValueFont and (db.unitFrameValueFontOutline or "OUTLINE") or base[3]
+            local flags = useValueFont and BBF.FontFlags(db.unitFrameValueFontOutline or "OUTLINE") or base[3]
+            if useValueFont then
+                BBF.SetFontShadow(text, "unitFrameValueFontShadow")
+            end
             text:SetFont(font, base[2] * TEXT_SIZE_BASE * (db.bigDebuffsTextScale or 1), flags)
         end
     end
 end
 
-local function CreateCooldown(parent)
+local function CreateCooldown(parent, list)
     local cooldown = CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
     cooldown:SetMinimumCountdownDuration(0)
     cooldown:SetAllPoints(parent)
@@ -265,18 +264,62 @@ local function CreateCooldown(parent)
     cooldown:SetDrawEdge(false)
     cooldown:SetSwipeTexture(SWIPE_TEXTURE)
     ApplyTimerStyle(cooldown)
-    cooldowns[#cooldowns + 1] = cooldown
+    list[#list + 1] = cooldown
     return cooldown
+end
+
+local pendingUpdates = {}
+local secretWatcher
+
+local function RunPendingUpdates()
+    if C_Secrets.ShouldAurasBeSecret() then return end
+    secretWatcher:UnregisterAllEvents()
+    local updates = pendingUpdates
+    pendingUpdates = {}
+    for func in pairs(updates) do
+        func()
+    end
+end
+
+local function DeferWhileSecret(func)
+    if not C_Secrets.ShouldAurasBeSecret() then return false end
+    if not secretWatcher then
+        secretWatcher = CreateFrame("Frame")
+        secretWatcher:SetScript("OnEvent", function()
+            C_Timer.After(0, RunPendingUpdates)
+        end)
+    end
+    pendingUpdates[func] = true
+    secretWatcher:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    secretWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+    secretWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+    return true
+end
+
+local function StyleAuraTimers()
+    if DeferWhileSecret(StyleAuraTimers) then return end
+    for _, cooldown in ipairs(auraCooldowns) do
+        ApplyTimerStyle(cooldown)
+    end
 end
 
 function BBF.UpdateBigDebuffsTimers()
     for _, cooldown in ipairs(cooldowns) do
         ApplyTimerStyle(cooldown)
     end
+    StyleAuraTimers()
+end
+
+local function PinStrata(frame, strata)
+    frame:SetFixedFrameStrata(false)
+    frame:SetFrameStrata(strata)
+    frame:SetFixedFrameStrata(true)
 end
 
 local function InitIcon(host, button, level)
     button:SetAllPoints(host.anchor)
+    PinStrata(button, host.container:GetFrameStrata())
+    host.icons[#host.icons + 1] = button
     button:SetFrameLevel(level)
 
     local icon = button:CreateTexture(nil, "BACKGROUND")
@@ -287,7 +330,7 @@ local function InitIcon(host, button, level)
     end
     button:SetIcon(icon)
 
-    button:SetDurationCooldown(CreateCooldown(button))
+    button:SetDurationCooldown(CreateCooldown(button, auraCooldowns))
 
     button:EnableMouse(false)
 end
@@ -325,7 +368,7 @@ end
 local function CreateInterruptSlot(host)
     local slot = CreateFrame("Frame", nil, host.anchor)
     slot:SetAllPoints(host.anchor)
-    slot:SetFrameStrata(host.container:GetFrameStrata())
+    PinStrata(slot, host.container:GetFrameStrata())
     slot:SetFrameLevel(host.container:GetFrameLevel() + INTERRUPT_INDEX)
 
     local icon = slot:CreateTexture(nil, "BACKGROUND")
@@ -336,7 +379,7 @@ local function CreateInterruptSlot(host)
     end
 
     slot.icon = icon
-    slot.cooldown = CreateCooldown(slot)
+    slot.cooldown = CreateCooldown(slot, cooldowns)
     slot:Hide()
     host.interrupt = slot
 end
@@ -558,19 +601,31 @@ function BBF.UpdateBigDebuffsInterrupts()
     UpdatePlayerInterrupt()
 end
 
-local function SyncHostStrata(host)
-    local strata = STRATA_BELOW[host.portraitLayer:GetParent():GetFrameStrata()] or "BACKGROUND"
-    host.portraitLayer:SetFrameStrata(strata)
-    host.anchor:SetFrameStrata(strata)
-    host.container:SetFrameStrata(strata)
-    for _, child in ipairs({ host.container:GetChildren() }) do
-        child:SetFrameStrata(strata)
+local function PortraitStrata(host)
+    return STRATA_BELOW[host.portraitLayer:GetParent():GetFrameStrata()] or "BACKGROUND"
+end
+
+local function SyncIconStrata()
+    if DeferWhileSecret(SyncIconStrata) then return end
+    for _, host in pairs(hosts) do
+        local strata = PortraitStrata(host)
+        for _, icon in ipairs(host.icons) do
+            PinStrata(icon, strata)
+        end
     end
+end
+
+local function SyncHostStrata(host)
+    local strata = PortraitStrata(host)
+    PinStrata(host.portraitLayer, strata)
+    PinStrata(host.anchor, strata)
+    PinStrata(host.container, strata)
+    SyncIconStrata()
     if host.interrupt then
-        host.interrupt:SetFrameStrata(strata)
+        PinStrata(host.interrupt, strata)
     end
     if host.preview then
-        host.preview:SetFrameStrata(strata)
+        PinStrata(host.preview, strata)
     end
 end
 
@@ -582,20 +637,20 @@ local function CreateHost(unit, unitFrame, portrait, portraitMask)
 
     local portraitLayer = CreateFrame("Frame", nil, portraitParent)
     portraitLayer:SetAllPoints(portraitParent)
-    portraitLayer:SetFrameStrata(strata)
+    PinStrata(portraitLayer, strata)
     portraitLayer:SetFrameLevel(0)
 
     portrait:SetParent(portraitLayer)
 
     local anchor = CreateFrame("Frame", nil, portraitLayer, BBF.AURA_ANCHOR_TEMPLATE)
     anchor:SetAllPoints(portrait)
-    anchor:SetFrameStrata(strata)
+    PinStrata(anchor, strata)
     anchor:SetFrameLevel(0)
 
     local container = CreateFrame("AuraContainer", nil, anchor, "CustomAuraContainerTemplate")
     container:SetAllPoints(anchor)
     container:SetUnit(unit)
-    container:SetFrameStrata(strata)
+    PinStrata(container, strata)
     container:SetFrameLevel(1)
     container:SetEnabled(false)
     container:Hide()
@@ -609,6 +664,7 @@ local function CreateHost(unit, unitFrame, portrait, portraitMask)
         canToggleSlots = container.SetAuraSlotEnabled ~= nil,
         tiers = {},
         slotOn = {},
+        icons = {},
     }
 
     local base = container:GetFrameLevel()
@@ -862,7 +918,7 @@ function BBF.CreateBigDebuffs()
         return
     end
 
-    if C_AddOns.IsAddOnLoaded("MiniAuras") or C_AddOns.IsAddOnLoaded("MvqUI") then return end
+    if not BetterBlizzFramesDB.bigDebuffsAlwaysEnabled and (C_AddOns.IsAddOnLoaded("MiniAuras") or C_AddOns.IsAddOnLoaded("MvqUI")) then return end
     if BBF.HasNoPortrait("player") and BBF.HasNoPortrait("target") and BBF.HasNoPortrait("focus") and BBF.HasNoPortrait("pet") and BBF.HasNoPortrait("party") then return end
 
     if not BuildHosts() then
@@ -909,7 +965,7 @@ end
 local function CreatePreview(host)
     local preview = CreateFrame("Frame", nil, host.anchor)
     preview:SetAllPoints(host.anchor)
-    preview:SetFrameStrata(host.container:GetFrameStrata())
+    PinStrata(preview, host.container:GetFrameStrata())
     preview:SetFrameLevel(host.container:GetFrameLevel() + #TIERS + 1)
 
     local icon = preview:CreateTexture(nil, "BACKGROUND")
@@ -920,7 +976,7 @@ local function CreatePreview(host)
         icon:AddMaskTexture(host.portraitMask)
     end
 
-    preview.cooldown = CreateCooldown(preview)
+    preview.cooldown = CreateCooldown(preview, cooldowns)
     preview:Hide()
     host.preview = preview
     return preview

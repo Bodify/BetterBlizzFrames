@@ -30,6 +30,14 @@ local CLASS_INFO = {
 local holder, playerBar, targetBar, updater, legacyHookInstalled
 local ApplyTargetLayout, RestoreRowLayout
 
+local function NudgeSevenPoints(bar)
+    if bar.class ~= "ROGUE" or bar.isTarget or bar.bbfOnTarget or #bar.classResourceButtonTable ~= 7 then return end
+    for _, point in ipairs(bar.classResourceButtonTable) do
+        local anchor, relativeTo, relativePoint, x, y = point:GetPoint(1)
+        point:SetPoint(anchor, relativeTo, relativePoint, x + 1, y)
+    end
+end
+
 local function GetMaxPoints()
     local maxPoints = UnitPowerMax("player", Enum.PowerType.ComboPoints) or 0
     if maxPoints <= 0 then
@@ -113,7 +121,7 @@ end
 local function UpdateBar(bar)
     local db = BetterBlizzFramesDB
     local instant = db.instantComboPoints
-    local comboPoints = GetComboPoints("player", "target") or 0
+    local comboPoints = BBF.resourceTest and #bar.classResourceButtonTable or GetComboPoints("player", "target") or 0
 
     if bar.class == "ROGUE" then
         for i, point in ipairs(bar.classResourceButtonTable) do
@@ -166,6 +174,7 @@ local function UpdateMaxPower(bar)
     end
 
     bar:Layout()
+    NudgeSevenPoints(bar)
     UpdateBar(bar)
 
     if bar == playerBar then
@@ -254,7 +263,7 @@ local function UpdateBackgroundReveal(force)
         return
     end
 
-    local target = (GetComboPoints("player", "target") or 0) > 0 and 1 or 0
+    local target = (BBF.resourceTest or (GetComboPoints("player", "target") or 0) > 0) and 1 or 0
     local previous = playerBar.bbfRevealAlpha
     if not force and previous == target then return end
 
@@ -296,10 +305,7 @@ end
 
 local function HasComboDisplay()
     local db = BetterBlizzFramesDB
-    if UnitInVehicle and UnitInVehicle("player") then
-        return PlayerVehicleHasComboPoints and PlayerVehicleHasComboPoints() or false
-    end
-
+    if BBF.resourceTest then return true end
     if UnitClassBase("player") == "DRUID" then
         if UnitPowerType("player") == Enum.PowerType.Energy then return true end
         return db.druidAlwaysShowCombos and GetComboPoints("player", "target") > 0 or false
@@ -398,11 +404,17 @@ function ApplyTargetLayout()
     local positions, pointScale, xPos, yPos = GetTargetPositions(layout)
     local custom = db.moveResourceToTargetCustom and db.customComboPositions and db.customComboPositions[playerBar.class]
 
+    local nameRow = BBF.ComboNameRowAnchor()
+
     playerBar.bbfOnTarget = true
     playerBar.bbfPositioning = true
     playerBar:SetParent(TargetFrame)
     playerBar:ClearAllPoints()
-    playerBar:SetPoint("LEFT", TargetFrame, "RIGHT", xPos, yPos)
+    if nameRow then
+        playerBar:SetPoint("BOTTOM", nameRow, "TOP", 0, BBF.COMBO_NAME_ROW_GAP / playerBar:GetScale())
+    else
+        playerBar:SetPoint("LEFT", TargetFrame, "RIGHT", xPos, yPos)
+    end
     BBF.RaiseAboveTargetArt(playerBar, nil, TARGET_LEVEL_BUMP)
     playerBar:SetMouseClickEnabled(false)
     playerBar.bbfPositioning = nil
@@ -419,12 +431,16 @@ function ApplyTargetLayout()
         end)
     end
 
+    local count = #playerBar.classResourceButtonTable
     for i, point in ipairs(playerBar.classResourceButtonTable) do
         local saved = custom and custom[i]
         if saved then
             saved[2] = UIParent
             point:ClearAllPoints()
             point:SetPoint(saved[1], UIParent, saved[3], saved[4], saved[5])
+        elseif nameRow then
+            point:ClearAllPoints()
+            point:SetPoint("BOTTOM", playerBar, "BOTTOM", (i - (count + 1) / 2) * BBF.COMBO_NAME_ROW_STEP, 0)
         elseif positions[i] then
             point:ClearAllPoints()
             point:SetPoint("TOPLEFT", playerBar, "TOPLEFT", positions[i][1], positions[i][2])
@@ -446,6 +462,7 @@ function RestoreRowLayout()
     playerBar:SetParent(holder)
     playerBar:SetFrameStrata(holder:GetFrameStrata())
     playerBar:Layout()
+    NudgeSevenPoints(playerBar)
 end
 
 local function SaveCustomPosition(point, index)
@@ -568,8 +585,6 @@ local function CreateUpdater(class)
     updater:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
     updater:RegisterUnitEvent("UNIT_MAXPOWER", "player")
     updater:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
-    updater:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
-    updater:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
     updater:RegisterEvent("PLAYER_ENTERING_WORLD")
     updater:RegisterEvent("PLAYER_TARGET_CHANGED")
     updater:RegisterEvent("COMBO_TARGET_CHANGED")
@@ -630,5 +645,44 @@ function BBF.CreateComboPointBars()
         BBF.UpdateLegacyComboVisibility()
         ApplyTargetLayout()
         C_Timer.After(1, ApplyTargetLayout)
+    end
+end
+
+local function FillBlizzardComboRing(ring)
+    if not BBF.resourceTest then return end
+    for i, point in ipairs(ring.ComboPoints) do
+        if i <= ring.maxComboPoints then
+            point:Show()
+            point:SetActiveNoAnimation(true)
+        end
+    end
+    ring:SetAlpha(1)
+    ring:Show()
+end
+
+local function ShownOnScreen(frame)
+    return frame and frame:IsVisible() and frame:GetEffectiveAlpha() > 0
+end
+
+function BBF.SetResourceTest(on)
+    BBF.resourceTest = on or nil
+    BBF.UpdateComboPointBars()
+
+    local legacy = BBF.LegacyComboFrame
+    if legacy and legacy.bbfEnabled then
+        BBF.UpdateLegacyComboFrame()
+    end
+
+    local ring = ComboFrame
+    if ring and ring ~= legacy and ring.ComboPoints and ring.Update then
+        if not ring.bbfTestHooked then
+            ring.bbfTestHooked = true
+            hooksecurefunc(ring, "Update", FillBlizzardComboRing)
+        end
+        ring:Update(true)
+    end
+
+    if on and not UnitExists("target") and not (ShownOnScreen(playerBar) or ShownOnScreen(targetBar)) then
+        BBF.Print(BBF.L["Print_Test_Resource_Target"])
     end
 end

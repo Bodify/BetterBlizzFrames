@@ -27,20 +27,25 @@ function BBF.PlaceClassicLevel(levelText)
         if text:sub(1, 1) == "1" then
             nudge = levelText == PlayerLevelText and -0.5 or -1
         end
-        if levelText ~= PlayerLevelText and text:sub(-1) == "1" then nudge = nudge - 0.5 end
+        if text:sub(-1) == "1" then nudge = nudge - 0.5 end
     end
     levelText:ClearAllPoints()
     local dx, dy = BBF.LevelTweakOffset(levelText == PlayerLevelText and "player" or "target")
     local x, y = place.x + dx, place.y + dy
     local ring = levelText.bbfClassicLevelRing
+    local skull = levelText.bbfClassicSkull
+    if skull then skull:ClearAllPoints() end
     if ring then
         ring:ClearAllPoints()
         ring:SetPoint("CENTER", place.relativeTo or ring:GetParent(), place.relativePoint or "CENTER", x + ring.bbfX, y + ring.bbfY)
         levelText:SetPoint("CENTER", ring, "CENTER", nudge - ring.bbfX, -ring.bbfY)
+        if skull then skull:SetPoint("CENTER", ring, "CENTER", skull.bbfX - ring.bbfX, skull.bbfY - ring.bbfY) end
     elseif place.relativeTo then
         levelText:SetPoint("CENTER", place.relativeTo, place.relativePoint, x + nudge, y)
+        if skull then skull:SetPoint("CENTER", place.relativeTo, place.relativePoint, x + skull.bbfX, y + skull.bbfY) end
     else
         levelText:SetPoint("CENTER", x + nudge, y)
+        if skull then skull:SetPoint("CENTER", levelText:GetParent(), "CENTER", x + skull.bbfX, y + skull.bbfY) end
     end
 end
 
@@ -335,7 +340,7 @@ end
 
 BBF.ClassicManaMask = {
     player = { left = 0, right = -2, top = 0, bottom = 0 },
-    target = { left = -1, right = 1, top = 0, bottom = 0 },
+    target = { left = -7, right = -3, top = 0, bottom = 0 },
 }
 
 BBF.ClassicHealthMask = {
@@ -358,7 +363,7 @@ local classicHealthHooked
 
 function BBF.MaskClassicPlayerHealth()
     if not BetterBlizzFramesDB.classicFrames or PlayerFrame.state == "vehicle" then return end
-    if not classicHealthHooked and PlayerFrame_UpdateHealthBarVisuals then
+    if not classicHealthHooked then
         classicHealthHooked = true
         hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", BBF.MaskClassicPlayerHealth)
     end
@@ -384,7 +389,7 @@ local classicManaHooked
 function BBF.SizeClassicPlayerMana()
     local db = BetterBlizzFramesDB
     if not db.classicFrames or PlayerFrame.state == "vehicle" then return end
-    if not classicManaHooked and PlayerFrame_UpdateManaBarVisuals then
+    if not classicManaHooked then
         classicManaHooked = true
         hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", BBF.SizeClassicPlayerMana)
     end
@@ -561,10 +566,9 @@ local function MakeClassicFrame(frame)
                 BBF.RunAfterCombat(PlaceClassicManaBar)
                 return
             end
-            local defaultTexture = not BBF.UnitFrameTextureOn("mana")
             manaBar:ClearAllPoints()
-            manaBar:SetPoint("TOPRIGHT", frameContainer, "LEFT", defaultTexture and 151 or 145, -10)
-            manaBar:SetSize(defaultTexture and 132 or 120, 12)
+            manaBar:SetPoint("TOPRIGHT", frameContainer, "LEFT", 151, -10)
+            manaBar:SetSize(132, 12)
         end
         PlaceClassicManaBar()
 
@@ -596,11 +600,11 @@ local function MakeClassicFrame(frame)
             background:ClearAllPoints()
             if BBF.IsBigHealthbarActive(frame) then
                 background:SetPoint("TOPLEFT", healthBar, "TOPLEFT", 0, 0)
-                background:SetPoint("BOTTOMRIGHT", contentMain.ManaBar, "BOTTOMRIGHT", 1, 0)
+                background:SetPoint("BOTTOMRIGHT", contentMain.ManaBar, "BOTTOMRIGHT", -5, 0)
                 return
             end
             background:SetPoint("TOPLEFT", healthBar, "TOPLEFT", 0, 20)
-            background:SetPoint("BOTTOMRIGHT", contentMain.ManaBar, "BOTTOMRIGHT", 1, 0)
+            background:SetPoint("BOTTOMRIGHT", contentMain.ManaBar, "BOTTOMRIGHT", -5, 0)
         end
         frame.ClassicFrame.UpdateBackground()
 
@@ -1459,24 +1463,17 @@ local function MakeClassicFrame(frame)
         UpdateArt()
         BBF.UnregisterPlayerFrameArtEvents()
 
+        BBF.classicTotemBorders = true
         hooksecurefunc(TotemFrame, "Update", function(self)
             for child in self.totemPool:EnumerateActive() do
-                child.Border:SetSize(39, 39)
-                child.Border:SetTexture("Interface\\CharacterFrame\\TotemBorder")
-                child.Border:ClearAllPoints()
-                child.Border:SetPoint("CENTER")
+                BBF.ClassicTotemBorder(child)
             end
         end)
 
         TotemFrame:SetScale(0.85)
-        hooksecurefunc(TotemFrame, "SetPoint", function(self)
-            if self.changing then return end
-            if classFrame and classFrame:IsShown() then return end
-            self.changing = true
-            local a, b, c, d, e = self:GetPoint()
-            self:ClearAllPoints()
-            self:SetPoint(a, b, c, d, e - 5)
-            self.changing = false
+        BBF.SetIconShift(TotemFrame, "player", "Totem", "classicFrames", function()
+            if classFrame and classFrame:IsShown() then return 0, 0 end
+            return 0, -5
         end)
 
         if db.classicFramesDesaturated then
@@ -1507,9 +1504,9 @@ local function MakeClassicFrame(frame)
         PetFrameHealthBar:SetFrameLevel(1)
         PetFrameHealthBarMask:Hide()
 
-        PetFrameManaBar:SetSize(73, 8)
+        PetFrameManaBar:SetSize(76, 8)
         PetFrameManaBar:ClearAllPoints()
-        PetFrameManaBar:SetPoint("TOPLEFT", 45, -29)
+        PetFrameManaBar:SetPoint("TOPLEFT", 43, -29)
         PetFrameManaBar:SetFrameLevel(1)
         PetFrameManaBarMask:Hide()
 
@@ -1590,13 +1587,8 @@ local function AdjustAlternateBars()
 
     if BBF.AltManaTextureOn() then
         BBF.ApplyTextureChange("mana", AlternatePowerBar, nil, true, false, true)
-        if AlternatePowerBar.PowerBarMask then
-            AlternatePowerBar.PowerBarMask:Hide()
-        end
-    else
-        --AdjustFramePoint(AlternatePowerBar.PowerBarMask, nil, -1)
-        AlternatePowerBar.PowerBarMask:SetPoint("TOPLEFT", AlternatePowerBar, "TOPLEFT", -2, 3)
     end
+    AlternatePowerBar.PowerBarMask:SetPoint("TOPLEFT", AlternatePowerBar, "TOPLEFT", -2, 3)
 
     if class == "MONK" and MonkStaggerBar then
         MonkStaggerBar:SetSize(94, 12)
@@ -1711,11 +1703,7 @@ local function AdjustAlternateBars()
         DemonHunterSoulFragmentsBar.RightBorder:SetTexCoord(0.125, 0, 1, 0)
         DemonHunterSoulFragmentsBar.RightBorder:SetPoint("LEFT", DemonHunterSoulFragmentsBar.Border, "RIGHT")
 
-        DemonHunterSoulFragmentsBar.CollapsingStarBackground:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Glow:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Ready:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.Deplete:SetSize(altBarWidth, 12)
-        DemonHunterSoulFragmentsBar.CollapsingStarDepleteFin:SetSize(altBarWidth, 12)
+        BBF.FitSoulFragmentArt(DemonHunterSoulFragmentsBar)
 
         if BBF.UnitFrameTextureOn("mana") then
             BBF.ApplyTextureChange("mana", DemonHunterSoulFragmentsBar, nil, true, false, true)
@@ -1791,12 +1779,8 @@ local function ApplyClassicNormalParty(frame)
     hpContainer.HealthBarMask:SetPoint("TOPLEFT", hpContainer.HealthBar, "TOPLEFT", -29, 2)
     local manaBar = frame.ManaBar
     bars:ClearAllPoints(manaBar)
-    if BBF.UnitFrameTextureOn("mana") then
-        bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 41, -28)
-    else
-        bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 42, -28)
-        bars:SetSize(manaBar, 76, 9)
-    end
+    bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 42, -28)
+    bars:SetSize(manaBar, 76, 9)
     SetClassicPartyManaShown(frame, not noMana)
     if frame.Background then
         frame.Background:ClearAllPoints()
@@ -1841,12 +1825,8 @@ local function ApplyClassicBigParty(frame)
     BBF.SetStretchedTotHealthMask(hpContainer, hpContainer.HealthBarMask, height)
     local manaBar = frame.ManaBar
     bars:ClearAllPoints(manaBar)
-    if BBF.UnitFrameTextureOn("mana") then
-        bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 41, -28)
-    else
-        bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 42, -28)
-        bars:SetSize(manaBar, 76, 9)
-    end
+    bars:SetPoint(manaBar, "TOPLEFT", frame, "TOPLEFT", 42, -28)
+    bars:SetSize(manaBar, 76, 9)
     SetClassicPartyManaShown(frame, not noMana)
     if frame.Background then
         frame.Background:ClearAllPoints()

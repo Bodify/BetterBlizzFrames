@@ -18,10 +18,13 @@ shared\fontFallback.lua
 shared\tradeskillCasts.lua
 shared\lossOfControl.lua
 shared\races.lua
+shared\settingsSearch.lua
+shared\classIndicator.lua
 shared\timerFormatter.lua
 shared\actionBarTweaks.lua
 shared\interruptRange.lua
 shared\snowfallKeypress.lua
+shared\fastLoot.lua
 shared\functions_classics.lua
 shared\ImportExport.lua
 shared\smoothBars.lua

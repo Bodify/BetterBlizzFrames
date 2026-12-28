@@ -279,9 +279,9 @@ function BBF.HookPartyArt(frame, fn)
     hooksecurefunc(frame, "ToPlayerArt", fn)
 end
 
-if UnitFrame_SetUnit then hooksecurefunc("UnitFrame_SetUnit", function(frame, unit)
+hooksecurefunc("UnitFrame_SetUnit", function(frame, unit)
     local rec = recorders[frame]
     if rec and unit and not unit:find("pet") then
         ResetRecords(rec)
     end
-end) end
+end)

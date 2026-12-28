@@ -5,7 +5,7 @@ local FILL_ALPHA = 0.2
 local FILL_ALPHA_HOVER = 0.35
 local PREVIEW_SIZE = 20
 
-local GROUP_NAMES = { player = "Player", target = "Target", party = "Party" }
+local GROUP_NAMES = { player = "Player", target = "Target", party = "Party", tot = "ToT" }
 
 local function Add(list, region)
     if region then
@@ -40,6 +40,23 @@ end
 
 local function PlayerCombat(frame)
     return { PlayerContext(frame).AttackIcon }
+end
+
+local totemCopy
+
+local function PlayerTotem()
+    if totemCopy and totemCopy:IsShown() then
+        return { totemCopy, TotemFrame }
+    end
+    return { TotemFrame }
+end
+
+local function TotemOwner()
+    return TotemFrame
+end
+
+local function PlayerPvpTimer()
+    return { PlayerPVPTimerText }
 end
 
 local function PlayerPvpHome(frame)
@@ -107,7 +124,9 @@ BBF.IconTweakElements = {
         { key = "Leader", label = L["Icon_Leader"], move = L["Icon_Tweaks_Move_Leader"], regions = PlayerLeader, preview = { atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon" } },
         { key = "Role", label = L["Icon_Role"], move = L["Icon_Tweaks_Move_Role"], regions = PlayerRole, preview = { atlas = "roleicon-tiny-tank" } },
         { key = "Pvp", label = L["Icon_Pvp"], move = L["Icon_Tweaks_Move_Pvp"], regions = PlayerPvp, home = PlayerPvpHome, preview = PVP_PREVIEW },
+        { key = "PvpTimer", label = L["Icon_Pvp_Timer"], move = L["Icon_Tweaks_Move_Pvp_Timer"], regions = PlayerPvpTimer, home = PlayerContext, preview = { text = true }, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
         { key = "Combat", label = L["Icon_Combat"], move = L["Icon_Tweaks_Move_Combat"], regions = PlayerCombat, preview = { atlas = "UI-HUD-UnitFrame-Player-CombatIcon" } },
+        { key = "Totem", label = L["Icon_Totem"], move = L["Icon_Tweaks_Move_Totem"], regions = PlayerTotem, owner = TotemOwner, stage = true, preview = { atlas = "UI-HUD-UnitFrame-TotemFrame" }, icon = "Interface\\Icons\\Spell_Nature_StoneSkinTotem" },
     },
     target = {
         { key = "Leader", label = L["Icon_Leader"], move = L["Icon_Tweaks_Move_Leader"], regions = TargetLeader, preview = { atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon" } },
@@ -150,17 +169,35 @@ for group, regions in pairs({ player = PlayerLevel, target = TargetLevel, party 
     elements[#elements + 1] = { key = "Level", label = L["Level"], move = L["Icon_Tweaks_Move_Level"], level = true, regions = regions, preview = LEVEL_PREVIEW }
 end
 
-local GROUP_LABELS = { player = L["Icon_Tweaks_PlayerFrame"], target = L["Icon_Tweaks_TargetFocusFrame"], party = L["Icon_Tweaks_PartyFrame"] }
+BBF.IconTweakElements.tot = {}
+for _, group in ipairs({ "player", "target", "party", "tot" }) do
+    local elements = BBF.IconTweakElements[group]
+    elements[#elements + 1] = { key = "StatusText", label = L["Statusbar_Text"], move = L["Icon_Tweaks_Move_Statusbar_Text"], statusText = true, icon = "Interface\\Icons\\INV_Misc_Note_01" }
+end
+
+local GROUP_LABELS = { player = L["Icon_Tweaks_PlayerFrame"], target = L["Icon_Tweaks_TargetFocusFrame"], party = L["Icon_Tweaks_PartyFrame"], tot = L["Icon_Tweaks_ToT"] }
 
 function BBF.IconTweakTooltip(group, element)
     return string.format(L["Tooltip_Icon_Tweaks_Move"], element.move, GROUP_LABELS[group])
+end
+
+function BBF.IconTweakSearchTerm(group, element)
+    local parts = { L["Icon_Tweaks"], BBF.IconTweakTooltip(group, element), element.label, L["Scale"], L["X_Offset"], L["Y_Offset"] }
+    if group == "tot" then
+        parts[#parts + 1] = L["Target_of_Target"]
+    end
+    if element.statusText then
+        parts[#parts + 1] = L["Icon_Tweaks_Health"]
+        parts[#parts + 1] = L["Power_Mana"]
+    end
+    return table.concat(parts, " ")
 end
 
 function BBF.IconTweakSearchTerms()
     local terms = {}
     for group in pairs(GROUP_LABELS) do
         for _, element in ipairs(BBF.IconTweakElements[group]) do
-            terms[#terms + 1] = BBF.IconTweakTooltip(group, element)
+            terms[#terms + 1] = BBF.IconTweakSearchTerm(group, element)
         end
     end
     return terms
@@ -191,6 +228,8 @@ local function GroupFrames(group)
         return { PlayerFrame }
     elseif group == "target" then
         return { TargetFrame, FocusFrame }
+    elseif group == "tot" then
+        return { TargetFrame.totFrame, FocusFrame.totFrame }
     end
     local list = {}
     for i = 1, 4 do
@@ -248,17 +287,37 @@ local function ScaledPoint(region, base, scale, x, y)
     return sx + (wantX - gotX) / perX, sy + (wantY - gotY) / perY
 end
 
+local function Shift(region)
+    if region.bbfIconPin then return 0, 0 end
+    local x, y = 0, region.bbfIconShiftY or 0
+    if region.bbfIconShifts then
+        for _, shift in pairs(region.bbfIconShifts) do
+            local sx, sy = shift()
+            x, y = x + sx, y + sy
+        end
+    end
+    return x, y
+end
+
 local function ApplyIcon(region)
     local base = region.bbfIconPin or region.bbfIconBase
+    if not base then return end
     local dx, dy, scale = Values(region.bbfIconGroup, region.bbfIconKey)
+    local shiftX, shiftY = Shift(region)
+    local box = region.bbfIconDragBox
+    if not box and not region.bbfIconPin and dx == 0 and dy == 0 and scale == 1 and shiftX == 0 and shiftY == 0 then
+        if not region.bbfIconTouched then return end
+        region.bbfIconTouched = nil
+    else
+        region.bbfIconTouched = true
+    end
     BBF.SetNameMoveScale(region, scale)
     region.bbfIconApplying = true
     region:ClearAllPoints()
-    local box = region.bbfIconDragBox
     if box and not Follows(region) then
         region:SetPoint("CENTER", box, "CENTER", (box.extraX or 0) / scale, (box.extraY or 0) / scale)
     else
-        local x, y = base[4], base[5] + (not region.bbfIconPin and region.bbfIconShiftY or 0)
+        local x, y = base[4] + shiftX, base[5] + shiftY
         if not Follows(region) then
             x, y = x + dx, y + dy
         end
@@ -271,19 +330,21 @@ local function ApplyIcon(region)
 end
 
 local function StoreBase(region, point, relativeTo, relativePoint, x, y)
-    local base = region.bbfIconBase
+    local base = region.bbfIconBase or {}
+    region.bbfIconBase = base
     base[1], base[2], base[3], base[4], base[5] = point, relativeTo or region:GetParent(), relativePoint or point, x or 0, y or 0
 end
 
 local function HookIcon(region)
     if region.bbfIconHooked then return true end
     local point, relativeTo, relativePoint, x, y = region:GetPoint(1)
-    if not point or issecretvalue(x) or issecretvalue(y) then return false end
+    if point and (issecretvalue(x) or issecretvalue(y)) then return false end
     local shift = region.bbfShiftY or 0
     region.bbfShiftY = nil
     region.bbfIconShiftY = shift ~= 0 and shift or nil
-    region.bbfIconBase = {}
-    StoreBase(region, point, relativeTo, relativePoint, x, (y or 0) - shift)
+    if point then
+        StoreBase(region, point, relativeTo, relativePoint, x, (y or 0) - shift)
+    end
     region.bbfIconHooked = true
     hooksecurefunc(region, "SetPoint", function(self, p, rel, rp, px, py)
         if self.bbfIconApplying then return end
@@ -300,6 +361,16 @@ end
 function BBF.ShiftIconY(region, shift)
     region.bbfIconShiftY = shift ~= 0 and shift or nil
     ApplyIcon(region)
+end
+
+function BBF.SetIconShift(region, group, key, source, shift)
+    region.bbfIconGroup, region.bbfIconKey = group, key
+    region.bbfIconSiblings = region.bbfIconSiblings or { region }
+    region.bbfIconShifts = region.bbfIconShifts or {}
+    region.bbfIconShifts[source] = shift
+    if HookIcon(region) then
+        ApplyIcon(region)
+    end
 end
 
 function BBF.PinIconPoint(region, group, key, point, relativeTo, relativePoint, x, y)
@@ -330,7 +401,7 @@ end
 local function UpdateGroup(group)
     for _, frame in ipairs(GroupFrames(group)) do
         for _, element in ipairs(BBF.IconTweakElements[group]) do
-            if not element.level then
+            if not element.level and not element.statusText then
                 UpdateElement(group, element, frame)
             end
         end
@@ -380,6 +451,94 @@ local function Borrow(region, home)
     region.bbfIconBorrowing = nil
 end
 
+function BBF.ClassicTotemBorder(button)
+    button.Border:SetSize(39, 39)
+    button.Border:SetTexture("Interface\\CharacterFrame\\TotemBorder")
+    button.Border:ClearAllPoints()
+    button.Border:SetPoint("CENTER")
+end
+
+local TOTEM_ICONS = {
+    "Interface\\Icons\\Spell_Fire_SearingTotem",
+    "Interface\\Icons\\Spell_Nature_StoneSkinTotem",
+    "Interface\\Icons\\INV_Spear_04",
+    "Interface\\Icons\\Spell_Nature_Windfury",
+}
+
+local function BuildTotemCopy()
+    local copy = CreateFrame("Frame", nil, PlayerFrame)
+    copy:Hide()
+    copy.buttons = {}
+    for i = 1, MAX_TOTEMS do
+        local button = CreateFrame("Button", nil, copy, "TotemButtonTemplate")
+        button:EnableMouse(false)
+        button.Icon.Texture:SetTexture(TOTEM_ICONS[i])
+        CooldownFrame_Set(button.Icon.Cooldown, GetTime() - 15 * i, 120, true)
+        button.Icon.Cooldown:Pause()
+        AuraButtonMixin.UpdateDuration(button, 120 - 15 * i)
+        button:Show()
+        copy.buttons[i] = button
+    end
+    return copy
+end
+
+local function LayoutTotemCopy(copy)
+    local spacing = TotemFrame.spacing
+    local width, height = copy.buttons[1]:GetSize()
+    local x = TotemFrame.leftPadding
+    for _, button in ipairs(copy.buttons) do
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", x, -TotemFrame.topPadding)
+        x = x + width + spacing
+        if BBF.classicTotemBorders then
+            BBF.ClassicTotemBorder(button)
+        end
+    end
+    copy:SetSize(x - spacing, height + TotemFrame.topPadding)
+    BBF.updateTotemBorders(copy)
+end
+
+local EDGE_X = {
+    LEFT = -0.5, TOPLEFT = -0.5, BOTTOMLEFT = -0.5,
+    RIGHT = 0.5, TOPRIGHT = 0.5, BOTTOMRIGHT = 0.5,
+    TOP = 0, BOTTOM = 0, CENTER = 0,
+}
+
+local function StageTotemCopy(shown)
+    if not shown or TotemFrame:IsShown() then
+        if totemCopy then
+            totemCopy:Hide()
+        end
+        return
+    end
+    totemCopy = totemCopy or BuildTotemCopy()
+    local copy = totemCopy
+    local outer = PlayerBottomManagedFrameContainer
+    local container = outer.BottomManagedLayoutContainer
+    local scale = TotemFrame.bbfBaseScale or TotemFrame:GetScale()
+    copy.bbfIconGroup, copy.bbfIconKey = "player", "Totem"
+    copy.bbfIconSiblings = copy.bbfIconSiblings or { copy }
+    copy.bbfIconShifts = TotemFrame.bbfIconShifts
+    copy:SetFrameStrata(outer:GetFrameStrata())
+    copy:SetFrameLevel(outer:GetFrameLevel() + 10)
+    LayoutTotemCopy(copy)
+    copy:SetScale(scale * container:GetEffectiveScale() / PlayerFrame:GetEffectiveScale())
+    HookIcon(copy)
+    copy:ClearAllPoints()
+    local y = -copy:GetHeight() / 2 / scale
+    if container:GetLeft() then
+        copy:SetPoint("LEFT", container, "TOPLEFT", 0, y)
+    else
+        local point, relativeTo, relativePoint, x, py = container:GetPoint(1)
+        if not point then
+            point, relativeTo, relativePoint, x, py = "TOP", outer, "TOP", 0, 0
+        end
+        local left = x - (EDGE_X[point] + 0.5) * container.fixedWidth
+        copy:SetPoint("LEFT", relativeTo, relativePoint, left / scale, py / scale + y)
+    end
+    copy:Show()
+end
+
 local function MoverFrame(group)
     return GroupFrames(group)[1]
 end
@@ -418,7 +577,18 @@ local function SetPreview(box, element, region)
     local info = element.preview
     local coords = info.coords
     preview:SetTexCoord(coords and coords[1] or 0, coords and coords[2] or 1, coords and coords[3] or 0, coords and coords[4] or 1)
-    if info.raidTarget then
+    if info.text then
+        local font, size, flags = region:GetFont()
+        box.previewText:SetFont(font, size * region:GetEffectiveScale() / box:GetEffectiveScale(), flags)
+        box.previewText:SetTextColor(region:GetTextColor())
+        box.previewText:SetShadowOffset(region:GetShadowOffset())
+        box.previewText:SetText(region:GetText())
+    else
+        box.previewText:SetText("")
+    end
+    if info.text then
+        preview:SetColorTexture(0, 0, 0, 0)
+    elseif info.raidTarget then
         preview:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
         SetRaidTargetIconTexture(preview, info.raidTarget)
     elseif info.atlas then
@@ -440,11 +610,16 @@ local function SetPreview(box, element, region)
         preview:SetAllPoints(region)
     else
         local point = region:GetPoint(1) or "CENTER"
-        preview:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
+        if info.text then
+            preview:SetSize(box.previewText:GetStringWidth(), box.previewText:GetStringHeight())
+        else
+            preview:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
+        end
         preview:SetPoint(point, region, point)
     end
     local shown = region:IsShown()
     preview:SetShown(not element.level and (issecretvalue(shown) or not shown))
+    box.previewText:SetShown(preview:IsShown())
 end
 
 local function AnchorBox(box)
@@ -610,6 +785,8 @@ local function CreateBox()
     box.display = CreateFrame("Frame", nil, box)
     box.display:SetAlpha(mover.guideAlpha)
     box.preview = box:CreateTexture(nil, "ARTWORK")
+    box.previewText = box:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    box.previewText:SetAllPoints(box.preview)
     box.display:SetPoint("TOPLEFT", box.preview, "TOPLEFT", -PADDING, PADDING)
     box.display:SetPoint("BOTTOMRIGHT", box.preview, "BOTTOMRIGHT", PADDING, -PADDING)
 
@@ -689,6 +866,13 @@ function BBF.RefreshIconMover()
         return
     end
     HookOwner(frame)
+    StageTotemCopy(element.stage)
+    local owner = element.owner and element.owner()
+    if owner and not owner.bbfIconMoverRefresh then
+        owner.bbfIconMoverRefresh = true
+        owner:HookScript("OnShow", BBF.RefreshIconMover)
+        owner:HookScript("OnHide", BBF.RefreshIconMover)
+    end
     box.level = element.level
     box.list = element.regions(frame)
     for _, region in ipairs(box.list) do
@@ -710,6 +894,12 @@ function BBF.RefreshIconMover()
         end
     end
     box.label:SetText(element.label)
+    if element.preview.text then
+        local text = box.region:GetText()
+        if not issecretvalue(text) and (not text or text == "") then
+            box.region:SetText(string.format(SecondsToTimeAbbrev(300)))
+        end
+    end
     SetPreview(box, element, box.region)
     AnchorBox(box)
     UpdateBoxVisibility()
@@ -730,6 +920,7 @@ end
 
 function BBF.HideIconMover()
     mover.shown = false
+    StageTotemCopy(false)
     ReturnBorrowed()
     UpdateBoxVisibility()
 end

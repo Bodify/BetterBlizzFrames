@@ -15,6 +15,12 @@ local HEALTHBAR_HEIGHT = 19
 local CAMELOT_CONTAINER_HEIGHT = 15
 local CAMELOT_BAR_HEIGHT = 20
 local CAMELOT_CONTAINER_Y = -46
+local CAMELOT_CONTAINER_X = 85
+local NOMANA_CONTAINER_X = 86.5
+local NOMANA_CONTAINER_Y = -45
+local REDUCED_CONTAINER_X = 87
+local XL_CONTAINER_X = 86.7
+local XL_WIDTH = 125
 local MANABAR_HEIGHT = 10
 local BAR_GAP = 1
 local HEALTHBAR_HEIGHT_GROWN = HEALTHBAR_HEIGHT + BAR_GAP + MANABAR_HEIGHT -- 30
@@ -126,7 +132,7 @@ function BBF.SetMirrorPlayerAltFrameTexture()
     altTex:SetTexture(BLIZZ_TEX .. "UI-HUD-UnitFrame-Target-PortraitOn-Alt" .. (art and "-NoMana" or "") .. ".png")
     altTex:SetTexCoord(0, 1, 0, 1)
     altTex:SetSize(192, 67)
-    altTex:SetPoint("CENTER", 0, -0.5)
+    altTex:SetPoint("CENTER")
 end
 
 local function SetContainerPoint(hpContainer, xOffset, yOffset)
@@ -294,12 +300,8 @@ function BBF.UpdatePlayerFrameFlash()
     if not BBF.hookedPlayerFrameFlash then
         BBF.hookedPlayerFrameFlash = true
         hooksecurefunc("PlayerFrame_ToPlayerArt", BBF.UpdatePlayerFrameFlash)
-        if PlayerFrame_UpdateFlashTextureVisuals then
-            hooksecurefunc("PlayerFrame_UpdateFlashTextureVisuals", BBF.UpdatePlayerFrameFlash)
-        end
-        if PlayerFrame_UpdateStatusTextureVisuals then
-            hooksecurefunc("PlayerFrame_UpdateStatusTextureVisuals", UpdatePlayerStatusTexture)
-        end
+        hooksecurefunc("PlayerFrame_UpdateFlashTextureVisuals", BBF.UpdatePlayerFrameFlash)
+        hooksecurefunc("PlayerFrame_UpdateStatusTextureVisuals", UpdatePlayerStatusTexture)
         local altTex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
         local function RefreshClassicGlow()
             local main = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain
@@ -334,7 +336,11 @@ function BBF.UpdatePlayerFrameFlash()
         flash:ClearAllPoints()
         flash:SetPoint("CENTER", container, "CENTER", 0, 0)
     end
-    if PlayerFrame.state ~= "player" or SymmetricOn() then return end
+    if PlayerFrame.state ~= "player" then return end
+    if SymmetricOn() then
+        BBF.PlaceSymmetricThreat()
+        return
+    end
     if RetailMode() then
         local showAlt = container.AlternatePowerFrameTexture:IsShown() and not BBF.HidePlayerSecondResource()
         if showAlt then
@@ -402,7 +408,7 @@ function BBF.UpdateRetailPlayerMasks()
     local _, _, healthMask = GetHealthBits()
     BBF.MaskRetailSlot(healthMask, tex, "health")
     local manaBar = PlayerFrame_GetManaBar()
-    if tex == PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture then
+    if tex == PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture and not SymmetricOn() then
         manaBar.ManaBarMask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         manaBar.ManaBarMask:ClearAllPoints()
         manaBar.ManaBarMask:SetAllPoints(manaBar)
@@ -417,9 +423,14 @@ end
 
 function BBF.MaskRetailAltManaBar(bar)
     local tex = PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
+    bar.ManaBarMask:ClearAllPoints()
+    if SymmetricOn() then
+        bar.ManaBarMask:SetTexture(RETAIL_TEX .. "base\\Target-BigHealthbar-Alt-PM.png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        bar.ManaBarMask:SetAllPoints(tex)
+        return
+    end
     local _, _, _, root = BBF.RetailSlotInfo(tex)
     bar.ManaBarMask:SetTexture(root .. "Player-ClassResource-AltManaPM.png", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    bar.ManaBarMask:ClearAllPoints()
     bar.ManaBarMask:SetAllPoints(tex)
 end
 
@@ -461,7 +472,7 @@ local function RetailBarLayout()
     BBF.UpdateRetailPlayerMasks()
     local raise = BBF.PlayerBigRaise()
     ShiftGroupIcons(raise)
-    if not BBF.ApplyTextArea(PlayerFrame) then
+    if not BBF.ApplyStatusTexts(PlayerFrame) then
         SetHealthTextOffset(hpContainer, BetterBlizzFramesDB.biggerHealthbarsNameInside and -6 or 0)
     end
 end
@@ -492,6 +503,8 @@ local function GrowBar()
     hpContainer:SetHeight(HEALTHBAR_HEIGHT_GROWN)
     healthBar:SetHeight(HEALTHBAR_HEIGHT_GROWN)
     if not BBF.HasNoPortrait("player") then
+        hpContainer:SetWidth(124)
+        healthBar:SetWidth(124)
         SetDefaultManaShown(not BBF.PlayerManaHiddenArt())
         SetDefaultFrameTexture("UI-HUD-UnitFrame-Player-PortraitOn")
         BBF.UpdatePlayerAltFrameArt()
@@ -499,24 +512,29 @@ local function GrowBar()
         local reduced = BBF.BigHealthbarReduced(PlayerFrame) and REDUCED_HEIGHT or 0
         local noMana = BBF.PlayerManaHiddenArt() and MANA_SPAN or 0
         if reduced == 0 then
-            SetContainerPoint(hpContainer, nil, -46.5)
-            hpContainer:SetHeight(HEALTHBAR_HEIGHT_GROWN + 0.5)
+            SetContainerPoint(hpContainer, XL_CONTAINER_X, -46.5)
+            hpContainer:SetSize(XL_WIDTH, HEALTHBAR_HEIGHT_GROWN + 0.5)
+            healthBar:SetWidth(XL_WIDTH)
         else
-            SetContainerPoint(hpContainer, nil, CAMELOT_CONTAINER_Y)
+            SetContainerPoint(hpContainer, REDUCED_CONTAINER_X, CAMELOT_CONTAINER_Y)
         end
         healthBar:ClearAllPoints()
-        healthBar:SetPoint("TOPLEFT", hpContainer, "TOPLEFT", 0, reduced > 0 and 10 or 18)
-        healthBar:SetHeight(HEALTHBAR_HEIGHT_GROWN + 2 - reduced + noMana)
-        mask:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", true)
-        local maskY, maskHeight = 23.5, 79
-        if reduced > 0 then
-            maskY, maskHeight = 18, 60
-            if noMana > 0 then maskY, maskHeight = 25, 85 end
-        elseif noMana > 0 then
-            maskY, maskHeight = 31, 105.5
+        local barY, barHeight = 10, 25
+        if reduced == 0 then
+            barY, barHeight = 18.5, 32.5
         end
-        mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -2, maskY)
-        mask:SetSize(129, maskHeight)
+        healthBar:SetPoint("TOPLEFT", hpContainer, "TOPLEFT", 0, barY)
+        healthBar:SetHeight(barHeight + noMana)
+        mask:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", true)
+        local maskX, maskY, maskHeight, maskWidth = -1.5, 23.5, 78.8, 128.8
+        if reduced > 0 then
+            maskX, maskY, maskHeight, maskWidth = -1.5, 17.5, 59, 128.5
+            if noMana > 0 then maskX, maskY, maskHeight, maskWidth = -1.5, 25, 85, 128.5 end
+        elseif noMana > 0 then
+            maskX, maskY, maskHeight, maskWidth = -1.2, 31.5, 105.8, 128.5
+        end
+        mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", maskX, maskY)
+        mask:SetSize(maskWidth, maskHeight)
         if BetterBlizzFramesDB.biggerHealthbarsNameInside then
             SetHealthTextOffset(hpContainer, (reduced > 0 and 6 or 7) - noMana / 2)
         else
@@ -558,7 +576,11 @@ local function RestoreBar()
         return
     end
     if not BBF.HasNoPortrait("player") then
-        SetContainerPoint(hpContainer, nil, CAMELOT_CONTAINER_Y)
+        if BBF.PlayerManaHiddenArt() then
+            SetContainerPoint(hpContainer, NOMANA_CONTAINER_X, NOMANA_CONTAINER_Y)
+        else
+            SetContainerPoint(hpContainer, CAMELOT_CONTAINER_X, CAMELOT_CONTAINER_Y)
+        end
         SetDefaultManaShown(not BBF.PlayerManaHiddenArt())
         SetDefaultFrameTexture("UI-HUD-UnitFrame-Player-PortraitOn")
         BBF.UpdatePlayerAltFrameArt()
@@ -566,13 +588,16 @@ local function RestoreBar()
         healthBar:ClearAllPoints()
         mask:SetAtlas("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", true)
         if BBF.PlayerManaHiddenArt() then
+            hpContainer:SetSize(125, 39)
             healthBar:SetPoint("TOPLEFT", hpContainer, "TOPLEFT", 0, 6)
-            healthBar:SetHeight(38)
+            healthBar:SetSize(125, 39)
             SetHealthTextOffset(hpContainer, -MANA_SPAN / 2)
-            mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -2, 11)
-            mask:SetHeight(60)
+            mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -2, 12)
+            mask:SetSize(129.5, 62.6)
             return
         end
+        hpContainer:SetWidth(124)
+        healthBar:SetWidth(124)
         healthBar:SetPoint("TOPLEFT", hpContainer, "TOPLEFT", 0, 3)
         SetHealthTextOffset(hpContainer, 0)
         mask:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -2, 6)
@@ -627,26 +652,55 @@ local function Apply()
 end
 
 local vehicleExitListener
-function BBF.UnregisterPlayerFrameArtEvents()
-    if UnitInVehicle("player") then
-        PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
-        PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
+local vehicleEnterListener
+local function KeepClassBarInVehicle(bar)
+    if not UnitInVehicle("player") or PlayerVehicleHasComboPoints() or bar.hiddenByPersonalResourceDisplay then return end
+    local showBar = bar.resourceBarMixin.Setup(bar)
+    if bar.shouldShowBarFunc then
+        showBar = bar.shouldShowBarFunc(bar)
+    end
+    if not showBar then return end
+    bar.unit = "player"
+    bar:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+    bar:RegisterUnitEvent("UNIT_MAXPOWER", "player")
+    bar:RegisterUnitEvent("UNIT_POWER_POINT_CHARGE", "player")
+    bar:HandleBarSetup()
+end
+
+local function HookClassBar()
+    local bar = PlayerFrame.classPowerBar
+    if not bar or bar.bbfVehicleHooked then return end
+    bar.bbfVehicleHooked = true
+    hooksecurefunc(bar, "Setup", KeepClassBarInVehicle)
+    KeepClassBarInVehicle(bar)
+end
+
+function BBF.KeepPlayerFrameArt()
+    PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
+    PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
+    if not vehicleEnterListener then
+        vehicleEnterListener = CreateFrame("Frame")
+        vehicleEnterListener:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
+        vehicleEnterListener:SetScript("OnEvent", HookClassBar)
+        hooksecurefunc("PlayerFrame_ToVehicleArt", BBF.KeepPlayerFrameArt)
+    end
+    if PlayerFrame.state == "vehicle" then
+        PlayerFrame:RegisterEvent("UNIT_EXITED_VEHICLE")
         if not vehicleExitListener then
             vehicleExitListener = CreateFrame("Frame")
             vehicleExitListener:SetScript("OnEvent", function(self)
                 self:UnregisterAllEvents()
-                BBF.UnregisterPlayerFrameArtEvents()
+                RunNextFrame(BBF.KeepPlayerFrameArt)
             end)
         end
         vehicleExitListener:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
         return
     end
-    if vehicleExitListener then
-        vehicleExitListener:UnregisterAllEvents()
-    end
-    PlayerFrame:UnregisterEvent("UNIT_ENTERED_VEHICLE")
-    PlayerFrame:UnregisterEvent("UNIT_EXITING_VEHICLE")
     PlayerFrame:UnregisterEvent("UNIT_EXITED_VEHICLE")
+end
+
+function BBF.UnregisterPlayerFrameArtEvents()
+    BBF.KeepPlayerFrameArt()
     if AlternatePowerBar then
         AlternatePowerBar:UnregisterEvent("UNIT_DISPLAYPOWER")
     end
@@ -668,19 +722,15 @@ local function EnsureHooks()
         Apply()
         VehicleMaskOffset()
     end)
-    if PlayerFrame_UpdateHealthBarVisuals then
-        hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", function()
-            if RetailMode() then Apply() end
-        end)
-    end
-    if PlayerFrame_UpdateManaBarVisuals then
-        hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", function()
-            if RetailMode() then
-                Apply()
-                BBF.UpdateRetailPlayerMasks()
-            end
-        end)
-    end
+    hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", function()
+        if RetailMode() then Apply() end
+    end)
+    hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", function()
+        if RetailMode() then
+            Apply()
+            BBF.UpdateRetailPlayerMasks()
+        end
+    end)
     local container = PlayerFrame.PlayerFrameContainer
     hooksecurefunc(container.FrameTexture, "SetAtlas", function()
         BBF.SetMirrorPlayerFrameTexture()

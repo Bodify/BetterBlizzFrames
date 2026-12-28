@@ -34,9 +34,13 @@ local LEGACY_BORDER = {
 }
 
 local GLOW_ATLAS = "newplayertutorial-drag-slotgreen"
-local PURGE_GLOW_ATLAS = "newplayertutorial-drag-slotblue"
+local PURGE_ASSET = {
+    glow = "newplayertutorial-drag-slotblue",
+    small = [[Interface\AddOns\BetterBlizzFrames\media\blizzTex\combattimeline-fx-deadlyglow-base.png]],
+    hd = [[Interface\AddOns\BetterBlizzFrames\media\blizzTex\combattimeline-fx-deadlyglow-purge.png]],
+    default = [[Interface\TargetingFrame\UI-TargetingFrame-Stealable]],
+}
 
-local STEALABLE_TEXTURE = [[Interface\TargetingFrame\UI-TargetingFrame-Stealable]]
 local STEALABLE_INSET_RATIO = (24 / 21 - 1) / 2
 
 local SORT_METHODS = {
@@ -289,10 +293,18 @@ function BBF.UpdateUserAuraSettings()
     S.stackScale = db.auraStackSize or 1
     S.stackFont = H.AuraFont(db.auraStackFontEnabled, db.auraStackFont, db.auraStackFontOutline)
     S.timerFont = H.AuraFont(db.auraTimerFontEnabled, db.auraTimerFont, db.auraTimerFontOutline)
-    S.durationFontKey = db.changeBuffDurationFont and (tostring(db.buffDurationFont) .. "|" .. tostring(db.buffDurationFontSize) .. "|" .. tostring(db.buffDurationFontOutline)) or nil
+    S.durationFontKey = db.changeBuffDurationFont and (tostring(db.buffDurationFont) .. "|" .. tostring(db.buffDurationFontSize) .. "|" .. tostring(db.buffDurationFontOutline) .. "|" .. tostring(db.buffDurationFontShadow) .. "|" .. tostring(db.useSlugFonts)) or nil
     S.showCdText = db.showAuraCdText
     S.playerDurations = CVarCallbackRegistry:GetCVarValueBool("buffDurations")
     S.playerDurationOnIcon = db.playerAuraDurationOnIcon and true or false
+    S.onIconDurationAnchor = db.playerAuraOnIconDurationAnchor or "BOTTOM"
+    S.onIconDurationSize = db.playerAuraOnIconDurationSize or 1
+    S.onIconDurationX = db.playerAuraOnIconDurationXPos or 0
+    S.onIconDurationY = db.playerAuraOnIconDurationYPos or 0
+    S.onIconStackAnchor = db.playerAuraOnIconStackAnchor or "TOPRIGHT"
+    S.onIconStackSize = db.playerAuraOnIconStackSize or 1
+    S.onIconStackX = db.playerAuraOnIconStackXPos or 0
+    S.onIconStackY = db.playerAuraOnIconStackYPos or 0
     S.cdTextScale = db.auraCdTextSize or 0.55
     S.cdTextOnlyMine = db.auraCdTextOnlyMine
     S.hideLongTimers = db.auraHideLongDurationText and true or false
@@ -318,11 +330,15 @@ function BBF.UpdateUserAuraSettings()
         S.darkColor = 1
     end
     S.purgeGlowAlways = db.displayDispelGlowAlways
+    S.shortDuration = db.auraShortDuration
     H.RefreshOwnPurgeTypes(S)
     S.hidePurge = db.hidePurgeTexture and true or false
     S.purgeOnFriendly = db.showPurgeTextureOnFriendly and true or false
     S.purgeColor = { GetColor("purgeTextureColorRGB", 0, 0.92, 1, 0.85) }
     S.recolorPurge = db.changePurgeTextureColor
+    S.hdPurgeGlow = db.hdPurgeGlow and true or false
+    S.purgeOverDark = db.purgeGlowOverDarkBorder and true or false
+    S.smallGlow = db.auraSmallGlow and true or false
     S.pandemicColor = { GetColor("auraPandemicGlowColor", 1, 0, 0, 1) }
     S.timerColor = db.auraTimerColor
     S.timerBaseColor = { GetColor("auraTimerBaseColor", 1, 0.82, 0, 1) }
@@ -501,11 +517,7 @@ local neverSecretCache = {}
 local function IsNeverSecret(spellID)
     local cached = neverSecretCache[spellID]
     if cached == nil then
-        if C_Secrets and C_Secrets.GetSpellAuraSecrecy then
-            cached = C_Secrets.GetSpellAuraSecrecy(spellID) == Enum.SecrecyLevel.NeverSecret
-        else
-            cached = false
-        end
+        cached = C_Secrets.GetSpellAuraSecrecy(spellID) == Enum.SecrecyLevel.NeverSecret
         neverSecretCache[spellID] = cached
     end
     return cached
@@ -622,6 +634,7 @@ local function ListSignature(list, parts)
             flags = (entry.showMine and "m" or "") .. (entry.onlyMine and "o" or "")
                 .. (entry.pandemic and "p" or "") .. (entry.important and "i" or "")
                 .. (entry.enlarged and "e" or "")
+                .. (entry.onlyEnlargeMine and "E" or "") .. (entry.onlyImportantMine and "I" or "")
         elseif not entry then
             flags = "-"
         end
@@ -662,13 +675,14 @@ local function RefreshSpellLists()
     local wlEnlarged, wlNormal = SplitByFlag(wl, enlarged)
 
     local wlBigImportant, wlBigRest = SplitByFlag(wlEnlarged, important)
-    local _, wlBigImportantPlain = SplitByFlag(wlBigImportant, onlyMine)
-    local _, wlBigPlain = SplitByFlag(wlBigRest, onlyMine)
-
     local wlImportant, wlRest = SplitByFlag(wlNormal, important)
 
-    local _, wlImportantPlain = SplitByFlag(wlImportant, onlyMine)
-    local _, wlPlain = SplitByFlag(wlRest, onlyMine)
+    local _, enlargedOthers = SplitByFlag(enlarged, FlaggedSubset(BetterBlizzFramesDB.auraWhitelist, "onlyEnlargeMine"))
+    local _, importantOthers = SplitByFlag(important, FlaggedSubset(BetterBlizzFramesDB.auraWhitelist, "onlyImportantMine"))
+    local _, wlOthers = SplitByFlag(wl, onlyMine)
+    local wlBigOthers, wlNormalOthers = SplitByFlag(wlOthers, enlargedOthers)
+    local wlBigImportantPlain, wlBigPlain = SplitByFlag(wlBigOthers, importantOthers)
+    local wlImportantPlain, wlPlain = SplitByFlag(wlNormalOthers, importantOthers)
 
     local pandemic = FlaggedSubset(BetterBlizzFramesDB.auraWhitelist, "pandemic")
     local wlPandemic, wlMineRest = SplitByFlag(wlRest, pandemic)
@@ -736,23 +750,74 @@ local function GetPurgeMode(style)
     if style.purgeHidden then return nil end
     if style.purgeGlow then return "glow" end
     if style.isPlayer then return nil end
+    if style.hdPurgeGlow then return "hd" end
     return "default"
 end
 
-local function ApplyPurgeGeometry(texture, anchor, size, mode)
-    if mode == "glow" then
+function H.GetPurgeAsset(mode, style)
+    if mode == "glow" and style.smallGlow then return PURGE_ASSET.small end
+    return PURGE_ASSET[mode]
+end
+
+H.GLOW_NUDGE = {
+    masque = { 0.5, -0.5, -0.5, 1 },
+    masquePlayer = { 0.5, -0.5, 0, 0.5 },
+    default = { 1, -1, -1, 1 },
+    defaultPlayer = { 0.5, -0.5, -1, 1 },
+}
+
+function H.ApplyGlowGeometryFor(texture, anchor, size, button, style, newArt, grow)
+    local group = button.bbfMasqueGroup
+    local masque = group and not (group.db and group.db.Disabled)
+    local nudge = newArt and (masque or not style.pixelBorder)
+        and H.GLOW_NUDGE[masque and (style.isPlayer and "masquePlayer" or "masque") or (style.isPlayer and "defaultPlayer" or "default")]
+    if not nudge then
         ApplyGlowGeometry(texture, anchor, size)
         return
     end
-    local inset = size * STEALABLE_INSET_RATIO
+    local inset = math.max(6, size * 0.45) + GLOW_OUTSET + (grow or 0)
     texture:ClearAllPoints()
-    texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -inset, inset)
-    texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", inset, -inset)
+    texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -inset + nudge[1], inset + nudge[3])
+    texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", inset + nudge[2], -inset + nudge[4])
+end
+
+function H.DarkGlowGrow(style)
+    if style.darkBorder and style.drawBorder and not style.pixelBorder then return 1 end
+end
+
+function H.SetGlowArt(texture, small)
+    local art = small and PURGE_ASSET.small or GLOW_ATLAS
+    if texture.bbfArt == art then return end
+    texture.bbfArt = art
+    if small then
+        texture:SetTexture(art)
+        texture:SetTexCoord(0, 1, 0, 1)
+    else
+        texture:SetAtlas(art)
+    end
+end
+
+local function ApplyPurgeGeometry(texture, anchor, size, mode, button, style)
+    if mode ~= "default" then
+        local newArt = mode == "hd" or style.smallGlow
+        local grow = newArt and H.DarkGlowGrow(style)
+        H.ApplyGlowGeometryFor(texture, anchor, size, button, style, newArt, grow and (style.purgeOverDark and grow or -grow))
+        return
+    end
+    local inset = size * STEALABLE_INSET_RATIO
+    local lift = 0
+    if button.bbfMasqueGroup or style.pixelBorder then
+        inset = inset + 1.5
+        lift = 0.5
+    end
+    texture:ClearAllPoints()
+    texture:SetPoint("TOPLEFT", anchor, "TOPLEFT", -inset, inset + lift)
+    texture:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", inset, -inset + lift)
 end
 
 local function ApplyPurgeArt(texture, mode, recolor)
     texture:SetBlendMode(mode == "default" and "ADD" or "BLEND")
-    texture:SetDesaturated(mode == "glow" and recolor and true or false)
+    texture:SetDesaturated(mode ~= "default" and recolor and true or false)
 end
 
 local function ApplyBorderArt(texture, pixelBorder)
@@ -820,38 +885,84 @@ local function UniformDispelMap(value)
     return map
 end
 
+H.dispelWhite = CreateColor(1, 1, 1, 1)
+H.dispelClear = CreateColor(1, 1, 1, 0)
+
+function H.AddCustomAssetTexture(button, texture, options, asset, assetMap, color)
+    if not Enum.SecretCapability then
+        options.style = Enum.CustomAuraButtonDispelTypeTextureStyle.CustomAsset
+        options.customDispelAssetMap = assetMap
+        options.customDispelColorMap = color and UniformDispelMap(color)
+        button:AddDispelTypeTexture(texture, options)
+        return
+    end
+    if C_Texture.GetAtlasInfo(asset) then
+        texture:SetAtlas(asset)
+    else
+        texture:SetTexture(asset)
+        texture:SetTexCoord(0, 1, 0, 1)
+    end
+    local colorMap = {}
+    for _, key in ipairs(DISPEL_TYPE_KEYS) do
+        colorMap[key] = assetMap[key] and (color or H.dispelWhite) or H.dispelClear
+    end
+    options.style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+    options.customDispelColorMap = colorMap
+    button:AddDispelTypeTexture(texture, options)
+end
+
 local function ApplyDispelRegistrations(button, style)
     local borderStyle = (button.bbfDispel and not style.removeDebuffBorder and not style.glow)
         and (button.bbfMasqueBorder and Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset or GetDispelBorderStyle(style)) or nil
     local ownBorderOn = (button.bbfBorder and style.drawBorder) and true or false
     local ownBorderHarmful = (ownBorderOn and style.removeDebuffBorder) and true or false
     local purgeMode = button.bbfPurgeGlow and GetPurgeMode(style) or nil
+    local purgeAsset = purgeMode and H.GetPurgeAsset(purgeMode, style)
 
     local pc = style.recolorPurge and style.purgeColor or nil
     local signature = string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s",
-        tostring(borderStyle), tostring(ownBorderOn), tostring(purgeMode),
+        tostring(borderStyle), tostring(ownBorderOn), tostring(purgeAsset),
         tostring(style.purgeGlowAlways), tostring(style.purgeFriendly),
         tostring(style.purgeEnrage) .. tostring(style.canSoothe),
         pc and string.format("%.3f,%.3f,%.3f,%.3f", pc[1], pc[2], pc[3], pc[4] or 1) or "false",
-        tostring(style.darkColor), tostring(ownBorderHarmful))
+        tostring(style.darkColor), tostring(ownBorderHarmful) .. tostring(style.purgeOverDark))
     if button.bbfDispelSignature == signature then return end
     button.bbfDispelSignature = signature
 
     button:ClearDispelTypeTextures()
 
+    local purgeMap, stealableFilter
+    if purgeMode then
+        purgeMap = UniformDispelMap({ asset = purgeAsset })
+        if not style.canSoothe then purgeMap.Enrage = nil end
+        if not style.purgeGlowAlways and not style.purgeFriendly then
+            stealableFilter = Enum.CustomAuraButtonDispelTypeStealableFilter.Stealable
+        end
+    end
+    local yieldToPurge = purgeMap and style.purgeOverDark and H.DarkGlowGrow(style)
+        and (purgeMode == "hd" or purgeAsset == PURGE_ASSET.small)
+
     if button.bbfBorder then
         if ownBorderOn then
             local c = style.darkColor or 1
-            button:AddDispelTypeTexture(button.bbfBorder, {
-                style = Enum.CustomAuraButtonDispelTypeTextureStyle.CustomAsset,
+            local borderAsset = style.pixelBorder and PIXEL_BORDER_ATLAS or BORDER_ATLAS
+            local borderMap = UniformDispelMap({ asset = borderAsset })
+            local borderFilter
+            if yieldToPurge then
+                if stealableFilter then
+                    borderFilter = Enum.CustomAuraButtonDispelTypeStealableFilter.NotStealable
+                else
+                    for key in pairs(purgeMap) do
+                        if key ~= "None" or style.purgeEnrage then borderMap[key] = nil end
+                    end
+                end
+            end
+            H.AddCustomAssetTexture(button, button.bbfBorder, {
                 showWhenHarmful = ownBorderHarmful,
                 showWhenHelpful = true,
-                showWithoutDispelType = true,
-                customDispelAssetMap = UniformDispelMap({
-                    asset = style.pixelBorder and PIXEL_BORDER_ATLAS or BORDER_ATLAS,
-                }),
-                customDispelColorMap = UniformDispelMap(CreateColor(c, c, c, 1)),
-            })
+                showWithoutDispelType = not (yieldToPurge and not stealableFilter and style.purgeEnrage),
+                stealableFilter = borderFilter,
+            }, borderAsset, borderMap, CreateColor(c, c, c, 1))
         else
             button.bbfBorder:Hide()
         end
@@ -874,35 +985,23 @@ local function ApplyDispelRegistrations(button, style)
         if purgeMode then
             ApplyPurgeArt(button.bbfPurgeGlow, purgeMode, style.recolorPurge)
 
-            local asset = { asset = purgeMode == "glow" and PURGE_GLOW_ATLAS or STEALABLE_TEXTURE }
-            local assetMap = UniformDispelMap(asset)
-            if not style.canSoothe then assetMap.Enrage = nil end
-
-            local stealableFilter
-            if not style.purgeGlowAlways and not style.purgeFriendly then
-                stealableFilter = Enum.CustomAuraButtonDispelTypeStealableFilter.Stealable
-            end
-
             local showWithoutDispelType = (stealableFilter ~= nil) or style.purgeEnrage
 
-            local colorMap
+            local purgeColor
             local purgeAlpha = 1
             if style.recolorPurge then
                 local c = style.purgeColor
                 purgeAlpha = c[4] or 1
-                colorMap = UniformDispelMap(CreateColor(c[1], c[2], c[3], purgeAlpha))
+                purgeColor = CreateColor(c[1], c[2], c[3], purgeAlpha)
             end
             button.bbfPurgeGlow:SetAlpha(purgeAlpha)
 
-            button:AddDispelTypeTexture(button.bbfPurgeGlow, {
-                style = Enum.CustomAuraButtonDispelTypeTextureStyle.CustomAsset,
+            H.AddCustomAssetTexture(button, button.bbfPurgeGlow, {
                 showWhenHarmful = false,
                 showWhenHelpful = true,
                 showWithoutDispelType = showWithoutDispelType and true or false,
                 stealableFilter = stealableFilter,
-                customDispelAssetMap = assetMap,
-                customDispelColorMap = colorMap,
-            })
+            }, purgeAsset, purgeMap, purgeColor)
         else
             button.bbfPurgeGlow:Hide()
         end
@@ -966,7 +1065,23 @@ local function ApplyDurationFont(timer, style)
     local base = timer.bbfBaseFont
     if not base then return end
     local font = style.timerFont
+    if style.durationFontKey or timer.bbfOgShadow then
+        BBF.SetFontShadow(timer, style.durationFontKey and "buffDurationFontShadow")
+    end
     timer:SetFont(BBF.BuffDurationFontOverride(font and font[1] or base[1], base[2], font and font[2] or (style.durationOutline and "OUTLINE") or base[3]))
+end
+
+function H.PlacePlayerDuration(timer, anchor, style)
+    local scale = style.durationScale
+    timer:SetScale(scale)
+    timer:ClearAllPoints()
+    timer:SetPoint(style.durationPoint, anchor, style.durationRelativePoint,
+        style.durationXOffset / scale, style.durationYOffset / scale)
+end
+
+function H.PlacePlayerStack(count, anchor, style)
+    count:ClearAllPoints()
+    count:SetPoint(style.stackPoint, anchor, style.stackPoint, style.stackXOffset, style.stackYOffset)
 end
 
 local function ApplyCountdownFormatter(cooldown, style)
@@ -1002,6 +1117,24 @@ function H.EnsureButtonRegions(button, style)
         ApplyDispelBorderArt(dispel, style)
         dispel:Hide()
         button.bbfDispel = dispel
+    end
+    if style.glow and not button.bbfGlow then
+        local glow = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
+        glow:SetAtlas(GLOW_ATLAS)
+        glow:SetDesaturated(true)
+        button.bbfGlow = glow
+    end
+    if style.pandemicGlow and not button.bbfPandemicGlow then
+        local pandemic = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
+        pandemic:SetAtlas(GLOW_ATLAS)
+        pandemic:SetDesaturated(true)
+        pandemic:Hide()
+        button.bbfPandemicGlow = pandemic
+    end
+    if not button.bbfHarmful and not button.bbfPurgeGlow and GetPurgeMode(style) then
+        local purge = overlay:CreateTexture(nil, "OVERLAY", nil, 6)
+        purge:Hide()
+        button.bbfPurgeGlow = purge
     end
 end
 
@@ -1049,9 +1182,7 @@ local function ApplyMutableStyle(button, style)
             button.bbfIcon:SetPoint(style.iconPoint, button, style.iconPoint)
         end
         if button.bbfTimer then
-            button.bbfTimer:ClearAllPoints()
-            button.bbfTimer:SetPoint(style.durationPoint, iconAnchor, style.durationRelativePoint,
-                0, style.durationYOffset or 0)
+            H.PlacePlayerDuration(button.bbfTimer, iconAnchor, style)
             button.bbfTimer:SetShown(style.showTimerText)
             ApplyDurationFont(button.bbfTimer, style)
             if button.bbfDurationCurve ~= style.durationCurve then
@@ -1065,8 +1196,7 @@ local function ApplyMutableStyle(button, style)
             end
         end
         if button.bbfCount then
-            button.bbfCount:ClearAllPoints()
-            button.bbfCount:SetPoint("BOTTOMRIGHT", iconAnchor, "BOTTOMRIGHT", -2, 2)
+            H.PlacePlayerStack(button.bbfCount, iconAnchor, style)
         end
     else
         button:SetSize(size, size)
@@ -1095,7 +1225,8 @@ local function ApplyMutableStyle(button, style)
     end
 
     if button.bbfGlow then
-        ApplyGlowGeometry(button.bbfGlow, iconAnchor, size)
+        H.SetGlowArt(button.bbfGlow, style.smallGlow)
+        H.ApplyGlowGeometryFor(button.bbfGlow, iconAnchor, size, button, style, style.smallGlow, style.smallGlow and H.DarkGlowGrow(style))
         local color = style.glowColor
         if color then
             button.bbfGlow:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
@@ -1104,11 +1235,12 @@ local function ApplyMutableStyle(button, style)
     end
 
     if button.bbfPurgeGlow then
-        ApplyPurgeGeometry(button.bbfPurgeGlow, iconAnchor, size, GetPurgeMode(style))
+        ApplyPurgeGeometry(button.bbfPurgeGlow, iconAnchor, size, GetPurgeMode(style), button, style)
     end
 
     if button.bbfPandemicGlow then
-        ApplyGlowGeometry(button.bbfPandemicGlow, iconAnchor, size)
+        H.SetGlowArt(button.bbfPandemicGlow, style.smallGlow)
+        H.ApplyGlowGeometryFor(button.bbfPandemicGlow, iconAnchor, size, button, style, style.smallGlow, style.smallGlow and H.DarkGlowGrow(style))
         ApplyPandemicRegistration(button, style)
     end
 
@@ -1178,7 +1310,9 @@ function BBF.ApplyMasqueAuraBorder(button)
     if type(skin) ~= "table" then return false end
 
     local spec
-    for _, layer in ipairs({ skin.DebuffBorder, type(skin.Border) == "table" and skin.Border.Debuff or skin.Border, skin.Normal }) do
+    local layers = { skin.DebuffBorder, type(skin.Border) == "table" and skin.Border.Debuff or skin.Border, skin.Normal }
+    for i = 1, 3 do
+        local layer = layers[i]
         local typed = type(layer) == "table" and (layer.Debuff or layer.Aura or layer) or nil
         if type(typed) == "table" and not typed.Hide and (typed.Texture or typed.Atlas) then
             spec = typed
@@ -1217,9 +1351,9 @@ local function InitAuraButton(button, style, host, harmful, masqueType)
     local masqueGroup = host and BBF.GetAuraMasqueGroup(host.isPlayer and (harmful and "Player Debuffs" or "Player Buffs")
         or (host.unit == "focus" and "Focus" or "Target") .. (harmful and " Debuffs" or " Buffs"))
 
-    local icon = button:CreateTexture(nil, "BACKGROUND")
-    if masqueGroup then
-        local skin = CreateFrame("Frame", nil, button)
+    local skin = masqueGroup and CreateFrame("Frame", nil, button)
+    local icon = (skin or button):CreateTexture(nil, "BACKGROUND")
+    if skin then
         skin.bbfSize = style.isPlayer and PLAYER_AURA_ICON or style.size
         skin:SetSize(skin.bbfSize, skin.bbfSize)
         if not style.isPlayer then
@@ -1243,22 +1377,29 @@ local function InitAuraButton(button, style, host, harmful, masqueType)
     end
 
     if not style.isPlayer or style.playerCooldown then
-        local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+        local cooldown = CreateFrame("Cooldown", nil, skin or button, "CooldownFrameTemplate")
         cooldown:SetMinimumCountdownDuration(0)
         cooldown:SetAllPoints(icon)
         cooldown:SetReverse(true)
         cooldown:SetDrawEdge(true)
         cooldown:SetDrawBling(false)
-        cooldown:SetUsingParentLevel(true)
+        if not skin then
+            cooldown:SetFrameLevel(button:GetFrameLevel())
+        end
         cooldown:SetHideCountdownNumbers(style.isPlayer or not style.showTimerText)
         button.bbfCooldown = cooldown
         button:SetDurationCooldown(cooldown)
     end
 
-    local overlay = CreateFrame("Frame", nil, button)
-    overlay:SetAllPoints(button)
-    overlay:SetFrameLevel(math.max(button.bbfCooldown and button.bbfCooldown:GetFrameLevel() or button:GetFrameLevel(),
-        button.bbfSkin and button.bbfSkin:GetFrameLevel() or 0) + 1)
+    local overlay = button
+    if masqueGroup then
+        overlay = CreateFrame("Frame", nil, button)
+        overlay:SetAllPoints(button)
+        overlay:SetFrameLevel(math.max(button.bbfCooldown and button.bbfCooldown:GetFrameLevel() or button:GetFrameLevel(),
+            button.bbfSkin:GetFrameLevel()) + 1)
+    else
+        button:SetFlattensRenderLayers(true)
+    end
     button.bbfOverlay = overlay
 
     local count = overlay:CreateFontString(nil, "OVERLAY",
@@ -1272,20 +1413,6 @@ local function InitAuraButton(button, style, host, harmful, masqueType)
 
     button.bbfHarmful = harmful and true or false
 
-    if not harmful then
-        local purge = overlay:CreateTexture(nil, "OVERLAY", nil, 6)
-        purge:Hide()
-        button.bbfPurgeGlow = purge
-    end
-
-    if PANDEMIC_TIERS[style.tier] and not GLOW_TIERS[style.tier] and not style.isPlayer then
-        local pandemic = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
-        pandemic:SetAtlas(GLOW_ATLAS)
-        pandemic:SetDesaturated(true)
-        pandemic:Hide()
-        button.bbfPandemicGlow = pandemic
-    end
-
     if style.isPlayer then
         local symbol = overlay:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
         symbol:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
@@ -1297,18 +1424,15 @@ local function InitAuraButton(button, style, host, harmful, masqueType)
         })
     end
 
-    if GLOW_TIERS[style.tier] then
-        local glow = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
-        glow:SetAtlas(GLOW_ATLAS)
-        glow:SetDesaturated(true)
-        button.bbfGlow = glow
-    end
-
     if style.isPlayer then
-        button.bbfTextLayer = CreateFrame("Frame", nil, button)
-        button.bbfTextLayer:SetAllPoints(button)
-        button.bbfTextLayer:SetFrameLevel(overlay:GetFrameLevel() + 1)
-        local timer = button.bbfTextLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local textLayer = overlay
+        if masqueGroup then
+            textLayer = CreateFrame("Frame", nil, button)
+            textLayer:SetAllPoints(button)
+            textLayer:SetFrameLevel(overlay:GetFrameLevel() + 1)
+        end
+        local timer = textLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        timer:SetDrawLayer("OVERLAY", 7)
         button.bbfTimer = timer
         timer.bbfBaseFont = { timer:GetFont() }
     elseif style.showTimerText then
@@ -1495,7 +1619,7 @@ local function BuildCandidateFilters(harmful, tier, cfg, canFilterIDs, mine)
     end
 
     if cfg.short and not HIGHLIGHT_TIERS[tier] then
-        filters.maxDuration = 60
+        filters.maxDuration = S.shortDuration
     end
 
     return filters, blockAll
@@ -1580,7 +1704,7 @@ local function GetPlayerButtonAnchors(sizes, cfg)
     end
 
     if S.playerDurationOnIcon then
-        return iconPoint, "BOTTOM", "BOTTOM", false
+        return iconPoint, S.onIconDurationAnchor, S.onIconDurationAnchor, false
     end
 
     if sizes.isHorizontal then
@@ -1601,6 +1725,35 @@ local function GetDurationYOffset(isPlayer, cfg, durationUnderIcon)
     end
 
     return offset - 1
+end
+
+function H.SetTextPlacement(t, isPlayer)
+    local onIcon = isPlayer and S.playerDurationOnIcon
+    local stackPoint = onIcon and S.onIconStackAnchor or "BOTTOMRIGHT"
+    local stackScale = S.stackScale * (onIcon and S.onIconStackSize or 1)
+    local stackX = stackPoint:find("RIGHT") and -2 or stackPoint:find("LEFT") and 2 or 0
+    local stackY = stackPoint:find("TOP") and -2 or stackPoint:find("BOTTOM") and 2 or 0
+
+    t.durationOutline = onIcon and true or false
+    t.durationScale = onIcon and S.onIconDurationSize or 1
+    t.durationXOffset = 0
+    if onIcon then
+        local point = S.onIconDurationAnchor
+        if point:find("TOP") then
+            t.durationYOffset = -t.durationYOffset
+        elseif not point:find("BOTTOM") then
+            t.durationYOffset = 0
+        end
+        t.durationXOffset = S.onIconDurationX
+        t.durationYOffset = t.durationYOffset + S.onIconDurationY
+        stackX = stackX + S.onIconStackX / stackScale
+        stackY = stackY + S.onIconStackY / stackScale
+    end
+
+    t.stackPoint = stackPoint
+    t.stackXOffset = stackX
+    t.stackYOffset = stackY
+    t.stackScale = stackScale
 end
 
 local function BuildStyle(tier, sizes, isPlayer, cfg, into)
@@ -1642,10 +1795,9 @@ local function BuildStyle(tier, sizes, isPlayer, cfg, into)
     t.iconPoint = iconPoint
     t.durationPoint = durationPoint
     t.durationRelativePoint = durationRelativePoint
-    t.durationOutline = (isPlayer and S.playerDurationOnIcon) and true or false
     t.durationCurve = isPlayer and GetPlayerDurationCurve() or nil
     t.durationYOffset = GetDurationYOffset(isPlayer, cfg, durationUnderIcon)
-    t.stackScale = S.stackScale
+    H.SetTextPlacement(t, isPlayer)
     t.stackFont = S.stackFont
     t.timerFont = S.timerFont
     t.durationFontKey = isPlayer and S.durationFontKey or nil
@@ -1667,6 +1819,7 @@ local function BuildStyle(tier, sizes, isPlayer, cfg, into)
         and not S.masque and true or false
     t.iconMask = (isPlayer and not cfg.harmful and S.darkBorder and not S.pixelBorder and not S.masque) and true or false
     t.darkColor = S.darkColor
+    t.darkBorder = S.darkBorder
     t.purgeGlow = cfg.purgeGlow
     t.purgeHidden = cfg.purgeHidden
     t.purgeEnrage = tier == "purgeenrage"
@@ -1675,6 +1828,9 @@ local function BuildStyle(tier, sizes, isPlayer, cfg, into)
     t.purgeFriendly = cfg.purgeFriendly
     t.purgeColor = S.purgeColor
     t.recolorPurge = S.recolorPurge
+    t.hdPurgeGlow = S.hdPurgeGlow
+    t.purgeOverDark = S.purgeOverDark
+    t.smallGlow = S.smallGlow
     t.pandemicGlow = pandemicGlow
     t.pandemicColor = S.pandemicColor
     t.timerColor = S.timerColor
@@ -1982,6 +2138,13 @@ local function AddSpacerGroup(container, key, filterString)
     GetAppliedRecord(container, key).live = true
 end
 
+function H.FriendlyKeys(host)
+    if host.isPlayer then return false end
+    local reaction = S.primeReaction
+        or (UnitExists(host.unit) and UnitReaction("player", host.unit))
+    return (reaction and reaction > 4) and true or false
+end
+
 local function ConfigureSpacer(host, harmful)
     local spacer = host.spacer
     if not spacer then return false end
@@ -1991,11 +2154,11 @@ local function ConfigureSpacer(host, harmful)
     local extent = SpacerExtent()
     local plan = host.spacerPlan
     local mirror = (plan and plan.mirror) and true or false
-    local cfg = GetFrameConfig(host, harmful)
+    local friendlyKeys = H.FriendlyKeys(host)
 
     if mirror and InCombatLockdown() then
         for _, def in ipairs(AURA_GROUPS) do
-            local key = cfg.friendlyKeys and def.friendlyKey or def.key
+            local key = friendlyKeys and def.friendlyKey or def.key
             local entry = plan[key]
             if entry and entry.live and not spacer:HasAuraGroup(key) then
                 mirror = false
@@ -2008,7 +2171,7 @@ local function ConfigureSpacer(host, harmful)
     local priming = S.primeReaction ~= nil
     if priming then
         for _, def in ipairs(AURA_GROUPS) do
-            local key = cfg.friendlyKeys and def.friendlyKey or def.key
+            local key = friendlyKeys and def.friendlyKey or def.key
             local entry = mirror and plan[key] or nil
             if entry and entry.live and not spacer:HasAuraGroup(key) then
                 AddSpacerGroup(spacer, key, entry.filterString)
@@ -2017,9 +2180,11 @@ local function ConfigureSpacer(host, harmful)
         return false
     end
 
-    local signature = tostring(host.blockTop and host.blockTop.bbfConfigSig) .. "|" .. tostring(mirror)
-    if spacer.bbfConfigSig == signature then return false end
-    spacer.bbfConfigSig = signature
+    local topRecord = host.blockTop and host.blockTop.bbfConfigRecord
+    local rev = topRecord and topRecord.rev or 0
+    if spacer.bbfConfigRev == rev and spacer.bbfConfigMirror == mirror then return false end
+    spacer.bbfConfigRev, spacer.bbfConfigMirror = rev, mirror
+    local cfg = GetFrameConfig(host, harmful)
 
     local record = GetAppliedRecord(spacer, SPACER_KEY)
 
@@ -2060,7 +2225,9 @@ local function ConfigureSpacer(host, harmful)
                 ApplyGroupCandidateFilters(spacer, key, entry.filters)
             end
 
-            ApplyGroupFrameCount(spacer, key, entry and 1 or 0)
+            if entry or not spacer.SetAuraGroupEnabled then
+                ApplyGroupFrameCount(spacer, key, entry and 1 or 0)
+            end
             H.SetGroupLive(spacer, key, entry ~= nil)
             ApplyGroupLayout(spacer, key, nil, nil, 1, extent, nil, nil)
         end
@@ -2068,7 +2235,9 @@ local function ConfigureSpacer(host, harmful)
         local idle = cfg.friendlyKeys and def.key or def.friendlyKey
         if spacer:HasAuraGroup(idle) then
             H.SetGroupLive(spacer, idle, false)
-            ApplyGroupFrameCount(spacer, idle, 0)
+            if not spacer.SetAuraGroupEnabled then
+                ApplyGroupFrameCount(spacer, idle, 0)
+            end
             ApplyGroupLayout(spacer, idle, nil, nil, 1, extent, nil, nil)
         end
     end
@@ -2077,16 +2246,28 @@ local function ConfigureSpacer(host, harmful)
     return true
 end
 
-function H.ConfigSignature(host, harmful, reaction, canFilterIDs, tokensOk)
-    local bucket = reaction and (reaction <= 4 and "h" or "f") or "n"
-    return table.concat({
-        S.generation or 0, listCache.generation or 0, bucket, harmful and 1 or 0,
-        canFilterIDs and 1 or 0, tokensOk and 1 or 0,
-        BBF.forceOnlyMyDebuffsInPvE and 1 or 0, PreviewIsActive(host) and 1 or 0,
-        host.scale or 0, host.hGap or 0, host.vGap or 0, host.perRow or 0,
-        tostring(host.isHorizontal), tostring(host.addIconsToRight),
-        tostring(host.addIconsToTop), tostring(host.showDispelType),
-    }, "|")
+function H.ConfigChanged(container, field, host, harmful, reaction, canFilterIDs, tokensOk)
+    local record = container[field]
+    if not record then
+        record = { rev = 0 }
+        container[field] = record
+    end
+    local flags = (reaction and (reaction <= 4 and 1 or 2) or 0)
+        + (harmful and 4 or 0) + (canFilterIDs and 8 or 0) + (tokensOk and 16 or 0)
+        + (BBF.forceOnlyMyDebuffsInPvE and 32 or 0) + (PreviewIsActive(host) and 64 or 0)
+    if record.flags == flags and record.generation == S.generation and record.lists == listCache.generation
+        and record.scale == host.scale and record.hGap == host.hGap and record.vGap == host.vGap
+        and record.perRow == host.perRow and record.isHorizontal == host.isHorizontal
+        and record.addIconsToRight == host.addIconsToRight and record.addIconsToTop == host.addIconsToTop
+        and record.showDispelType == host.showDispelType then
+        return false
+    end
+    record.flags, record.generation, record.lists = flags, S.generation, listCache.generation
+    record.scale, record.hGap, record.vGap, record.perRow = host.scale, host.hGap, host.vGap, host.perRow
+    record.isHorizontal, record.addIconsToRight = host.isHorizontal, host.addIconsToRight
+    record.addIconsToTop, record.showDispelType = host.addIconsToTop, host.showDispelType
+    record.rev = record.rev + 1
+    return true
 end
 
 local function ConfigureContainer(host, container, harmful)
@@ -2098,10 +2279,8 @@ local function ConfigureContainer(host, container, harmful)
     local reaction = S.primeReaction or UnitReaction("player", host.unit)
     local canFilterIDs = BBF.CanFilterBySpellID(host.unit, not harmful)
     local tokensOk = BBF.AuraTokensReliable(host.unit)
-    if not priming then
-        local signature = H.ConfigSignature(host, harmful, reaction, canFilterIDs, tokensOk)
-        if container.bbfConfigSig == signature then return false end
-        container.bbfConfigSig = signature
+    if not priming and not H.ConfigChanged(container, "bbfConfigRecord", host, harmful, reaction, canFilterIDs, tokensOk) then
+        return false
     end
 
     local plan = (container == host.blockTop) and host.spacerPlan or nil
@@ -2229,14 +2408,18 @@ local function ConfigureContainer(host, container, harmful)
             end
         elseif exists and not priming then
             H.SetGroupLive(container, key, false)
-            ApplyGroupFrameCount(container, key, 0)
+            if not container.SetAuraGroupEnabled then
+                ApplyGroupFrameCount(container, key, 0)
+            end
         end
 
         local idle = cfg.friendlyKeys and def.key or def.friendlyKey
         if container:HasAuraGroup(idle) then
             if not priming then
                 H.SetGroupLive(container, idle, false)
-                ApplyGroupFrameCount(container, idle, 0)
+                if not container.SetAuraGroupEnabled then
+                    ApplyGroupFrameCount(container, idle, 0)
+                end
             end
             if plan and plan[idle] then plan[idle].live = false end
         end
@@ -2257,11 +2440,13 @@ local function ConfigureContainer(host, container, harmful)
     for _, def in ipairs(defs) do
         local cell, cellHeight = GetTierCell(def.tier, sizes, cfg.importantFirst)
 
-        for _, key in ipairs({ def.key, def.friendlyKey }) do
-            if container:HasAuraGroup(key) then
-                ApplyGroupLayout(container, key,
-                    primaryGap, crossGap, cell, cellHeight, layoutIndex[key], crossGap)
-            end
+        if container:HasAuraGroup(def.key) then
+            ApplyGroupLayout(container, def.key,
+                primaryGap, crossGap, cell, cellHeight, layoutIndex[def.key], crossGap)
+        end
+        if container:HasAuraGroup(def.friendlyKey) then
+            ApplyGroupLayout(container, def.friendlyKey,
+                primaryGap, crossGap, cell, cellHeight, layoutIndex[def.friendlyKey], crossGap)
         end
     end
 
@@ -2283,8 +2468,9 @@ local function ConfigureContainer(host, container, harmful)
 
     container:SetScale(host.scale or S.scale)
     container:SetFlowLayoutMaximumLineSize(H.ImbueLineSize(host, container, GetMaxLineSize(host, sizes, primaryGap)))
-    container:SetFrameStrata(S.increaseStrata and "FULLSCREEN" or container:GetParent():GetFrameStrata())
-    if S.increaseStrata then
+    local raise = S.increaseStrata and not host.isPlayer and not host.isPrd
+    container:SetFrameStrata(raise and "FULLSCREEN" or (host.isPrd and BBF.playerAuraStrata) or container:GetParent():GetFrameStrata())
+    if raise then
         container:SetFrameLevel(9999)
     end
     return true
@@ -2350,40 +2536,38 @@ local function RefreshEnchantStyle(host, container)
     return style
 end
 
+local function ConfigureBlock(host, container, harmful)
+    local reaction = S.primeReaction
+        or (UnitExists(host.unit) and UnitReaction("player", host.unit))
+    if not S.primeReaction and H.ConfigChanged(container, "bbfStyleRecord", host, harmful, reaction, false, false) then
+        local sizes = GetHostSizes(host)
+        local cfg = GetFrameConfig(host, harmful)
+        for _, def in ipairs(AURA_GROUPS) do
+            local key = cfg.friendlyKeys and def.friendlyKey or def.key
+            local style = container.bbfStyles[key]
+            if style then
+                local fresh = BuildStyle(def.tier, sizes, host.isPlayer, cfg, styleScratch)
+                if ReplaceStyleInPlace(style, fresh) then
+                    H.MarkStyleChanged(container, key)
+                end
+            end
+        end
+        if host.enchantStyle then
+            RefreshEnchantStyle(host, container)
+        end
+    end
+    return ConfigureContainer(host, container, harmful)
+end
+
 function BBF.ApplyAuraGroupConfig(host)
     if not host.blockTop then return false end
 
     local topHarmful = IsTopBlockHarmful(host)
-    local sizes = GetHostSizes(host)
     local changed = false
 
-    local function Configure(container, harmful)
-        local reaction = S.primeReaction
-            or (UnitExists(host.unit) and UnitReaction("player", host.unit))
-        local styleSig = H.ConfigSignature(host, harmful, reaction, false, false)
-        if not S.primeReaction and container.bbfStyleSig ~= styleSig then
-            container.bbfStyleSig = styleSig
-            local cfg = GetFrameConfig(host, harmful)
-            for _, def in ipairs(AURA_GROUPS) do
-                local key = cfg.friendlyKeys and def.friendlyKey or def.key
-                local style = container.bbfStyles[key]
-                if style then
-                    local fresh = BuildStyle(def.tier, sizes, host.isPlayer, cfg, styleScratch)
-                    if ReplaceStyleInPlace(style, fresh) then
-                        H.MarkStyleChanged(container, key)
-                    end
-                end
-            end
-            if host.enchantStyle then
-                RefreshEnchantStyle(host, container)
-            end
-        end
-        if ConfigureContainer(host, container, harmful) then changed = true end
-    end
-
-    Configure(host.blockTop, topHarmful)
+    if ConfigureBlock(host, host.blockTop, topHarmful) then changed = true end
     if host.blockBottom ~= host.blockTop then
-        Configure(host.blockBottom, not topHarmful)
+        if ConfigureBlock(host, host.blockBottom, not topHarmful) then changed = true end
     end
     if ConfigureSpacer(host, topHarmful) then changed = true end
     H.LayoutImbues(host)
@@ -2466,7 +2650,7 @@ end
 local restyleQueued = false
 
 local function AurasAreSecret()
-    return C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()
+    return C_Secrets.ShouldAurasBeSecret()
 end
 
 function BBF.RestyleAuraButtons(force)
@@ -3235,7 +3419,9 @@ local filteredPinned = false
 local function SetFilteredAurasShown(shown)
     local host = BBF.auraHosts.playerBuffs
     if not host or not host.filtered then return end
-    host.filtered:SetShown(shown and S.showFilteredIcon and true or false)
+    local show = shown and S.showFilteredIcon and true or false
+    if show then H.EnsureFilteredGroups(host) end
+    host.filtered:SetShown(show)
 end
 
 local function AnchorToggleIcon()
@@ -3403,6 +3589,8 @@ local function ConfigureFilteredContainer(host)
         container.bbfStylesChanged = true
     end
 
+    if not container:HasAuraGroup(FILTERED_GROUPS[1].key) then return end
+
     local canFilterIDs = BBF.CanFilterBySpellID(host.unit, true)
     local blacklist = listCache.blacklist
     local cell, cellHeight = PLAYER_AURA_ICON, PLAYER_AURA_ICON
@@ -3435,7 +3623,7 @@ local function ConfigureFilteredContainer(host)
 
     container:SetScale(host.scale or S.scale)
     container:SetFlowLayoutMaximumLineSize(GetMaxLineSize(host, sizes, gap))
-    container:SetFrameStrata(S.increaseStrata and "FULLSCREEN" or container:GetParent():GetFrameStrata())
+    container:SetFrameStrata(container:GetParent():GetFrameStrata())
 end
 
 function BBF.RefreshFilteredAuras(host)
@@ -3454,14 +3642,9 @@ function BBF.RefreshFilteredAuras(host)
     SetFilteredAurasShown(filteredPinned)
 end
 
-local function CreateFilteredAuras(host)
-    CreateToggleIcon()
-
-    local container = CreateTypeContainer(host, false, host.frame)
-    host.filtered = container
-    host.filteredStyle = BuildFilteredStyle(GetHostSizes(host), GetFrameConfig(host, false))
-
-    AnchorFilteredContainer(host)
+function H.EnsureFilteredGroups(host)
+    local container = host.filtered
+    if container:HasAuraGroup(FILTERED_GROUPS[1].key) then return end
 
     local sort = SortFor(host)
 
@@ -3475,6 +3658,18 @@ local function CreateFilteredAuras(host)
             end,
         })
     end
+
+    ConfigureFilteredContainer(host)
+end
+
+local function CreateFilteredAuras(host)
+    CreateToggleIcon()
+
+    local container = CreateTypeContainer(host, false, host.frame)
+    host.filtered = container
+    host.filteredStyle = BuildFilteredStyle(GetHostSizes(host), GetFrameConfig(host, false))
+
+    AnchorFilteredContainer(host)
 
     container:Hide()
     BBF.RefreshFilteredAuras(host)
@@ -3581,7 +3776,6 @@ local spellDataRequested = false
 
 local function RequestTestAuraSpellData()
     if spellDataRequested then return end
-    if not C_Spell or not C_Spell.RequestLoadSpellData then return end
     spellDataRequested = true
 
     local wanted = {}
@@ -3774,9 +3968,7 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
 
     if style.isPlayer then
         local timer = button.bbfTimer
-        timer:ClearAllPoints()
-        timer:SetPoint(style.durationPoint, icon, style.durationRelativePoint,
-            0, style.durationYOffset or 0)
+        H.PlacePlayerDuration(timer, icon, style)
         ApplyDurationFont(timer, style)
         if style.showTimerText and entry.duration > 0 then
             timer:SetFormattedText(
@@ -3801,10 +3993,10 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
     end
 
     local count = button.bbfCount
-    count:ClearAllPoints()
     if style.isPlayer then
-        count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -2, 2)
+        H.PlacePlayerStack(count, icon, style)
     else
+        count:ClearAllPoints()
         count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
     end
     count:SetScale(style.stackScale or 1)
@@ -3845,12 +4037,14 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
     if entry.dispel == "Enrage" and not style.canSoothe then purgeable = false end
     if purgeMode and not harmful and purgeable then
         ApplyPurgeArt(purge, purgeMode, style.recolorPurge)
-        if purgeMode == "glow" then
-            purge:SetAtlas(PURGE_GLOW_ATLAS)
+        local asset = H.GetPurgeAsset(purgeMode, style)
+        if asset == PURGE_ASSET.glow then
+            purge:SetAtlas(asset)
         else
-            purge:SetTexture(STEALABLE_TEXTURE)
+            purge:SetTexture(asset)
+            purge:SetTexCoord(0, 1, 0, 1)
         end
-        ApplyPurgeGeometry(purge, icon, size, purgeMode)
+        ApplyPurgeGeometry(purge, icon, size, purgeMode, button, style)
         if style.recolorPurge then
             local p = style.purgeColor
             purge:SetVertexColor(p[1], p[2], p[3], p[4] or 1)
@@ -3864,9 +4058,9 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
 
     local pandemic = button.bbfPandemicGlow
     if style.pandemicGlow and entry.pandemic then
-        pandemic:SetAtlas(GLOW_ATLAS)
+        H.SetGlowArt(pandemic, style.smallGlow)
         pandemic:SetDesaturated(true)
-        ApplyGlowGeometry(pandemic, icon, size)
+        H.ApplyGlowGeometryFor(pandemic, icon, size, button, style, style.smallGlow, style.smallGlow and H.DarkGlowGrow(style))
         local p = style.pandemicColor
         if p then pandemic:SetVertexColor(p[1], p[2], p[3], p[4] or 1) end
         pandemic:Show()
@@ -3876,9 +4070,9 @@ local function StyleTestButton(button, entry, tier, style, sizes, harmful)
 
     local glow = button.bbfGlow
     if style.glow then
-        glow:SetAtlas(GLOW_ATLAS)
+        H.SetGlowArt(glow, style.smallGlow)
         glow:SetDesaturated(true)
-        ApplyGlowGeometry(glow, icon, size)
+        H.ApplyGlowGeometryFor(glow, icon, size, button, style, style.smallGlow, style.smallGlow and H.DarkGlowGrow(style))
         local g = style.glowColor
         if g then glow:SetVertexColor(g[1], g[2], g[3], g[4] or 1) end
         glow:Show()
@@ -3970,7 +4164,7 @@ end
 
 function H.CreateEnchantIcon(button)
     local icon = button.bbfIcon
-    local tex = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+    local tex = icon:GetParent():CreateTexture(nil, "BACKGROUND", nil, 1)
     tex:SetAllPoints(icon)
     tex:Hide()
     button.bbfEnchantIcon = tex
@@ -4034,9 +4228,9 @@ function H.CreateImbueCell(holder, host)
     local button = CreateFrame("Frame", nil, holder)
     local masqueGroup = BBF.GetAuraMasqueGroup("Player Buffs")
 
-    local icon = button:CreateTexture(nil, "BACKGROUND")
-    if masqueGroup then
-        local skin = CreateFrame("Frame", nil, button)
+    local skin = masqueGroup and CreateFrame("Frame", nil, button)
+    local icon = (skin or button):CreateTexture(nil, "BACKGROUND")
+    if skin then
         skin.bbfSize = PLAYER_AURA_ICON
         skin:SetSize(PLAYER_AURA_ICON, PLAYER_AURA_ICON)
         function skin:GetSize()
@@ -4048,7 +4242,7 @@ function H.CreateImbueCell(holder, host)
     end
     button.bbfIcon = icon
 
-    local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    local cooldown = CreateFrame("Cooldown", nil, skin or button, "CooldownFrameTemplate")
     cooldown:SetMinimumCountdownDuration(0)
     cooldown:SetAllPoints(icon)
     cooldown:SetReverse(true)
@@ -4118,8 +4312,7 @@ function H.StyleImbueCell(button, style)
     end
 
     local timer = button.bbfTimer
-    timer:ClearAllPoints()
-    timer:SetPoint(style.durationPoint, iconAnchor, style.durationRelativePoint, 0, style.durationYOffset or 0)
+    H.PlacePlayerDuration(timer, iconAnchor, style)
     ApplyDurationFont(timer, style)
     timer:SetShown(style.showTimerText)
     if button.bbfDurationCurve ~= style.durationCurve then
@@ -4128,8 +4321,7 @@ function H.StyleImbueCell(button, style)
     end
 
     local count = button.bbfCount
-    count:ClearAllPoints()
-    count:SetPoint("BOTTOMRIGHT", iconAnchor, "BOTTOMRIGHT", -2, 2)
+    H.PlacePlayerStack(count, iconAnchor, style)
     count:SetScale(style.stackScale or 1)
     H.ApplyAuraFont(count, style.stackFont)
 
@@ -4185,9 +4377,6 @@ function H.LayoutImbues(host)
     holder:ClearAllPoints()
     holder:SetPoint(point, host.frame, point, GetPlayerContainerOffset(host, layout))
     holder:SetFrameStrata(container:GetParent():GetFrameStrata())
-    if S.increaseStrata then
-        holder:SetFrameLevel(9999)
-    end
 
     local _, gap = H.ImbueExtent(host)
     local step = PLAYER_AURA_ICON + gap
@@ -4238,9 +4427,7 @@ function H.RefreshImbues(host)
 end
 
 function H.CreateImbues(host)
-    if not (H.IMBUE_WEAPONS and C_Item.GetWeaponEnchantInfo and C_PaperDollInfo
-        and C_PaperDollInfo.GetTemporaryEnchantmentInfo and C_DurationUtil
-        and C_DurationUtil.CreateDurationTextBinding and AuraContainerInbound) then
+    if not (H.IMBUE_WEAPONS and AuraContainerInbound) then
         return
     end
 

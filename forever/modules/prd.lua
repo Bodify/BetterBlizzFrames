@@ -42,11 +42,23 @@ local function ApplyPRDBarMask(bar, container)
 end
 BBF.ApplyPRDBarMask = ApplyPRDBarMask
 
+local function PRDLegacyLook()
+    return BetterBlizzFramesDB.prdLegacyLook or (BetterBlizzPlatesDB and BetterBlizzPlatesDB.prdLegacyLook)
+end
+
 local function ApplyPRDMasks()
-    if BetterBlizzFramesDB.prdLegacyLook then return end
     local db = BetterBlizzFramesDB
     local prd = PersonalResourceDisplayFrame
     local healthBar = prd.HealthBarsContainer.healthBar
+
+    if PRDLegacyLook() then
+        for _, bar in ipairs({ healthBar, prd.PowerBar, prd.AlternatePowerBar }) do
+            if bar.bbfPRDMask then
+                bar.bbfPRDMask:Hide()
+            end
+        end
+        return
+    end
 
     local hpTextureActive   = db.changePrdTextures and db.useCustomTextureForSelf
     local manaTextureActive = db.changePrdTextures and db.useCustomTextureForSelfMana
@@ -233,7 +245,7 @@ function BBF.FancyPRDAltTexture()
             powerBar.coloredBarTexture = nil
             if customTextureActive then
                 BBF.TexturePRD()
-            elseif db.prdLegacyLook then
+            elseif PRDLegacyLook() then
                 powerBar:SetStatusBarTexture(137014)
             else
                 powerBar:SetStatusBarTexture("UI-HUD-CoolDownManager-Bar")
@@ -253,7 +265,7 @@ function BBF.FancyPRDAltTexture()
         if powerBar.FeedbackFrame and powerBar.FeedbackFrame.BarTexture then
             powerBar.FeedbackFrame.BarTexture:SetAtlas(atlas)
         end
-        if not db.prdLegacyLook then
+        if not PRDLegacyLook() then
             BBF.ApplyPRDBarMask(powerBar, powerBar)
         end
     end
@@ -276,7 +288,7 @@ function BBF.FancyPRDAltTexture()
         altPowerBar.barTextureAtlas = altAtlas
         altPowerBar.coloredBarTexture = true
         altPowerBar:SetStatusBarColor(1, 1, 1)
-        if not db.prdLegacyLook and altPowerBar:IsShown() then
+        if not PRDLegacyLook() and altPowerBar:IsShown() then
             BBF.ApplyPRDBarMask(altPowerBar, altPowerBar)
         end
     end
@@ -302,9 +314,6 @@ function BBF.LegacyPRDLook()
                         region:SetAtlas("UI-HUD-CoolDownManager-Bar-BG")
                     end
                 end
-                if frame.bbfPRDMask then
-                    frame.bbfPRDMask:Show()
-                end
                 local customTextureActive
                 local db = BetterBlizzFramesDB
                 if frame == hpBar then
@@ -321,6 +330,7 @@ function BBF.LegacyPRDLook()
             end
             prd:UpdatePowerBarAnchor()
             prd:UpdateAdditionalBarAnchors()
+            ApplyPRDMasks()
         end
         BBF.FancyPRDAltTexture()
         return
@@ -393,6 +403,8 @@ function BBF.LegacyPRDLook()
     local function UpdatePRDBorderLayout()
         local db = BetterBlizzFramesDB
         local th = (db.changeNameplateBorderSize and db.nameplatePersonalBorderSize) or 1
+        local px = PixelUtil.GetPixelToUIUnitFactor()
+        th = math.max(1, math.floor(th / px + 0.5)) * px
         local hpShown    = prd.HealthBarsContainer:IsShown()
         local powerShown = powerBar:IsShown()
         local altShown   = altPowerBar:IsShown()
@@ -416,14 +428,14 @@ function BBF.LegacyPRDLook()
         local bTop = prd.bbfBorderTop
         bTop:ClearAllPoints()
         bTop:SetPoint("TOPLEFT",  topBar, "TOPLEFT",  -th, th)
-        bTop:SetPoint("TOPRIGHT", topBar, "TOPRIGHT",  th, th)
+        bTop:SetPoint("TOPRIGHT", topBar, "TOPRIGHT",  th - px, th)
         bTop:SetHeight(th)
         bTop:Show()
 
         local bBot = prd.bbfBorderBottom
         bBot:ClearAllPoints()
         bBot:SetPoint("BOTTOMLEFT",  lastBar, "BOTTOMLEFT",  -th, -th)
-        bBot:SetPoint("BOTTOMRIGHT", lastBar, "BOTTOMRIGHT",  th, -th)
+        bBot:SetPoint("BOTTOMRIGHT", lastBar, "BOTTOMRIGHT",  th - px, -th)
         bBot:SetHeight(th)
         bBot:Show()
 
@@ -436,8 +448,8 @@ function BBF.LegacyPRDLook()
 
         local bRight = prd.bbfBorderRight
         bRight:ClearAllPoints()
-        bRight:SetPoint("TOPRIGHT",    topBar,  "TOPRIGHT",    th,  th)
-        bRight:SetPoint("BOTTOMRIGHT", lastBar, "BOTTOMRIGHT", th, -th)
+        bRight:SetPoint("TOPRIGHT",    topBar,  "TOPRIGHT",    th - px,  th)
+        bRight:SetPoint("BOTTOMRIGHT", lastBar, "BOTTOMRIGHT", th - px, -th)
         bRight:SetWidth(th)
         bRight:Show()
 
@@ -446,7 +458,7 @@ function BBF.LegacyPRDLook()
             if hpShown and powerShown then
                 sl1:ClearAllPoints()
                 sl1:SetPoint("BOTTOMLEFT",  hpBar, "BOTTOMLEFT",  -th, 0)
-                sl1:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT",  th, 0)
+                sl1:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT",  th - px, 0)
                 sl1:SetHeight(th)
                 sl1:Show()
             else
@@ -457,7 +469,7 @@ function BBF.LegacyPRDLook()
             if altShown and powerShown then
                 sl2:ClearAllPoints()
                 sl2:SetPoint("BOTTOMLEFT",  powerBar, "BOTTOMLEFT",  -th, 0)
-                sl2:SetPoint("BOTTOMRIGHT", powerBar, "BOTTOMRIGHT",  th, 0)
+                sl2:SetPoint("BOTTOMRIGHT", powerBar, "BOTTOMRIGHT",  th - px, 0)
                 sl2:SetHeight(th)
                 sl2:Show()
             else
@@ -478,6 +490,15 @@ function BBF.LegacyPRDLook()
     end
 
     BBF.LegacyPRDLookEnabled = true
+
+    local scaleWatcher = CreateFrame("Frame")
+    scaleWatcher:RegisterEvent("UI_SCALE_CHANGED")
+    scaleWatcher:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    scaleWatcher:SetScript("OnEvent", function()
+        if BBF.LegacyPRDLookEnabled then
+            prd.bbfUpdateBorderLayout()
+        end
+    end)
 
     local function TweakPowerBarAnchor(self)
         if not BBF.LegacyPRDLookEnabled then return end

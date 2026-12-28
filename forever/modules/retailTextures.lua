@@ -96,10 +96,10 @@ BBF.RetailSlots = {
     ["Target-BigHealthbar-Alt"] = { scale = 2, width = 192, height = 67, health = { 58.5, 11.5, 131, 32 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-HMF", mana = "base\\Target-MMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
     ["Target-BigHealthbar-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 11.5, 134, 43 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-NoMana-HMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
     ["Target-BigHealthbar-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 11.5, 134, 43 }, masks = { health = "Target-BigHealthbar-NoMana-HM", healthF = "Target-BigHealthbar-NoMana-HMF" } },
-    ["Target-BigHealthbar-Reduced-Alt"] = { scale = 2, width = 192, height = 67, health = { 61.5, 16, 128, 27.5 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-Reduced-HMF", mana = "base\\Target-MMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
-    ["Target-BigHealthbar-Reduced-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 16, 134, 38.5 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-Reduced-NoMana-HMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
-    ["Target-BigHealthbar-Reduced-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 16, 134, 38.5 }, masks = { health = "Target-BigHealthbar-Reduced-NoMana-HM", healthF = "Target-BigHealthbar-Reduced-NoMana-HMF" } },
-    ["Target-BigHealthbar-Reduced"] = { scale = 2, width = 192, height = 67, health = { 2.5, 16, 128, 27.5 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "Target-BigHealthbar-Reduced-HM", healthF = "Target-BigHealthbar-Reduced-HMF", mana = "base\\Target-MM", manaF = "base\\Target-MMF" } },
+    ["Target-BigHealthbar-Reduced-Alt"] = { scale = 2, width = 192, height = 67, health = { 61.5, 15.5, 128, 28 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-Reduced-HMF", mana = "base\\Target-MMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
+    ["Target-BigHealthbar-Reduced-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 15.5, 134, 39 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "Target-BigHealthbar-Reduced-NoMana-HMF", power = "base\\Target-BigHealthbar-Alt-PM" } },
+    ["Target-BigHealthbar-Reduced-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 15.5, 134, 39 }, masks = { health = "Target-BigHealthbar-Reduced-NoMana-HM", healthF = "Target-BigHealthbar-Reduced-NoMana-HMF" } },
+    ["Target-BigHealthbar-Reduced"] = { scale = 2, width = 192, height = 67, health = { 2.5, 15.5, 128, 28 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "Target-BigHealthbar-Reduced-HM", healthF = "Target-BigHealthbar-Reduced-HMF", mana = "base\\Target-MM", manaF = "base\\Target-MMF" } },
     ["Target-BigHealthbar"] = { scale = 2, width = 192, height = 67, health = { 2.5, 11.5, 131, 32 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "Target-BigHealthbar-HM", healthF = "Target-BigHealthbar-HMF", mana = "base\\Target-MM", manaF = "base\\Target-MMF" } },
     ["Target-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 134, 31 }, masks = { health = "Target-NoMana-HM", healthF = "Target-NoMana-HMF" } },
     ["ToT-BigHealthbar-NoMana"] = { scale = 2, width = 120, height = 49, health = { 32, 4.5, 82, 33.5 }, masks = { health = "ToT-BigHealthbar-NoMana-HM" } },
@@ -133,10 +133,10 @@ BBF.PrepatchSlots = {
     ["Target-BigHealthbar-Alt"] = { scale = 2, width = 192, height = 67, health = { 58.5, 11.5, 131, 32 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-HMF", mana = "retail:base\\Target-MMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
     ["Target-BigHealthbar-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 11.5, 134, 43 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-NoMana-HMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
     ["Target-BigHealthbar-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 11.5, 134, 43 }, masks = { health = "retail:Target-BigHealthbar-NoMana-HM", healthF = "retail:Target-BigHealthbar-NoMana-HMF" } },
-    ["Target-BigHealthbar-Reduced-Alt"] = { scale = 2, width = 192, height = 67, health = { 61.5, 16, 128, 27.5 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-Reduced-HMF", mana = "retail:base\\Target-MMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
-    ["Target-BigHealthbar-Reduced-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 16, 134, 38.5 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-Reduced-NoMana-HMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
-    ["Target-BigHealthbar-Reduced-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 16, 134, 38.5 }, masks = { health = "retail:Target-BigHealthbar-Reduced-NoMana-HM", healthF = "retail:Target-BigHealthbar-Reduced-NoMana-HMF" } },
-    ["Target-BigHealthbar-Reduced"] = { scale = 2, width = 192, height = 67, health = { 2.5, 16, 128, 27.5 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "retail:Target-BigHealthbar-Reduced-HM", healthF = "retail:Target-BigHealthbar-Reduced-HMF", mana = "retail:base\\Target-MM", manaF = "retail:base\\Target-MMF" } },
+    ["Target-BigHealthbar-Reduced-Alt"] = { scale = 2, width = 192, height = 67, health = { 61.5, 15.5, 128, 28 }, mana = { 55.5, 44.5, 134, 10 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-Reduced-HMF", mana = "retail:base\\Target-MMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
+    ["Target-BigHealthbar-Reduced-NoMana-Alt"] = { scale = 2, width = 192, height = 67, health = { 55.5, 15.5, 134, 39 }, power = { 57.5, 55.5, 132, 8 }, masks = { health = "retail:Target-BigHealthbar-Reduced-NoMana-HMF", power = "retail:base\\Target-BigHealthbar-Alt-PM" } },
+    ["Target-BigHealthbar-Reduced-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 15.5, 134, 39 }, masks = { health = "retail:Target-BigHealthbar-Reduced-NoMana-HM", healthF = "retail:Target-BigHealthbar-Reduced-NoMana-HMF" } },
+    ["Target-BigHealthbar-Reduced"] = { scale = 2, width = 192, height = 67, health = { 2.5, 15.5, 128, 28 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "retail:Target-BigHealthbar-Reduced-HM", healthF = "retail:Target-BigHealthbar-Reduced-HMF", mana = "retail:base\\Target-MM", manaF = "retail:base\\Target-MMF" } },
     ["Target-BigHealthbar"] = { scale = 2, width = 192, height = 67, health = { 2.5, 11.5, 131, 32 }, mana = { 2.5, 44.5, 134, 10 }, masks = { health = "retail:Target-BigHealthbar-HM", healthF = "retail:Target-BigHealthbar-HMF", mana = "retail:base\\Target-MM", manaF = "retail:base\\Target-MMF" } },
     ["Target-NoMana"] = { scale = 2, width = 192, height = 67, health = { 2.5, 23.5, 134, 31 }, masks = { health = "retail:Target-NoMana-HM", healthF = "retail:Target-NoMana-HMF" } },
     ["ToT-BigHealthbar-NoMana"] = { scale = 2, width = 120, height = 49, health = { 32, 4.5, 82, 33.5 }, masks = { health = "retail:ToT-BigHealthbar-NoMana-HM" } },
@@ -234,7 +234,21 @@ function BBF.RetailNoShadowOn()
     return BBF.RetailTexturesOn() and BetterBlizzFramesDB.hideUnitFrameShadow and true or false
 end
 
-function BBF.RetailFile(name)
+local function Memo(compute)
+    local cache = {}
+    return function(input)
+        local result = cache[input]
+        if result == nil then
+            result = compute(input) or false
+            cache[input] = result
+        end
+        return result or nil
+    end
+end
+
+local fileCache = { [0] = {}, {}, {}, {} }
+
+local function RetailFilePath(name)
     local prepatch = prepatchFiles[name] and BBF.RetailPrepatchOn()
     if noShadowFiles[name] and BBF.RetailNoShadowOn() then
         return (prepatch and PREPATCH_TEX or RETAIL_TEX) .. NO_SHADOW .. name .. ".png"
@@ -243,6 +257,17 @@ function BBF.RetailFile(name)
         return PREPATCH_TEX .. name .. ".png"
     end
     return (blizzFiles[name] and BLIZZ_TEX or RETAIL_TEX) .. name .. ".png"
+end
+
+function BBF.RetailFile(name)
+    local state = (BBF.RetailPrepatchOn() and 1 or 0) + (BBF.RetailNoShadowOn() and 2 or 0)
+    local cache = fileCache[state]
+    local path = cache[name]
+    if not path then
+        path = RetailFilePath(name)
+        cache[name] = path
+    end
+    return path
 end
 
 function BBF.RetailBaseFile(name)
@@ -254,17 +279,27 @@ function BBF.SymmetricPlayerOn()
     return db and db.symmetricPlayerFrame and not db.useMiniPlayerFrame and BBF.RetailTexturesOn("player") or false
 end
 
+local Lower = Memo(string.lower)
+
+local ArtKeyOf = Memo(function(atlas)
+    local key = Lower(atlas):gsub(ATLAS_PREFIX, "")
+    return artByLower[key]
+end)
+
 local function ArtKey(atlas)
     if type(atlas) ~= "string" then return end
-    local key = atlas:lower():gsub(ATLAS_PREFIX, "")
-    return artByLower[key]
+    return ArtKeyOf(atlas)
 end
 BBF.RetailArtKey = ArtKey
 
-function BBF.RetailArtName(name)
-    if type(name) ~= "string" then return end
+local RetailArtNameOf = Memo(function(name)
     local retail = name:gsub("%.png$", ""):gsub("^TargetofTarget%-PortraitOn", "ToT"):gsub("^Player%-PortraitOn", "Player"):gsub("%-Lower", "")
     return retailFiles[retail] and retail or nil
+end)
+
+function BBF.RetailArtName(name)
+    if type(name) ~= "string" then return end
+    return RetailArtNameOf(name)
 end
 
 function BBF.RetailArtPath(name)
@@ -311,15 +346,28 @@ local function ApplyCoords(tex)
     tex.bbfRetailBusy = nil
 end
 
+local sheetFiles = { [0] = {}, {}, {}, {} }
+
+local function SheetFile(key, prepatch, noShadow)
+    local cache = sheetFiles[(prepatch and 1 or 0) + (noShadow and 2 or 0)]
+    local file = cache[key]
+    if file == nil then
+        local fileKey = prepatch and prepatchSheetFile[key] or key
+        file = prepatch and PREPATCH_TEX .. fileKey .. ".png" or false
+        if noShadow then
+            file = (prepatch and PREPATCH_TEX or RETAIL_TEX) .. NO_SHADOW .. fileKey .. ".png"
+        end
+        cache[key] = file
+    end
+    return file
+end
+
 function BBF.SetRetailArt(tex, key, flip, width, height)
     local info = tex and ART[key]
     if not info then return false end
     local prepatch = PREPATCH_BASE[key] and BBF.RetailPrepatchOn() or nil
-    local fileKey = prepatch and prepatchSheetFile[key] or key
-    local file = prepatch and PREPATCH_TEX .. fileKey .. ".png"
-    if noShadowSheet[key] and BBF.RetailNoShadowOn() then
-        file = (prepatch and PREPATCH_TEX or RETAIL_TEX) .. NO_SHADOW .. fileKey .. ".png"
-    end
+    local noShadow = noShadowSheet[key] and BBF.RetailNoShadowOn() or nil
+    local file = SheetFile(key, prepatch, noShadow)
     tex.bbfRetailBusy = true
     tex:SetTexture(file or info[1])
     tex.bbfRetailBusy = nil
@@ -340,7 +388,7 @@ local function OnSetAtlas(self, atlas, useAtlasSize)
     self.bbfRetailArt, self.bbfRetailFile, self.bbfRetailFlip = nil, nil, nil
     if not BBF.RetailTexturesOn(self.bbfRetailUnit) then return end
     local current = self:GetAtlas()
-    if not current or current:lower() ~= tostring(atlas):lower() then return end
+    if not current or type(atlas) ~= "string" or Lower(current) ~= Lower(atlas) then return end
     local key = ArtKey(atlas)
     if not key then return end
     if useAtlasSize or self.bbfRetailAlwaysSize then
@@ -350,10 +398,10 @@ local function OnSetAtlas(self, atlas, useAtlasSize)
     end
 end
 
-local function MediaName(path)
+local MediaName = Memo(function(path)
     local name = path:match("BetterBlizzFrames[\\/]media[\\/].-([^\\/]+)$")
-    return name and name:gsub("%.png$", "")
-end
+    return name and (name:gsub("%.png$", ""))
+end)
 
 local function OnSetTexture(self, path)
     if self.bbfRetailBusy then return end
@@ -454,11 +502,39 @@ end
 
 local DEFAULT_MANA = {
     { rect = { 68, 47, 124, 10 }, x = 83, y = 61, w = 128, h = 11 },
-    { rect = { 2.5, 44.5, 134, 10 }, x = 15, y = 60.5, w = 149, h = 11 },
+    { rect = { 2.5, 44.5, 134, 10 }, x = 15, y = 60.5, w = 151, h = 11 },
     { rect = { 41, 28, 72, 7 }, x = 39, y = 28, w = 79, h = 10 },
     { rect = { 40, 27.5, 74, 7 }, x = 39, y = 28, w = 79, h = 10 },
-    { rect = { 40.5, 27.5, 73.5, 7 }, x = 38, y = 27, w = 80, h = 8 },
+    { rect = { 40.5, 27.5, 73.5, 7 }, x = 38, y = 27, w = 80, h = 9 },
+    { rect = { 42, 24.5, 72, 7 }, x = 39.5, y = 28, w = 79, h = 10 },
+    { rect = { 36.5, 31, 77.5, 7 }, frames = {
+        tot = { x = 33, y = 30, w = 87, h = 9 },
+        pet = { x = 32, y = 30, w = 87, h = 9 },
+        party = { x = 36, y = 32, w = 84, h = 9 },
+    } },
 }
+
+local function SmallFrameKey(tex)
+    if tex == PetFrameTexture then return "pet" end
+    if tex:GetParent().PartyMemberOverlay then return "party" end
+    return "tot"
+end
+
+local SLOT_SIZES = {
+    { slot = "health", rect = { 42.5, 16, 71.5, 14 }, frames = { pet = { h = 15 } } },
+}
+
+local function SlotSize(tex, slot)
+    local info = BBF.RetailSlotInfo(tex)
+    local r = info and info[slot]
+    if not r then return end
+    for _, entry in ipairs(SLOT_SIZES) do
+        local e = entry.rect
+        if entry.slot == slot and r[1] == e[1] and r[2] == e[2] and r[3] == e[3] and r[4] == e[4] then
+            return entry.frames[SmallFrameKey(tex)]
+        end
+    end
+end
 
 local HEALTH_MASKS = {
     { rect = { 44, 17, 69, 10 }, x = 0, w = 1, top = 1, barW = 70 },
@@ -477,10 +553,10 @@ local function HealthMask(tex, slot)
     end
 end
 
-local SYMMETRIC_MANA = { rect = { 2.5, 44.5, 134, 10 }, x = 74, y = 60, w = 138, h = 12 }
+local SYMMETRIC_MANA = { rect = { 2.5, 44.5, 134, 10 }, x = 70, y = 60, w = 142, h = 12 }
 
 local function DefaultManaSlot(tex, slot)
-    if slot ~= "mana" or BetterBlizzFramesDB.changeUnitFrameManabarTexture then return end
+    if slot ~= "mana" then return end
     local info, flip = BBF.RetailSlotInfo(tex)
     local r = info and info.mana
     if not r then return end
@@ -495,7 +571,7 @@ local function DefaultManaSlot(tex, slot)
     for _, entry in ipairs(DEFAULT_MANA) do
         local e = entry.rect
         if r[1] == e[1] and r[2] == e[2] and r[3] == e[3] and r[4] == e[4] then
-            return entry
+            return entry.frames and entry.frames[SmallFrameKey(tex)] or entry
         end
     end
 end
@@ -537,6 +613,10 @@ function BBF.FitRetailSlot(region, tex, slot, bars)
     local health = HealthMask(tex, slot)
     if health and health.barW then
         w = health.barW
+    end
+    local size = SlotSize(tex, slot)
+    if size then
+        w, h = size.w or w, size.h or h
     end
     if bars then
         bars:ClearAllPoints(region)
@@ -754,7 +834,7 @@ function BBF.ApplyRetailTextures()
     BBF.FixForeverTextureMasks()
     BBF.UpdateCustomTextures()
     BBF.SymmetricPlayerFrame()
-    BBF.RefreshTextAreas()
+    BBF.RefreshStatusTexts()
     if BBF.ApplyNameLayouts then
         BBF.ApplyNameLayouts()
     end
@@ -806,7 +886,7 @@ local function PlaceThreat(threat)
     if art then
         threat:SetTexture(BBF.MirrorPlayerTargetArt(true))
         threat:SetTexCoord(1, 0, 0, 1)
-        threat:SetSize(188, 67)
+        threat:SetSize(190, 67)
     elseif UsesAltThreat() then
         threat:SetTexture(BLIZZ_TEX .. "UI-HUD-UnitFrame-Player-PortraitOn-InCombat-Alt-Mirror.png")
         threat:SetTexCoord(0, 1, 0, 1)
@@ -817,10 +897,19 @@ local function PlaceThreat(threat)
     if art then
         threat:SetPoint("CENTER", 0.5, 2)
     elseif UsesAltThreat() then
-        threat:SetPoint("CENTER", 0, 1.5)
+        threat:SetPoint("CENTER", 0, 2)
     else
         threat:SetPoint("CENTER", 0.5, 1)
     end
+end
+
+function BBF.PlaceSymmetricThreat()
+    if not BBF.SymmetricPlayerOn() then return end
+    local threat = PlayerFrame.threatIndicator or PlayerFrame.PlayerFrameContainer.FrameFlash
+    if threat.bbfSymmetricChanging then return end
+    threat.bbfSymmetricChanging = true
+    PlaceThreat(threat)
+    threat.bbfSymmetricChanging = false
 end
 
 function BBF.SymmetricPlayerFrame()

@@ -101,12 +101,12 @@ local function GetRaceAtlas(race, unitSex)
     local sex = unitSex == 3 and "female" or "male"
     if BBF.isForever then
         local atlas = string.format("raceicon-sd-%s-%s", name, sex)
-        if C_Texture.GetAtlasInfo(atlas) then
+        if BBF.AtlasInfo(atlas) then
             return atlas
         end
     end
     local atlas = string.format("raceicon-%s-%s", name, sex)
-    if C_Texture.GetAtlasInfo(atlas) then
+    if BBF.AtlasInfo(atlas) then
         return atlas
     end
 end
@@ -186,8 +186,12 @@ function BBF.UpdateRacialIndicatorBorder(indicator)
         border.bbfStyle = style
         border:ClearAllPoints()
         if style == "default" then
-            border:SetAtlas("ui-frame-genericplayerchoice-portrait-border")
-            border:SetAllPoints(indicator)
+            border:SetAtlas(BBF.isMainline and "ui-frame-genericplayerchoice-portrait-border" or "Capacitance-General-PortraitRing")
+            if BBF.isMainline then
+                border:SetAllPoints(indicator)
+            else
+                border:SetPoint("CENTER", indicator, "CENTER", 0, -1)
+            end
             border:SetDrawLayer("OVERLAY", 1)
         else
             if style == "hd" then
@@ -203,6 +207,9 @@ function BBF.UpdateRacialIndicatorBorder(indicator)
     if style ~= "default" then
         local ringSize = indicator:GetWidth() * 1.55
         border:SetSize(ringSize, ringSize)
+    elseif not BBF.isMainline then
+        local ringSize = indicator:GetWidth() * 26 / 21
+        border:SetSize(ringSize, ringSize)
     end
     if style == "pvp" then
         local r, g, b, desaturate = BBF.GetPvpCircleColor()
@@ -211,14 +218,31 @@ function BBF.UpdateRacialIndicatorBorder(indicator)
         return
     end
     if style == "default" then
+        if not BBF.isMainline then
+            return 1, 1, 1, false, true
+        end
         return 1, 1, 0, false
     end
     return 1, 0.9, 0.19, BBF.ClassicHDBronze and BBF.ClassicHDBronze()
 end
 
-function BBF.ColorRoundIndicatorBorder(indicator, unit)
+local function GetBorderClassColor(unit)
+    local class = UnitClassBase(unit)
+    if issecretvalue(class) then
+        return C_ClassColor.GetClassColor(class)
+    end
+    return class and RAID_CLASS_COLORS[class]
+end
+
+function BBF.ColorRoundIndicatorBorder(indicator, unit, forceClassColor)
     local border = indicator.border
-    local borderR, borderG, borderB, borderBronze = BBF.UpdateRacialIndicatorBorder(indicator)
+    local borderR, borderG, borderB, borderBronze, saturated = BBF.UpdateRacialIndicatorBorder(indicator)
+    if forceClassColor then
+        local classColor = GetBorderClassColor(unit)
+        border:SetDesaturated(true)
+        border:SetVertexColor(classColor.r, classColor.g, classColor.b)
+        return
+    end
     if not borderR then return end
     local darkModeOn = BetterBlizzFramesDB.darkModeUi
     local vertexColor = darkModeOn and BetterBlizzFramesDB.darkModeColor or 1
@@ -229,8 +253,7 @@ function BBF.ColorRoundIndicatorBorder(indicator, unit)
     end
     border:SetDesaturated(true)
     if BetterBlizzFramesDB.classColorFrameTexture and UnitIsPlayer(unit) then
-        local class = UnitClassBase(unit)
-        local classColor = class and RAID_CLASS_COLORS[class]
+        local classColor = GetBorderClassColor(unit)
         if classColor then
             border:SetVertexColor(classColor.r, classColor.g, classColor.b)
             return
@@ -239,6 +262,7 @@ function BBF.ColorRoundIndicatorBorder(indicator, unit)
     if darkModeOn then
         border:SetVertexColor(vertexColor, vertexColor, vertexColor)
     else
+        border:SetDesaturated(not saturated)
         border:SetVertexColor(borderR, borderG, borderB)
     end
 end
@@ -276,5 +300,27 @@ function BBF.InitRacialIndicatorRaces()
         C_Timer.After(7, function()
             BBF.ShowPopup("BBF_RACIAL_INDICATOR_RACES")
         end)
+    end
+end
+
+local function MigrateIndicator(db, prefix, xShift, yShift)
+    local x, y, scale = db[prefix .. "XPos"], db[prefix .. "YPos"], db[prefix .. "Scale"]
+    if not (x or y or scale) then return end
+    x, y, scale = x or 0, y or 0, scale or 1
+    if db[prefix] and (x ~= 0 or y ~= 0 or scale ~= 1) then
+        x, y, scale = x + xShift, y + yShift, scale / 1.2
+    else
+        x, y, scale = 0, 0, 1
+    end
+    db[prefix .. "XPos"], db[prefix .. "YPos"], db[prefix .. "Scale"] = x, y, scale
+end
+
+function BBF.MigrateClassicIndicators(db)
+    if BBF.isMainline or db.classicIndicatorsMigrated then return end
+    MigrateIndicator(db, "racialIndicator", BBF.isTBC and 52 or 34, BBF.isTBC and -45 or -41)
+    MigrateIndicator(db, "classIndicator", 4, -4)
+    db.classicIndicatorsMigrated = true
+    if db == BetterBlizzFramesDB and db.racialIndicator then
+        BBF.racialIndicatorMoved = true
     end
 end

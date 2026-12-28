@@ -13,6 +13,17 @@ function BBF.UpdateClassicCastbarTexture(texture)
     end
 end
 
+function BBF.SetTradeSkillFill(bar)
+    local info = CastingBarTypeInfo[CastingBarType.ApplyingCrafting]
+    if bar.classicStyleCastBar then
+        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        bar:SetStatusBarColor(info.classicFillColor:GetRGB())
+    else
+        bar:SetStatusBarTexture(info.filling)
+        bar:SetStatusBarColor(1, 1, 1)
+    end
+end
+
 local CastingBarFrame = CastingBarFrame or PlayerCastingBarFrame
 
 local function adjustCastBarBorder(castBar, border, adjust, shield, player, party, playerCb)
@@ -269,6 +280,41 @@ function BBF.UpdatePetCastbar()
 end
 
 
+local function OnPlayInterruptAnims(bar)
+    bar.bbfInterruptRan = true
+end
+
+local function OnHandleInterruptOrSpellFailed(bar, _, event)
+    if bar.bbfInterruptRan then
+        bar.bbfInterruptRan = nil
+        if BetterBlizzFramesDB.hideInterruptedBy and event ~= "UNIT_SPELLCAST_FAILED" then
+            bar.Text:SetText(INTERRUPTED)
+        end
+    end
+end
+
+local function HookInterruptText(bar)
+    if not bar or bar.bbfInterruptHooked or not bar.PlayInterruptAnims or not BetterBlizzFramesDB.hideInterruptedBy then return end
+    hooksecurefunc(bar, "PlayInterruptAnims", OnPlayInterruptAnims)
+    hooksecurefunc(bar, "HandleInterruptOrSpellFailed", OnHandleInterruptOrSpellFailed)
+    bar.bbfInterruptHooked = true
+end
+
+function BBF.HideInterruptedBy()
+    if not BetterBlizzFramesDB.hideInterruptedBy then return end
+    for _, bar in ipairs({ CastingBarFrame, PetCastingBarFrame, TargetFrameSpellBar }) do
+        HookInterruptText(bar)
+    end
+    HookInterruptText(FocusFrameSpellBar)
+    for i = 1, 5 do
+        local boss = _G["Boss" .. i .. "TargetFrame"]
+        HookInterruptText(boss and boss.spellbar)
+    end
+    for _, bar in pairs(spellBars) do
+        HookInterruptText(bar)
+    end
+end
+
 function BBF.CreateCastbars()
     if not castBarsCreated and (BetterBlizzFramesDB.showPartyCastbar or BBF.castbarTestMode) then
         for i = 1, 5 do
@@ -314,6 +360,7 @@ function BBF.CreateCastbars()
             end)
 
             spellBars[i] = spellbar
+            HookInterruptText(spellbar)
         end
         BBF.StylePartyCastBarTimers()
         BBF.UpdateCastbars()
@@ -363,6 +410,7 @@ function BBF.CreateCastbars()
         petSpellBar:Hide()
 
         spellBars["pet"] = petSpellBar
+        HookInterruptText(petSpellBar)
         petCastbarCreated = true
         BBF.UpdatePetCastbar()
         BBF.DarkModeCastbars()
@@ -649,6 +697,7 @@ local function OnEvent(self, event, unit, _, spellID)
     end
 end
 recheckInterruptListener:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+
 recheckInterruptListener:SetScript("OnEvent", OnEvent)
 
 local function resetCastbarColor(castbar, channeling)
@@ -830,7 +879,7 @@ function BBF.CastbarRecolorWidgets()
                         self.kickColor = nil
                     end
 
-                    if name then--and not notInterruptible then
+                    if name and not notInterruptible then
                         if castBarRecolorInterrupt then
                             for _, interruptSpellID in ipairs(interruptSpellIDs) do
                                 local start, duration = GetSpellCooldown(interruptSpellID)
@@ -1111,13 +1160,17 @@ function BBF.ChangeCastbarSizes()
     if BetterBlizzFramesDB.changeUnitFrameFont then
         local fontName = BetterBlizzFramesDB.unitFrameFont
         local fontPath = BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, fontName)
-        local outline = BetterBlizzFramesDB.unitFrameFontOutline or "OUTLINE"
+        local outline = BBF.FontFlags(BetterBlizzFramesDB.unitFrameFontOutline or "OUTLINE")
+        local shadow = "unitFrameFontShadow"
         local _, size, _ = TargetFrameSpellBar.Text:GetFont()
+        BBF.SetFontShadow(TargetFrameSpellBar.Text, shadow)
         TargetFrameSpellBar.Text:SetFont(fontPath, size, outline)
         if FocusFrameSpellBar then
+            BBF.SetFontShadow(FocusFrameSpellBar.Text, shadow)
             FocusFrameSpellBar.Text:SetFont(fontPath, size, outline)
         end
         local _, size, _ = CastingBarFrame.Text:GetFont()
+        BBF.SetFontShadow(CastingBarFrame.Text, shadow)
         CastingBarFrame.Text:SetFont(fontPath, size, outline)
     end
 end
@@ -1189,26 +1242,13 @@ local CastStartEvents = {
 }
 
 local function GetCastbarTargetName(unit)
-    local name = UnitSpellTargetName(unit)
-    if not name then return end
-
-    local class = UnitIsPlayer(unit .. "target") and UnitSpellTargetClass(unit)
-    return name, class
+    return UnitSpellTargetName(unit), UnitSpellTargetClass(unit)
 end
 
 local function GetColoredTargetString(name, class)
     if not name then return end
-    if class then
-        local color = BBF.GetClassColor(class)
-        if color then
-            if color.WrapTextInColorCode then
-                return color:WrapTextInColorCode(name)
-            elseif color.colorStr then
-                return "|c" .. color.colorStr .. name .. "|r"
-            end
-        end
-    end
-    return name
+    local color = class and BBF.GetClassColor(class) or WHITE_FONT_COLOR
+    return color:WrapTextInColorCode(name)
 end
 
 local TARGET_TEXT_ANCHORS = {
@@ -1337,19 +1377,83 @@ function BBF.CastbarTargetText(castBar)
     end)
 end
 
+local CAST_ON_ME_GLOW = "Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\newplayertutorial-drag-slotgreen.png"
+
+local function PlaceCastOnMeGlow(castBar)
+    local icon = castBar.Icon
+    local pad = icon:GetWidth() * icon:GetScale() * 1.2
+    local glow = castBar.castOnMeIconGlow
+    glow:ClearAllPoints()
+    glow:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad, pad)
+    glow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad, -pad)
+end
+
+local function ApplyCastOnMeLook(castBar)
+    local db = BetterBlizzFramesDB
+    local color = db.castBarTargetHighlightUseColor and db.castBarTargetHighlightColor
+    local bar = castBar.castOnMeHighlight
+    if color then
+        bar:SetDesaturated(true)
+        bar:SetVertexColor(color[1], color[2], color[3], color[4])
+    else
+        bar:SetDesaturated(false)
+        bar:SetVertexColor(1, 1, 1, 1)
+    end
+
+    local glow = castBar.castOnMeIconGlow
+    if not db.castBarTargetHighlightGlowIcon then
+        if glow then glow:SetAlpha(0) end
+        return
+    end
+    if not glow then
+        glow = castBar:CreateTexture(nil, "OVERLAY", nil, 7)
+        glow:SetTexture(CAST_ON_ME_GLOW)
+        glow:SetDesaturated(true)
+        glow:SetAlpha(0)
+        castBar.castOnMeIconGlow = glow
+    end
+    if color then
+        glow:SetVertexColor(color[1], color[2], color[3], color[4])
+    else
+        glow:SetVertexColor(1, 0.55, 0.55, 1)
+    end
+    PlaceCastOnMeGlow(castBar)
+end
+
 function BBF.CastbarTargetHighlight(castBar)
     castBar.castOnMeHighlight = castBar:CreateTexture(nil, "OVERLAY", nil, 7)
     castBar.castOnMeHighlight:SetAtlas("ui-hud-nameplates-targetedbyenemy")
     castBar.castOnMeHighlight:SetPoint("TOPLEFT", -2.5, 2)
     castBar.castOnMeHighlight:SetPoint("BOTTOMRIGHT", 2.5, -2)
     castBar.castOnMeHighlight:SetAlpha(0)
+    ApplyCastOnMeLook(castBar)
 
     castBar:HookScript("OnEvent", function(self)
-        self.castOnMeHighlight:SetAlpha(PlayerIsSpellTarget(self.unit) and 1 or 0)
+        local isMe = PlayerIsSpellTarget(self.unit)
+        local alpha = isMe and 1 or 0
+        self.castOnMeHighlight:SetAlpha(alpha)
+        local glow = self.castOnMeIconGlow
+        if glow and BetterBlizzFramesDB.castBarTargetHighlightGlowIcon then
+            if self.Icon:IsShown() and self.Icon:GetAlpha() > 0 then
+                PlaceCastOnMeGlow(self)
+                glow:SetAlpha(alpha)
+            else
+                glow:SetAlpha(0)
+            end
+        end
     end)
 end
 
+function BBF.UpdateCastOnMeHighlight()
+    for _, castBar in ipairs({ TargetFrameSpellBar, FocusFrameSpellBar }) do
+        if castBar.castOnMeHighlight then
+            ApplyCastOnMeLook(castBar)
+        end
+    end
+end
+
 function BBF.HookCastbars()
+    BBF.HideInterruptedBy()
     if BetterBlizzFramesDB.castBarTargetText then
         BBF.CastbarTargetText(TargetFrameSpellBar)
         if FocusFrameSpellBar then

@@ -68,6 +68,20 @@ local function GetInterruptSpell()
     return nil
 end
 
+local function UpdateBorder(frame)
+    if BetterBlizzFramesDB.interruptIconBorder and not frame.border then
+        frame.border = frame:CreateTexture(nil, "OVERLAY")
+        frame.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
+        frame.border:SetSize(45, 45)
+        frame.border:SetPoint("CENTER", frame, "CENTER", 2, -2)
+        frame.border:SetDrawLayer("OVERLAY", 7)
+        frame.border:SetVertexColor(0, 1, 0)
+    end
+    if frame.border then
+        frame.border:SetShown(BetterBlizzFramesDB.interruptIconBorder)
+    end
+end
+
 -- Function to create an interrupt icon frame
 local function CreateInterruptIconFrame(parentFrame)
     local frame = CreateFrame("Frame", nil, parentFrame)
@@ -81,16 +95,11 @@ local function CreateInterruptIconFrame(parentFrame)
     frame.cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
     frame.cooldown:SetMinimumCountdownDuration(0)
     frame.cooldown:SetAllPoints()
+    BBF.StyleInterruptIconTimer(frame.cooldown)
 
     frame:SetAlpha(0)
 
-    if BetterBlizzFramesDB.interruptIconBorder then
-        frame.border = frame:CreateTexture(nil, "OVERLAY")
-        frame.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
-        frame.border:SetSize(45, 45)
-        frame.border:SetPoint("CENTER", frame, "CENTER", 2, -2)
-        frame.border:SetDrawLayer("OVERLAY", 7)
-    end
+    UpdateBorder(frame)
 
     return frame
 end
@@ -180,7 +189,29 @@ local function OnEvent(self, event, unit)
     elseif event == "SPELL_UPDATE_COOLDOWN" then
         UpdateInterruptIcon(TargetFrameSpellBar.interruptIconFrame)
         UpdateInterruptIcon(FocusFrameSpellBar.interruptIconFrame)
+    else
+        UpdateInterruptIcon(self)
     end
+end
+
+local petCheckPending
+
+local function RecheckKick()
+    petCheckPending = nil
+    GetInterruptSpell()
+    UpdateInterruptIcon(TargetFrameSpellBar.interruptIconFrame)
+    UpdateInterruptIcon(FocusFrameSpellBar.interruptIconFrame)
+end
+
+if UnitClassBase("player") == "WARLOCK" then
+    local petEvents = CreateFrame("Frame")
+    petEvents:RegisterUnitEvent("UNIT_PET", "player")
+    petEvents:RegisterEvent("PET_BAR_UPDATE")
+    petEvents:SetScript("OnEvent", function()
+        if petCheckPending then return end
+        petCheckPending = true
+        C_Timer.After(0.1, RecheckKick)
+    end)
 end
 
 -- Function to initialize the interrupt icon frames
@@ -209,6 +240,9 @@ function BBF.ToggleCastbarInterruptIcon()
         TargetFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_START", "target")
         TargetFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "target")
         TargetFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_AURA", "target")
+        TargetFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTIBLE", "target")
+        TargetFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "target")
+        TargetFrameSpellBar.interruptIconFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
         TargetFrameSpellBar.interruptIconFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
         TargetFrameSpellBar.interruptIconFrame:SetScript("OnEvent", OnEvent)
     end
@@ -219,80 +253,39 @@ function BBF.ToggleCastbarInterruptIcon()
         FocusFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_START", "focus")
         FocusFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "focus")
         FocusFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_AURA", "focus")
+        FocusFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTIBLE", "focus")
+        FocusFrameSpellBar.interruptIconFrame:RegisterUnitEvent("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "focus")
+        FocusFrameSpellBar.interruptIconFrame:RegisterEvent("PLAYER_FOCUS_CHANGED")
         FocusFrameSpellBar.interruptIconFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
         FocusFrameSpellBar.interruptIconFrame:SetScript("OnEvent", OnEvent)
     end
 end
 
--- Function to update settings
-local function UpdateSettings()
-    if not BetterBlizzFramesDB.castBarInterruptIconEnabled then
-        if TargetFrameSpellBar.interruptIconFrame then
-            TargetFrameSpellBar.interruptIconFrame:Hide()
-        end
-        if FocusFrameSpellBar.interruptIconFrame then
-            FocusFrameSpellBar.interruptIconFrame:Hide()
-        end
+local function UpdateFrameSettings(castBar, enabled)
+    local frame = castBar.interruptIconFrame
+    if not frame then return end
+    if not enabled then
+        frame:Hide()
         return
     end
-
-    if BetterBlizzFramesDB.castBarInterruptIconTarget and TargetFrameSpellBar.interruptIconFrame then
-        local frame = TargetFrameSpellBar.interruptIconFrame
-        frame:ClearAllPoints()
-        frame:SetPoint("CENTER", TargetFrameSpellBar, BetterBlizzFramesDB.castBarInterruptIconAnchor, BetterBlizzFramesDB.castBarInterruptIconXPos+45, BetterBlizzFramesDB.castBarInterruptIconYPos)
-        frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
-        frame:Show()
-
-        if BetterBlizzFramesDB.interruptIconBorder then
-            if not frame.border then
-                frame.border = frame:CreateTexture(nil, "OVERLAY")
-                frame.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
-                frame.border:SetSize(45, 45)
-                frame.border:SetPoint("CENTER", frame, "CENTER", 2, -2)
-                frame.border:SetDrawLayer("OVERLAY", 7)
-            end
-            frame.border:SetAlpha(1)
-        elseif frame.border then
-            frame.border:SetAlpha(0)
-        end
-    else
-        if TargetFrameSpellBar.interruptIconFrame then
-            TargetFrameSpellBar.interruptIconFrame:Hide()
-        end
-    end
-    if BetterBlizzFramesDB.castBarInterruptIconFocus and FocusFrameSpellBar.interruptIconFrame then
-        local frame = FocusFrameSpellBar.interruptIconFrame
-        frame:ClearAllPoints()
-        frame:SetPoint("CENTER", FocusFrameSpellBar, BetterBlizzFramesDB.castBarInterruptIconAnchor, BetterBlizzFramesDB.castBarInterruptIconXPos+45, BetterBlizzFramesDB.castBarInterruptIconYPos)
-        frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
-        frame:Show()
-
-        if BetterBlizzFramesDB.interruptIconBorder then
-            if not frame.border then
-                frame.border = frame:CreateTexture(nil, "OVERLAY")
-                frame.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
-                frame.border:SetSize(45, 45)
-                frame.border:SetPoint("CENTER", frame, "CENTER", 2, -2)
-                frame.border:SetDrawLayer("OVERLAY", 7)
-            end
-            frame.border:SetAlpha(1)
-        elseif frame.border then
-            frame.border:SetAlpha(0)
-        end
-    else
-        if FocusFrameSpellBar.interruptIconFrame then
-            FocusFrameSpellBar.interruptIconFrame:Hide()
-        end
-    end
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", castBar, BetterBlizzFramesDB.castBarInterruptIconAnchor, BetterBlizzFramesDB.castBarInterruptIconXPos+45, BetterBlizzFramesDB.castBarInterruptIconYPos)
+    frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
+    UpdateBorder(frame)
+    BBF.StyleInterruptIconTimer(frame.cooldown)
+    frame:Show()
+    UpdateInterruptIcon(frame)
 end
 
 -- Function to call when user changes settings
 function BBF.UpdateInterruptIconSettings()
-    UpdateSettings()
-    if BetterBlizzFramesDB.castBarInterruptIconTarget and TargetFrameSpellBar.interruptIconFrame then
-        UpdateInterruptIcon(TargetFrameSpellBar.interruptIconFrame)
+    local db = BetterBlizzFramesDB
+    local target = db.castBarInterruptIconEnabled and db.castBarInterruptIconTarget
+    local focus = db.castBarInterruptIconEnabled and db.castBarInterruptIconFocus
+    if (target and not TargetFrameSpellBar.interruptIconFrame) or (focus and not FocusFrameSpellBar.interruptIconFrame) then
+        BBF.ToggleCastbarInterruptIcon()
     end
-    if BetterBlizzFramesDB.castBarInterruptIconFocus and FocusFrameSpellBar.interruptIconFrame then
-        UpdateInterruptIcon(FocusFrameSpellBar.interruptIconFrame)
-    end
+    UpdateFrameSettings(TargetFrameSpellBar, target)
+    UpdateFrameSettings(FocusFrameSpellBar, focus)
+    BBF.RefreshInterruptIconRange()
 end

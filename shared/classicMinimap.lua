@@ -4,11 +4,15 @@ local SKIN_BASE_WIDTH = 140
 local MINIMAP_NUDGE = 12
 local TITLE_NUDGE = 22
 local TITLE_OFFSET = 64
+local TITLE_UNDER_OFFSET = 90
+local COMPASS_MASK_SIZE = 172
 local CLOCK_DROP = 3
 local DEFAULT_Y_POS = 12
+local CONTAINER_SHIFT = BBF.isForever and 0 or -13.5
 
 local skin
 local title
+local headerUnderneath
 
 local TRACKING_SPOT = { x = -75, y = 16 }
 local DIEL_SPOT = { x = -50, y = 58 }
@@ -122,7 +126,7 @@ function BBF.UpdateClassicMinimapLayout()
     if base and type(base[5]) == "number" then
         Minimap.changing = true
         Minimap:ClearAllPoints()
-        Minimap:SetPoint(base[1], base[2], base[3], base[4] + xPos / mapScale, base[5] + (MINIMAP_NUDGE + yPos + halfHeight) / mapScale - halfHeight)
+        Minimap:SetPoint(base[1], base[2], base[3], base[4] + xPos / mapScale, base[5] + (MINIMAP_NUDGE + CONTAINER_SHIFT + yPos + halfHeight) / mapScale - halfHeight)
         Minimap.changing = false
     end
 
@@ -130,7 +134,12 @@ function BBF.UpdateClassicMinimapLayout()
     local titleFrameScale = skinScale * titleScale
     title:SetScale(titleFrameScale)
     title:ClearAllPoints()
-    title:SetPoint("BOTTOM", MinimapCluster.MinimapContainer, "CENTER", 0, (TITLE_NUDGE + TITLE_OFFSET * skinScale) / titleFrameScale)
+    if headerUnderneath then
+        local circleY = MINIMAP_NUDGE + CONTAINER_SHIFT + halfHeight * (1 - mapScale)
+        title:SetPoint("TOP", MinimapCluster.MinimapContainer, "CENTER", 0, (circleY - (TITLE_UNDER_OFFSET * skinScale + CLOCK_DROP) * mapScale) / titleFrameScale)
+    else
+        title:SetPoint("BOTTOM", MinimapCluster.MinimapContainer, "CENTER", 0, (TITLE_NUDGE + CONTAINER_SHIFT + TITLE_OFFSET * skinScale) / titleFrameScale)
+    end
 
     local coords = MinimapCluster.MinimapContainer.PlayerCoords
     if coords and not TimeManagerClockTicker then
@@ -160,24 +169,41 @@ function BBF.ClassicMinimap()
     border:SetTexCoord(0.25, 1, 0.125, 0.875)
 
     local northTag = AddTexture(skin, "OVERLAY", 0, ART .. "CompassNorthTag", 16, 16, "CENTER", skin, "CENTER", 0, 67)
-    MinimapCompassTexture:SetParent(skin)
+    local compass = CreateFrame("Frame", nil, skin)
+    compass:SetAllPoints(skin)
+    compass:SetFrameLevel(skin:GetFrameLevel())
+    local compassMask = compass:CreateMaskTexture()
+    compassMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    compassMask:SetSize(COMPASS_MASK_SIZE, COMPASS_MASK_SIZE)
+    compassMask:SetPoint("CENTER", skin, "CENTER", -2, 0)
+    MinimapCompassTexture:SetParent(compass)
     MinimapCompassTexture:ClearAllPoints()
     MinimapCompassTexture:SetPoint("CENTER", skin, "CENTER", -2, 0)
+    MinimapCompassTextureUnderlay:SetParent(BBF.hiddenFrame)
     local function UpdateCompass()
         if skin.changing then return end
         skin.changing = true
         local rotated = GetCVarBool("rotateMinimap")
+        local locked = MinimapCompassTexture:HasAnyForbiddenAspects(Enum.ForbiddenAspect.SetTexture)
         northTag:SetShown(not rotated)
-        MinimapCompassTexture:SetTexture(ART .. "CompassRing")
-        MinimapCompassTexture:SetTexCoord(0, 1, 0, 1)
-        MinimapCompassTexture:SetSize(365 * 0.7, 365 * 0.7)
-        MinimapCompassTexture:SetShown(rotated)
-        MinimapCompassTextureUnderlay:SetAlpha(0)
+        if not locked then
+            if not compass.masked then
+                compass.masked = true
+                MinimapCompassTexture:AddMaskTexture(compassMask)
+            end
+            MinimapCompassTexture:SetTexture(ART .. "CompassRing")
+            MinimapCompassTexture:SetTexCoord(0, 1, 0, 1)
+            MinimapCompassTexture:SetSize(365 * 0.7, 365 * 0.7)
+        end
+        compass:SetShown(rotated and not locked and not IsInInstance())
         skin.changing = false
     end
     hooksecurefunc(MinimapCompassTexture, "SetAtlas", UpdateCompass)
     hooksecurefunc(MinimapCompassTexture, "SetSize", UpdateCompass)
     CVarCallbackRegistry:RegisterCallback("rotateMinimap", UpdateCompass, skin)
+    skin:RegisterEvent("PLAYER_ENTERING_WORLD")
+    skin:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+    skin:SetScript("OnEvent", UpdateCompass)
     UpdateCompass()
 
     title = CreateFrame("Frame", nil, MinimapCluster.MinimapContainer)
@@ -191,6 +217,7 @@ function BBF.ClassicMinimap()
     local function HideButtonArt(button)
         if button.StateTexture then button.StateTexture:SetParent(BBF.hiddenFrame) end
         if button.AddTexture then button.AddTexture:SetParent(BBF.hiddenFrame) end
+        if button.BorderTop then button.BorderTop:SetParent(BBF.hiddenFrame) end
     end
 
     local zoneButton = MinimapCluster.ZoneTextButton
@@ -203,9 +230,13 @@ function BBF.ClassicMinimap()
             zoneButton:SetFrameLevel(skin:GetFrameLevel() + 3)
         end)
     end
-    zoneButton:ClearAllPoints()
     zoneButton:SetSize(156, 12)
-    zoneButton:SetPoint("LEFT", header, "LEFT", 10, 0)
+    KeepPoint(zoneButton, "CENTER", header, "CENTER", 0, 0)
+    headerUnderneath = MinimapCluster:GetSettingValueBool(Enum.EditModeMinimapSetting.HeaderUnderneath)
+    hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", function(_, underneath)
+        headerUnderneath = underneath
+        BBF.UpdateClassicMinimapLayout()
+    end)
     MinimapZoneText:ClearAllPoints()
     MinimapZoneText:SetSize(140, 12)
     MinimapZoneText:SetPoint("CENTER", zoneButton, "CENTER", 0, 1)
@@ -276,7 +307,7 @@ function BBF.ClassicMinimap()
         { mail, mail:CreateTexture(nil, "ARTWORK"), "Interface\\Icons\\INV_Letter_15", "TOPRIGHT", 94, 33 },
     }
     if craftingOrder and MiniMapCraftingOrderIcon then
-        table.insert(indicatorList, { craftingOrder, MiniMapCraftingOrderIcon, "Interface\\Icons\\INV_Hammer_12", "CENTER", -67, -39 })
+        table.insert(indicatorList, { craftingOrder, MiniMapCraftingOrderIcon, "Interface\\Icons\\INV_Hammer_12", "CENTER", -76, -16 })
     end
     for _, indicator in ipairs(indicatorList) do
         local frame, icon = indicator[1], indicator[2]
@@ -285,23 +316,21 @@ function BBF.ClassicMinimap()
         frame:SetSize(33, 33)
         frame:SetPoint(indicator[4], skin, "CENTER", indicator[5], indicator[6])
         icon:SetTexture(indicator[3])
-        icon:SetTexCoord(0, 1, 0, 1)
+        icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
         icon:ClearAllPoints()
         icon:SetSize(18, 18)
         icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -6)
         AddTexture(frame, "OVERLAY", 0, TRACKING_BORDER, 52, 52, "TOPLEFT")
+        local mask = frame:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+        local background = frame:CreateTexture(nil, "BACKGROUND")
+        background:SetTexture(ART .. "UI-Minimap-Background")
+        background:SetSize(25, 25)
+        background:SetPoint("CENTER", icon, "CENTER")
+        background:SetVertexColor(1, 1, 1, 0.6)
     end
-    local mailIcon = indicatorList[1][2]
-    mailIcon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-    local mailMask = mail:CreateMaskTexture()
-    mailMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mailMask:SetAllPoints(mailIcon)
-    mailIcon:AddMaskTexture(mailMask)
-    local mailBackground = mail:CreateTexture(nil, "BACKGROUND")
-    mailBackground:SetTexture(ART .. "UI-Minimap-Background")
-    mailBackground:SetSize(25, 25)
-    mailBackground:SetPoint("CENTER", mailIcon, "CENTER")
-    mailBackground:SetVertexColor(1, 1, 1, 0.6)
     PlaceMail()
     MakeRimDraggable(mail, "classicMinimapMailAngle", PlaceMail)
     MiniMapMailIcon:SetAlpha(0)
@@ -315,8 +344,12 @@ function BBF.ClassicMinimap()
         difficulty:SetFrameLevel(skin:GetFrameLevel() + 10)
         local function PlaceDifficulty()
             difficulty:ClearAllPoints()
-            difficulty:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, 5)
-            difficulty:SetFlipped(false)
+            if headerUnderneath then
+                difficulty:SetPoint("BOTTOMLEFT", header, "TOPLEFT", 10, -5)
+            else
+                difficulty:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, 5)
+            end
+            difficulty:SetFlipped(headerUnderneath)
         end
         hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", PlaceDifficulty)
         PlaceDifficulty()
@@ -443,9 +476,13 @@ function BBF.ClassicMinimap()
     calendar:Show()
     BBF.UpdateMinimapCalendar()
 
-    for _, frame in pairs({ MinimapCluster.BorderTop, AddonCompartmentFrame, ExpansionLandingPageMinimapButton }) do
+    for _, frame in pairs({ MinimapCluster.BorderTop, AddonCompartmentFrame, BBF.isForever and ExpansionLandingPageMinimapButton or nil }) do
         frame:Hide()
         frame:HookScript("OnShow", frame.Hide)
+    end
+    if not BBF.isForever then
+        ExpansionLandingPageMinimapButton:SetFrameLevel(skin:GetFrameLevel() + 3)
+        ExpansionLandingPageMinimapButton:SetFixedFrameLevel(true)
     end
 
     EventUtil.ContinueOnAddOnLoaded("Blizzard_TimeManager", function()
@@ -464,6 +501,8 @@ function BBF.ClassicMinimap()
         background:SetAllPoints(clock)
         table.insert(BBF.classicMinimapTextures, background)
 
-        BBF.UpdateBronzeTint()
+        if BBF.isForever then
+            BBF.UpdateBronzeTint()
+        end
     end)
 end

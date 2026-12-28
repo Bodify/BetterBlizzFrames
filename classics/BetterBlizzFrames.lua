@@ -123,6 +123,9 @@ local defaultSettings = {
     queueTimerWarningTime = 6,
     --enableLoCFrame = true,
     raiseTargetCastbarStrata = true,
+    castBarTargetHighlightGlowIcon = false,
+    castBarTargetHighlightUseColor = false,
+    castBarTargetHighlightColor = {0, 1, 0, 1},
     playerEliteFrameMode = 1,
 
     --Target castbar
@@ -149,6 +152,8 @@ local defaultSettings = {
     colorTooltipsNpc = true,
     colorTooltipsLevel = true,
     colorTooltipsFaction = true,
+    colorTooltipsGuild = true,
+    colorTooltipsGuildColor = { 0.25, 1, 0.25 },
     colorTooltipsHideFaction = false,
     colorTooltipsFactionIcon = true,
     colorTooltipsHideHealthbar = true,
@@ -192,6 +197,13 @@ local defaultSettings = {
     questIndicatorScale = 1,
     questIndicatorXPos = 0,
     questIndicatorYPos = 0,
+    classIndicator = false,
+    targetClassIndicator = true,
+    focusClassIndicator = true,
+    classIndicatorXPos = 0,
+    classIndicatorYPos = 0,
+    classIndicatorScale = 1,
+    classIndicatorClassColorBorder = false,
     racialIndicator = false,
     targetRacialIndicator = true,
     focusRacialIndicator = true,
@@ -315,7 +327,6 @@ local defaultSettings = {
     targetdeBuffFilterBlacklist = true,
     targetBuffFilterBlacklist = true,
     auraTypeGap = 4,
-    maxPlayerAurasPerRow = 10,
     playerAuraBuffScale = 1,
     playerAuraSpacingX = 3,
     playerAuraSpacingY = 0,
@@ -427,6 +438,8 @@ local defaultSettings = {
     actionBarFontColorRGB = {1,1,1,1},
     actionBarRangeColor = false,
     snowfallKeypress = false,
+    shortenKeybinds = false,
+    fastLoot = false,
     questXpBarColor = {0.847, 0.51, 0.125, 1},
     healPredictionColor = {0, 1, 0, 1},
     healPredictionColorUnitFrames = true,
@@ -443,7 +456,24 @@ local defaultSettings = {
     interruptIconRangeUseOverlay = false,
     interruptIconRangeDesaturate = false,
     interruptIconRangeBorder = false,
+    interruptIconCDText = false,
+    interruptIconCDTextMilliseconds = true,
+    interruptIconCDTextLowColor = {1, 0.1, 0.1, 1},
+    interruptIconCDTextBaseColor = {1, 1, 0.1, 1},
+    interruptIconCDTextHighColor = {1, 1, 1, 1},
+    interruptIconCDTextLowThreshold = 6,
+    interruptIconCDTextHighThreshold = 30,
+    interruptIconCDTextSize = 1,
+    interruptIconCDTextFontEnabled = false,
+    interruptIconCDTextFontOutline = "OUTLINE",
+    interruptIconCDTextFontShadow = false,
     changeActionBarCDFont = false,
+    unitFrameFontShadow = true,
+    unitFrameValueFontShadow = false,
+    partyFrameFontShadow = true,
+    actionBarFontShadow = false,
+    actionBarCDFontShadow = true,
+    useSlugFonts = false,
     actionBarCDTextColor = false,
     actionBarCDTextBaseColor = {1, 1, 0.1, 1},
     actionBarCDTextLowColor = {1, 0.1, 0.1, 1},
@@ -630,8 +660,8 @@ function BBF.checkCombatAndWarn()
     return false -- Player is not in combat
 end
 
-function BBF.GetOppositeAnchor(anchor)
-    local opposites = {
+do
+    local OPPOSITE_ANCHORS = {
         LEFT = "RIGHT",
         RIGHT = "LEFT",
         TOP = "BOTTOM",
@@ -641,7 +671,10 @@ function BBF.GetOppositeAnchor(anchor)
         BOTTOMLEFT = "TOPRIGHT",
         BOTTOMRIGHT = "TOPLEFT",
     }
-    return opposites[anchor] or "CENTER"
+
+    function BBF.GetOppositeAnchor(anchor)
+        return OPPOSITE_ANCHORS[anchor] or "CENTER"
+    end
 end
 
 --------------------------------------
@@ -1858,34 +1891,6 @@ function BBF.AlwaysShowLegacyComboPoints()
     BBF.AlwaysShowLegacyComboPoints = true
 end
 
-function BBF.ApplyLegacyBlueCombos(isEnabled)
-    if not ComboFrame or not ComboFrame.ComboPoints then return end
-
-    local frame = ComboFrame
-    local comboIndex = 1--frame.startComboPointIndex or 2
-    local maxPoints = UnitPowerMax("player", Enum.PowerType.Chi)
-
-    for i = 1, maxPoints do
-        local point = frame.ComboPoints[comboIndex]
-        if point then
-            if isEnabled then
-                point.Highlight:SetAtlas("AncientMana")
-                point.Highlight:SetTexCoord(0, 1, 0, 1)
-                point.Highlight:SetSize(14, 14)
-                point.Highlight:SetPoint("TOPLEFT", point, "TOPLEFT", -1, 1.5)
-                point.charged = true
-            else
-                point.Highlight:SetTexture(130973)
-                point.Highlight:SetTexCoord(0.375, 0.5625, 0, 1)
-                point.Highlight:SetSize(8, 16)
-                point.Highlight:SetPoint("TOPLEFT", point, "TOPLEFT", 2, 0)
-                point.charged = false
-            end
-        end
-        comboIndex = comboIndex + 1
-    end
-end
-
 local function GetRogueAnticipationStacks()
     local aura = C_UnitAuras.GetPlayerAuraBySpellID(114015)
     return aura and aura.applications or 0
@@ -2980,7 +2985,7 @@ local function executeCustomCode()
         local function textureFallback(path)
             local lower = path:lower()
             if not lower:find("^interface[\\/]+addons[\\/]") then return end
-            local fallback = lower:find("mask") and "Interface\\Common\\CommonIconMask"
+            local fallback = lower:find("mask") and "Interface\\Common\\common-iconmask"
                 or lower:find("edge") and "Interface\\AddOns\\BetterBlizzFrames\\media\\classicTextures\\MoTextures\\LoCEdge.png"
             if not fallback then return end
             if not BBF.testTexture then
@@ -3280,6 +3285,8 @@ SlashCmdList["BBF"] = function(msg)
     elseif command == "dump" then
         local exportVersion = BetterBlizzFramesDB.exportVersion or L["Chat_No_Export_Version"]
         BBF.Print("\n\n"..exportVersion)
+    elseif command == "discord" then
+        BBF.ShowPopup("BBF_DISCORD")
     elseif command == "profiles" then
         BBF.CreateIntroMessageWindow()
     else
@@ -3388,6 +3395,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 BetterBlizzFramesDB.fontSizeNumFix = true
             end
             BBF.InitRacialIndicatorRaces()
+            BBF.MigrateClassicIndicators(BetterBlizzFramesDB)
             TurnTestModesOff()
             BBF.FixLegacyComboPointsLocation()
             BBF.AlwaysShowLegacyComboPoints()
@@ -3396,6 +3404,8 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.ZoomDefaultActionbarIcons()
             BBF.ActionBarRangeColor()
             BBF.SnowfallKeypress()
+            BBF.ShortenKeybinds()
+            BBF.FastLoot()
             BBF.ActionBarCooldownFont()
             BBF.ActionBarCooldownTextColor()
             --TurnOnEnabledFeaturesOnLogin()
@@ -3461,6 +3471,15 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 end
             end
 
+            if not BetterBlizzFramesDB.updatePopup226 then
+                BetterBlizzFramesDB.updatePopup226 = true
+                if BetterBlizzFramesDB.hasSaved and not (BetterBlizzFramesDB.skipUpdateMsg or BBF.skippedUpdateMsg) and BBF.Update226Text() then
+                    C_Timer.After(7, function()
+                        BBF.ShowPopup("BBF_UPDATE_226")
+                    end)
+                end
+            end
+    
             if BetterBlizzFramesDB.skipUpdateMsg then
                 BetterBlizzFramesDB.skipUpdateMsg = nil
                 BBF.skippedUpdateMsg = true

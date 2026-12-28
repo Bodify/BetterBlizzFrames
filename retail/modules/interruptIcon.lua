@@ -71,11 +71,17 @@ local function UpdateInterruptIcon(frame)
     local notInterruptible
 
     if castBar.unit then
-        if castBar.casting then
-            notInterruptible = select(8, UnitCastingInfo(castBar.unit))
-        elseif castBar.channeling then
+        if castBar.channeling or castBar.reverseChanneling then
             notInterruptible = select(7, UnitChannelInfo(castBar.unit))
+        elseif castBar.casting then
+            notInterruptible = select(8, UnitCastingInfo(castBar.unit))
         end
+    end
+
+    if notInterruptible ~= nil then
+        frame.lastNotInterruptible = notInterruptible
+    else
+        notInterruptible = frame.lastNotInterruptible
     end
 
     local alpha = 1
@@ -131,17 +137,19 @@ end
 BBF.interruptTrackingIcon = CreateFrame("Frame")
 BBF.interruptTrackingIcon.cooldown = CreateFrame("Cooldown", nil, BBF.interruptTrackingIcon, "CooldownFrameTemplate")
 BBF.interruptTrackingIcon.cooldown:SetMinimumCountdownDuration(0)
-BBF.interruptTrackingIcon.cooldown:HookScript("OnCooldownDone", function()
+function BBF.KickBackUp()
     kickOnCooldown = false
     BBF.interruptReady = true
-    UpdateIconsAndColor()
-end)
+    C_Timer.After(0.1, UpdateIconsAndColor)
+end
+
+BBF.interruptTrackingIcon.cooldown:HookScript("OnCooldownDone", BBF.KickBackUp)
 
 local function UpdateInterruptTracking()
     if not playerKick then
         playerKick = GetInterruptSpell()
     end
-    if playerKick and not UnitIsDeadOrGhost("player") then
+    if playerKick then
         local isActive = C_Spell.GetSpellCooldown(playerKick).isActive
         if kickOnCooldown and not issecretvalue(isActive) and not isActive then
             kickOnCooldown = false
@@ -153,23 +161,29 @@ local function UpdateInterruptTracking()
     end
 end
 
+local petCheckPending
+
+local function RecheckKick()
+    petCheckPending = nil
+    playerKick = GetInterruptSpell()
+    UpdateInterruptTracking()
+    UpdateIconsAndColor()
+end
+
 local function OnPetEvent(self, event, unit, _, spellID)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if not petSummonSpells[spellID] then return end
     end
-    C_Timer.After(0.1, function()
-        playerKick = GetInterruptSpell()
-        UpdateInterruptTracking()
-        UpdateIconsAndColor()
-    end)
+    if petCheckPending then return end
+    petCheckPending = true
+    C_Timer.After(0.1, RecheckKick)
 end
 
 local cooldownFrame = CreateFrame("Frame")
 cooldownFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 cooldownFrame:RegisterEvent("SPELL_UPDATE_USABLE")
 cooldownFrame:SetScript("OnEvent", function(self, event, spellID, baseSpellID)
-    if event == "SPELL_UPDATE_COOLDOWN" then
-        if not playerKick or (spellID ~= playerKick and baseSpellID ~= playerKick) then return end
+    if event == "SPELL_UPDATE_COOLDOWN" and playerKick and (spellID == playerKick or baseSpellID == playerKick) then
         local info = C_Spell.GetSpellCooldown(playerKick)
         if not issecretvalue(info.isActive) and not issecretvalue(info.isOnGCD) and info.isActive and not info.isOnGCD then
             kickOnCooldown = true
@@ -188,6 +202,8 @@ end)
 local interruptSpellUpdate = CreateFrame("Frame")
 if UnitClassBase("player") == "WARLOCK" then
     interruptSpellUpdate:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    interruptSpellUpdate:RegisterUnitEvent("UNIT_PET", "player")
+    interruptSpellUpdate:RegisterEvent("PET_BAR_UPDATE")
 end
 interruptSpellUpdate:RegisterEvent("TRAIT_CONFIG_UPDATED")
 interruptSpellUpdate:RegisterEvent("PLAYER_TALENT_UPDATE")
@@ -197,6 +213,20 @@ local function IsAnyFeatureEnabled()
     return BetterBlizzFramesDB.castBarInterruptIconEnabled and
            (BetterBlizzFramesDB.castBarInterruptIconTarget or
             BetterBlizzFramesDB.castBarInterruptIconFocus)
+end
+
+local function UpdateBorder(frame)
+    if BetterBlizzFramesDB.interruptIconBorder and not frame.border then
+        frame.border = frame:CreateTexture(nil, "OVERLAY")
+        frame.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
+        frame.border:SetSize(48, 48)
+        frame.border:SetPoint("CENTER", frame, "CENTER", 2, -2)
+        frame.border:SetDrawLayer("OVERLAY", 7)
+        frame.border:SetVertexColor(0, 1, 0)
+    end
+    if frame.border then
+        frame.border:SetShown(BetterBlizzFramesDB.interruptIconBorder)
+    end
 end
 
 local function CreateInterruptIconFrame(parentFrame)
@@ -211,18 +241,12 @@ local function CreateInterruptIconFrame(parentFrame)
     button.icon:SetAllPoints()
     button.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
 
-    if BetterBlizzFramesDB.interruptIconBorder then
-        button.border = button:CreateTexture(nil, "OVERLAY")
-        button.border:SetTexture("Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-ActionBar-IconFrame-AddRow-Light.png")
-        button.border:SetSize(48, 48)
-        button.border:SetPoint("CENTER", button, "CENTER", 2, -2)
-        button.border:SetDrawLayer("OVERLAY", 7)
-        button.border:SetVertexColor(0, 1, 0)
-    end
+    UpdateBorder(button)
 
     button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
     button.cooldown:SetMinimumCountdownDuration(0)
     button.cooldown:SetAllPoints()
+    BBF.StyleInterruptIconTimer(button.cooldown)
     button.cooldown:HookScript("OnCooldownDone", function()
         if button.border then
             button.border:SetVertexColor(0, 1, 0)
@@ -242,12 +266,18 @@ local updateEvents = {
     ["UNIT_SPELLCAST_INTERRUPTED"] = true,
     ["UNIT_SPELLCAST_INTERRUPTIBLE"] = true,
     ["UNIT_SPELLCAST_NOT_INTERRUPTIBLE"] = true,
+    ["PLAYER_TARGET_CHANGED"] = true,
+    ["PLAYER_FOCUS_CHANGED"] = true,
 }
 
 local function OnCastBarEvent(castBar, event)
     if not updateEvents[event] then return end
-    if castBar.interruptIconFrame then
-        UpdateInterruptIcon(castBar.interruptIconFrame)
+    local frame = castBar.interruptIconFrame
+    if frame then
+        if event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
+            frame.lastNotInterruptible = nil
+        end
+        UpdateInterruptIcon(frame)
     end
 end
 
@@ -282,57 +312,31 @@ function BBF.ToggleCastbarInterruptIcon()
     end
 end
 
-local function UpdateSettings()
-    if not IsAnyFeatureEnabled() then
-        if TargetFrameSpellBar.interruptIconFrame then
-            TargetFrameSpellBar.interruptIconFrame:Hide()
-        end
-        if FocusFrameSpellBar.interruptIconFrame then
-            FocusFrameSpellBar.interruptIconFrame:Hide()
-        end
-        return
-    end
-
-    if TargetFrameSpellBar.interruptIconFrame then
-        local frame = TargetFrameSpellBar.interruptIconFrame
-        frame:ClearAllPoints()
-        frame:SetPoint("CENTER", TargetFrameSpellBar, BetterBlizzFramesDB.castBarInterruptIconAnchor,
-                       BetterBlizzFramesDB.castBarInterruptIconXPos + 45,
-                       BetterBlizzFramesDB.castBarInterruptIconYPos - 7)
-        frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
-        if BetterBlizzFramesDB.castBarInterruptIconEnabled and BetterBlizzFramesDB.castBarInterruptIconTarget then
-            frame:Show()
-        else
-            frame:Hide()
-        end
-    end
-
-    if FocusFrameSpellBar.interruptIconFrame then
-        local frame = FocusFrameSpellBar.interruptIconFrame
-        frame:ClearAllPoints()
-        frame:SetPoint("CENTER", FocusFrameSpellBar, BetterBlizzFramesDB.castBarInterruptIconAnchor,
-                       BetterBlizzFramesDB.castBarInterruptIconXPos + 45,
-                       BetterBlizzFramesDB.castBarInterruptIconYPos - 7)
-        frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
-
-        if BetterBlizzFramesDB.castBarInterruptIconEnabled and BetterBlizzFramesDB.castBarInterruptIconFocus then
-            frame:Show()
-        else
-            frame:Hide()
-        end
-    end
+local function UpdateFrameSettings(castBar)
+    local frame = castBar.interruptIconFrame
+    if not frame then return end
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", castBar, BetterBlizzFramesDB.castBarInterruptIconAnchor,
+                   BetterBlizzFramesDB.castBarInterruptIconXPos + 45,
+                   BetterBlizzFramesDB.castBarInterruptIconYPos - 7)
+    frame:SetScale(BetterBlizzFramesDB.castBarInterruptIconScale)
+    UpdateBorder(frame)
+    BBF.StyleInterruptIconTimer(frame.cooldown)
+    UpdateInterruptIcon(frame)
 end
 
 function BBF.UpdateInterruptIconSettings()
-    UpdateSettings()
-    if BetterBlizzFramesDB.castBarInterruptIconEnabled then
-        if BetterBlizzFramesDB.castBarInterruptIconTarget and TargetFrameSpellBar.interruptIconFrame then
-            UpdateInterruptIcon(TargetFrameSpellBar.interruptIconFrame)
-        end
-        if BetterBlizzFramesDB.castBarInterruptIconFocus and FocusFrameSpellBar.interruptIconFrame then
-            UpdateInterruptIcon(FocusFrameSpellBar.interruptIconFrame)
-        end
+    if IsAnyFeatureEnabled() and not TargetFrameSpellBar.interruptIconFrame then
+        BBF.ToggleCastbarInterruptIcon()
     end
+    UpdateFrameSettings(TargetFrameSpellBar)
+    UpdateFrameSettings(FocusFrameSpellBar)
+    BBF.RefreshInterruptIconRange()
+end
+
+function BBF.UpdateInterruptColorSettings()
+    BBF.CastbarColorHooks()
+    UpdateIconsAndColor()
 end
 
 local LSM = LibStub("LibSharedMedia-3.0")
@@ -612,11 +616,11 @@ function BBF.UpdateKickRed(castBar, on, notInterruptible)
     end
     red:SetDesaturated(true)
     red:SetVertexColor(unpack(BetterBlizzFramesDB.castBarNoInterruptColor or { 0.7, 0.7, 0.7, 1 }))
-    local alpha = 1
+    local alpha = C_CurveUtil.EvaluateColorValueFromBoolean(cd:IsZero(), 0, 1)
     if notInterruptible ~= nil then
-        alpha = C_CurveUtil.EvaluateColorValueFromBoolean(notInterruptible, 0, 1)
+        alpha = C_CurveUtil.EvaluateColorValueFromBoolean(notInterruptible, 0, alpha)
     end
-    red:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(cd:IsZero(), 0, alpha))
+    red:SetAlpha(alpha)
     red:Show()
 end
 
@@ -726,7 +730,7 @@ do
         end
         -- Clients with secret tags only let bars take tagged secrets, and cast
         -- and cooldown times aren't tagged. Secret times there leave it red.
-        if Enum.SecretTag and (castDuration:HasSecretValues() or cd:HasSecretValues()) then
+        if Enum.SecretCapability and (castDuration:HasSecretValues() or cd:HasSecretValues()) then
             Hide(castBar)
             return
         end

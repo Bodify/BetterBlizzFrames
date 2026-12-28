@@ -74,10 +74,10 @@ local npcColorScratch = {}
 
 local function GetBBPNameplateColor(unit)
     if not BetterBlizzPlatesDB or not BBP then return end
-    if not UnitIsEnemy(unit, "player") then return end
+    if not UnitIsEnemy(unit, "player") or not UnitCanAttack("player", unit) then return end
 
     local db = BetterBlizzPlatesDB
-    if not db.colorNPCEverywhere and not BBP.isInPvE then
+    if (not db.colorNPCEverywhere and not BBP.isInPvE) or BBP.isInPvP then
         return
     end
 
@@ -1391,7 +1391,6 @@ function BBF.PlayerReputationColor()
                 frame.ReputationColor:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Type")
                 frame.ReputationColor:SetSize(136, 20)
                 frame.ReputationColor:SetTexCoord(1, 0, 0, 1)
-                frame.ReputationColor:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -21, -25)
             end
         else
             frame.ReputationColor:Show()
@@ -1406,6 +1405,7 @@ function BBF.PlayerReputationColor()
                 BBF.SetAtlasFresh(frame.ReputationColor, "UI-HUD-UnitFrame-Target-PortraitOn-Type", true, 136, 20)
             end
             frame.ReputationColor.bbfNameBgBig = bigNameBg
+            frame.ReputationColor:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -21, BetterBlizzFramesDB.symmetricPlayerFrame and -24 or -24.5)
             BBF.ShiftRegionY(frame.ReputationColor, not BetterBlizzFramesDB.symmetricPlayerFrame and BBF.PlayerBigRaise() or 0)
         end
         if BetterBlizzFramesDB.playerReputationClassColor then

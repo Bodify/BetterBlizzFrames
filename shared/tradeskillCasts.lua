@@ -50,14 +50,7 @@ local function StartTradeSkillCast(bar, channel)
     end
     if not isTradeSkill then return end
     bar.bbfTradeSkill = true
-    local info = CastingBarTypeInfo[CastingBarType.ApplyingCrafting]
-    if bar.classicStyleCastBar then
-        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        bar:SetStatusBarColor(info.classicFillColor:GetRGB())
-    else
-        bar:SetStatusBarTexture(info.filling)
-        bar:SetStatusBarColor(1, 1, 1)
-    end
+    BBF.SetTradeSkillFill(bar)
     bar:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate, direction)
     bar.Text:SetText(text)
     bar.Icon:SetTexture(texture)

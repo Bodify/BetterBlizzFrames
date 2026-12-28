@@ -88,7 +88,7 @@ end
 local function Update(self)
     if not self.maxComboPoints then return end
 
-    local comboPoints = GetComboPoints(self.unit, "target")
+    local comboPoints = BBF.resourceTest and self.maxComboPoints or GetComboPoints(self.unit, "target")
 
     if comboPoints > 0 then
         if not self:IsShown() then
@@ -136,19 +136,12 @@ local function UpdateMax(self)
     Update(self)
 end
 
-local function SetUnit(self)
-    self.unit = UnitHasVehicleUI("player") and "vehicle" or "player"
-end
-
 local function OnEvent(self, event, unit)
     if event == "UNIT_POWER_FREQUENT" then
         if unit == self.unit then
             Update(self)
         end
     elseif event == "UNIT_MAXPOWER" or event == "PLAYER_ENTERING_WORLD" then
-        UpdateMax(self)
-    elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
-        SetUnit(self)
         UpdateMax(self)
     else
         Update(self)
@@ -202,6 +195,64 @@ function BBF.RaiseBlizzardComboRing()
     BBF.RaiseAboveTargetArt(ring, "MEDIUM")
 end
 
+BBF.COMBO_NAME_ROW_STEP = 26
+BBF.COMBO_NAME_ROW_GAP = 2
+
+function BBF.ComboNameRowAnchor()
+    if not TargetFrame.noPortraitMode then return end
+    return TargetFrame.bbfName or TargetFrame.name
+end
+
+local RING_POINT_SIZE = 20
+local RING_BOX = 100
+local RING_HIT_INSETS = { 51, 0, 2, 33 }
+
+local function LayoutRingRow(ring)
+    if not ring.bbfNameRow then return end
+    local maxPoints = ring.maxComboPoints or 0
+    local scale = ring.layout and ring.layout.pointScale or 0.6
+    ring:SetSize(math.max(maxPoints, 1) * BBF.COMBO_NAME_ROW_STEP * scale, RING_POINT_SIZE * scale)
+    for i, point in ipairs(ring.ComboPoints) do
+        if i <= maxPoints then
+            point:ClearAllPoints()
+            point:SetPoint("CENTER", ring, "CENTER", ((maxPoints + 1) / 2 - i) * BBF.COMBO_NAME_ROW_STEP, 0)
+        end
+    end
+end
+
+function BBF.UpdateBlizzardComboRingLayout()
+    local ring = ComboFrame
+    if not ring or ring == frame or not ring.ComboPoints or not ring.LayoutPointsCircle then return end
+
+    local class = UnitClassBase("player")
+    local ownsRing = (class == "ROGUE" or class == "DRUID") and not BBF.ComboPointBar
+    local anchor = BBF.ComboNameRowAnchor()
+
+    if not ring.bbfLayoutHooked then
+        ring.bbfLayoutHooked = true
+        hooksecurefunc(ring, "LayoutPointsCircle", LayoutRingRow)
+    end
+
+    if ownsRing then
+        ring:SetScale(BetterBlizzFramesDB["classResource" .. class .. "Scale"] or 1)
+    end
+
+    ring.bbfNameRow = anchor and true or nil
+    if anchor then
+        ring:SetHitRectInsets(0, 0, 0, 0)
+        ring:ClearAllPoints()
+        ring:SetPoint("BOTTOM", anchor, "TOP", 0, BBF.COMBO_NAME_ROW_GAP / ring:GetScale())
+    elseif ownsRing then
+        ring:SetSize(RING_BOX, RING_BOX)
+        ring:SetHitRectInsets(unpack(RING_HIT_INSETS))
+    end
+    ring:LayoutPointsCircle()
+
+    if ownsRing then
+        BBF.resourceFrames[class] = ring
+    end
+end
+
 function BBF.EnableLegacyComboFrame()
     if not frame then
         CreateLegacyComboFrame()
@@ -214,12 +265,9 @@ function BBF.EnableLegacyComboFrame()
         frame:RegisterEvent("UNIT_POWER_FREQUENT")
         frame:RegisterEvent("UNIT_MAXPOWER")
         frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-        frame:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
-        frame:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
         if C_EventUtils.IsEventValid("COMBO_TARGET_CHANGED") then
             frame:RegisterEvent("COMBO_TARGET_CHANGED")
         end
-        SetUnit(frame)
         UpdateMax(frame)
     end
     BBF.UpdateBlizzardComboRing()

@@ -101,6 +101,7 @@ local partyArtDefaultAtlas = "UI-HUD-UnitFrame-Party-PortraitOn"
 local SMALL_RAISE = { reduced = 0.5, big = 12 }
 local SMALL_LOWER = { reduced = 3.5, big = 3.5 }
 local TOT_MANA_SPAN = 8
+local DEFAULT_NOMANA_RAISE = 2
 local TOT_BOTTOM = -2.5
 local CLASSIC_TOT_BOTTOM = 0.5
 
@@ -452,6 +453,8 @@ local function UpdateOnePartyReduced(frame)
     local raise = mode and SMALL_RAISE[mode] or 0
     local lower = mode and SMALL_LOWER[mode] or 0
     local height = 10 + raise + lower + (hideMana and TOT_MANA_SPAN or 0)
+    local barRaise = mode and raise or DEFAULT_NOMANA_RAISE
+    if not mode then height = height + DEFAULT_NOMANA_RAISE end
     local suffix = BigArtSuffix(mode, hideMana)
     local art = "ToT" .. ShadowSuffix() .. suffix
     local grow = BBF.FrameMaskGrow(art, "health")
@@ -473,7 +476,7 @@ local function UpdateOnePartyReduced(frame)
         manaBar.LeftText:ClearAllPoints()
         manaBar.LeftText:SetPoint("LEFT", manaBar, "LEFT", 4 + manaGrow, 0)
     end
-    bars:SetPoint(container, "TOPLEFT", frame, "TOPLEFT", 45 - grow, -19 + raise)
+    bars:SetPoint(container, "TOPLEFT", frame, "TOPLEFT", 45 - grow, -19 + barRaise)
     bars:SetSize(container, 70 + grow, height)
     bars:SetSize(healthBar, 70 + grow, height)
     if not BBF.ApplyFrameMask(healthMask, art, "health", frame.Texture) then
@@ -558,7 +561,7 @@ end
 function BBF.PlacePetHealthTexts()
     if BBF.ClassicStyleAddon() then return end
     local db = BetterBlizzFramesDB
-    if BBF.ApplyTextArea(PetFrame) then return end
+    if BBF.ApplyStatusTexts(PetFrame) then return end
     local big = BBF.PetBigMode() == "big"
     local y = db.biggerHealthbarsNameInside and big and -5 or 0
     local grow, manaGrow = PetFrame.bbfHealthGrow or 0, PetFrame.bbfManaGrow or 0
@@ -868,34 +871,24 @@ function BBF.ApplyNoPortraitPlayerMask()
     mask:SetSize(190, 36)
 end
 
-local function LevelTextArea(frame)
-    local area = frame.bbfTextArea
-    if area and area:IsShown() and BBF.TextAreaActive and BBF.TextAreaActive(frame) then
-        return area
-    end
-end
 
 function BBF.AnchorNoPortraitTargetLevel(frame)
     if not frame or not frame.noPortraitMode then return end
     local levelText = frame.TargetFrameContent.TargetFrameContentMain.LevelText
-    local area = LevelTextArea(frame)
+    local art, nameLeft = BBF.StatusTextNameEdge(frame)
     SyncLevelToName(frame, levelText)
     levelText:ClearAllPoints()
-    if area then
-        levelText:SetPoint("BOTTOMLEFT", area, "TOPLEFT", 0, 2)
-    else
+    if not (art and BBF.PlaceNameLineLevel(frame, levelText, "LEFT", nameLeft)) then
         levelText:SetPoint("RIGHT", frame, "RIGHT", -196, 17)
     end
 end
 
 function BBF.AnchorNoPortraitPlayerLevel()
     if not PlayerFrame.noPortraitMode then return end
-    local area = LevelTextArea(PlayerFrame)
+    local art, _, nameRight = BBF.StatusTextNameEdge(PlayerFrame)
     SyncLevelToName(PlayerFrame, PlayerLevelText)
     PlayerLevelText:ClearAllPoints()
-    if area then
-        PlayerLevelText:SetPoint("BOTTOMRIGHT", area, "TOPRIGHT", 0, 2)
-    else
+    if not (art and BBF.PlaceNameLineLevel(PlayerFrame, PlayerLevelText, "RIGHT", nameRight)) then
         PlayerLevelText:SetPoint("LEFT", PlayerFrame, "LEFT", 194, 17)
     end
 end
@@ -904,14 +897,15 @@ function BBF.AnchorNoPortraitGroupIcons(frame)
     if not frame or not frame.noPortraitMode then return end
     local player = frame == PlayerFrame
     local context = player and frame.PlayerFrameContent.PlayerFrameContentContextual or frame.TargetFrameContent.TargetFrameContentContextual
-    local area = LevelTextArea(frame)
+    local art, nameLeft, nameRight, nameY = BBF.StatusTextNameEdge(frame)
+    local iconY = nameY and nameY - (BetterBlizzFramesDB.noPortraitPixelBorder and 1 or 2)
     for _, icon in ipairs({ context.LeaderIcon, context.GuideIcon }) do
         icon:ClearAllPoints()
-        if area then
+        if art then
             if player then
-                icon:SetPoint("BOTTOMLEFT", area, "TOPLEFT", 0, BetterBlizzFramesDB.noPortraitPixelBorder and 0 or -1)
+                icon:SetPoint("BOTTOMLEFT", art, "TOPLEFT", nameLeft, iconY)
             else
-                icon:SetPoint("BOTTOMRIGHT", area, "TOPRIGHT", 0, BetterBlizzFramesDB.noPortraitPixelBorder and 0 or -1)
+                icon:SetPoint("BOTTOMRIGHT", art, "TOPLEFT", nameRight, iconY)
             end
         elseif player then
             icon:SetPoint("TOPLEFT", 86, icon == context.GuideIcon and -22 or -25)
@@ -964,10 +958,10 @@ local function HookNoPortraitAuras(frame)
 end
 
 local levelAreaHooked
-local function HookLevelToTextArea()
-    if levelAreaHooked or not BBF.ApplyTextArea then return end
+local function HookLevelToStatusTexts()
+    if levelAreaHooked then return end
     levelAreaHooked = true
-    hooksecurefunc(BBF, "ApplyTextArea", function(frame)
+    hooksecurefunc(BBF, "ApplyStatusTexts", function(frame)
         if frame == PlayerFrame then
             BBF.AnchorNoPortraitPlayerLevel()
             BBF.AnchorNoPortraitGroupIcons(frame)
@@ -979,25 +973,11 @@ local function HookLevelToTextArea()
 end
 
 local MASK_TEXTURE = "Interface\\AddOns\\BetterBlizzFrames\\media\\masks\\pixelMask.png"
-local maskFilterSupported
-
-local function ApplyMaskTexture(maskTexture)
-    if maskFilterSupported ~= false then
-        if pcall(maskTexture.SetTexture, maskTexture, MASK_TEXTURE,
-            "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "NEAREST") then
-            maskFilterSupported = true
-            return
-        end
-        maskFilterSupported = false
-    end
-
-    maskTexture:SetTexture(MASK_TEXTURE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-end
 
 local function PlaceSquareMask(maskTexture, region)
     if not maskTexture or not region then return end
 
-    ApplyMaskTexture(maskTexture)
+    maskTexture:SetTexture(MASK_TEXTURE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "NEAREST")
     maskTexture:SetTexCoord(0, 1, 0, 1)
     maskTexture:ClearAllPoints()
     maskTexture:SetPoint("TOPLEFT", region, "TOPLEFT", 0, 0)
@@ -1192,11 +1172,11 @@ function BBF.UpdateNoPortraitText(frame, frameType)
             manaBar.LeftText:SetPoint("LEFT", partyFrame.Texture, "LEFT", 57, manaYOffset)
             manaBar.RightText:ClearAllPoints()
             manaBar.RightText:SetPoint("RIGHT", partyFrame.Texture, "RIGHT", -57, manaYOffset)
-            BBF.ApplyTextArea(partyFrame)
+            BBF.ApplyStatusTexts(partyFrame)
         end
         return
     end
-    BBF.ApplyTextArea(frameType == "tot" and frame.totFrame or frame)
+    BBF.ApplyStatusTexts(frameType == "tot" and frame.totFrame or frame)
 end
 
 local function MakeNoPortraitMode(frame)
@@ -1305,7 +1285,7 @@ local function MakeNoPortraitMode(frame)
 
         contentMain.LevelText:SetParent(frame.noPortraitMode)
         contentMain.LevelText:ClearAllPoints()
-        HookLevelToTextArea()
+        HookLevelToStatusTexts()
         HookNoPortraitAuras(frame)
         BBF.AnchorNoPortraitTargetLevel(frame)
         contentMain.ReputationColor:SetParent(BBF.hiddenFrame)
@@ -1540,7 +1520,7 @@ local function MakeNoPortraitMode(frame)
                     contentContext.PvpIcon:SetPoint("TOPRIGHT", 3, -22)
                 end
                 contentContext.PrestigePortrait:ClearAllPoints()
-                contentContext.PrestigePortrait:SetPoint("TOPRIGHT", -48, -40)
+                contentContext.PrestigePortrait:SetPoint("TOPRIGHT", -50, -40)
             end
         end)
         contentContext.PvpIcon:SetParent(BBF.hiddenFrame)
@@ -1715,7 +1695,7 @@ local function MakeNoPortraitMode(frame)
         contentContext.PrestigePortrait:SetPoint("TOPLEFT", 50, -41)
         contentContext.PrestigePortrait:SetScale(0.85)
         contentContext.PrestigeBadge:SetScale(0.85)
-        HookLevelToTextArea()
+        HookLevelToStatusTexts()
         BBF.AnchorNoPortraitGroupIcons(frame)
         contentContext.RoleIcon:SetSize(13, 13)
         contentContext.RoleIcon:ClearAllPoints()
@@ -1780,7 +1760,7 @@ local function MakeNoPortraitMode(frame)
             PlayerLevelText:SetParent(frame.noPortraitMode)
             PlayerLevelText:SetDrawLayer("OVERLAY", 7)
             PlayerLevelText:Show()
-            HookLevelToTextArea()
+            HookLevelToStatusTexts()
             BBF.AnchorNoPortraitPlayerLevel()
         end
 
@@ -2265,13 +2245,11 @@ local function MakeNoPortraitMode(frame)
                 end
             end)
         end
-        if PlayerFrame_UpdateHealthBarVisuals then
-            hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", PlaceHealthBar)
-        end
+        hooksecurefunc("PlayerFrame_UpdateHealthBarVisuals", PlaceHealthBar)
         if BBF.UpdateBigPlayerHealthbar then
             hooksecurefunc(BBF, "UpdateBigPlayerHealthbar", PlaceHealthBar)
         end
-        if db.noPortraitPixelBorder and PlayerFrame_UpdateManaBarVisuals then
+        if db.noPortraitPixelBorder then
             hooksecurefunc("PlayerFrame_UpdateManaBarVisuals", PlaceHealthBar)
         end
 
@@ -2433,24 +2411,17 @@ local function MakeNoPortraitMode(frame)
             end
         end)
 
+        BBF.classicTotemBorders = true
         hooksecurefunc(TotemFrame, "Update", function(self)
             for child in self.totemPool:EnumerateActive() do
-                child.Border:SetSize(39, 39)
-                child.Border:SetTexture("Interface\\CharacterFrame\\TotemBorder")
-                child.Border:ClearAllPoints()
-                child.Border:SetPoint("CENTER")
+                BBF.ClassicTotemBorder(child)
             end
         end)
 
         TotemFrame:SetScale(0.85)
-        hooksecurefunc(TotemFrame, "SetPoint", function(self)
-            if self.changing then return end
-            if classFrame and classFrame:IsShown() then return end
-            self.changing = true
-            local a, b, c, d, e = self:GetPoint()
-            self:ClearAllPoints()
-            self:SetPoint(a, b, c, d, e - 5)
-            self.changing = false
+        BBF.SetIconShift(TotemFrame, "player", "Totem", "noPortrait", function()
+            if classFrame and classFrame:IsShown() then return 0, 0 end
+            return 0, -5
         end)
 
         if db.noPortraitModesDesaturated or db.classColorFrameTexture then
@@ -2478,7 +2449,7 @@ local function MakeNoPortraitMode(frame)
         PetFrameFlash:SetTexture(petDefaultTex)
         PetFrameFlash:SetPoint("TOPLEFT", 3, -9)
         PetFrameFlash:SetTexCoord(0, 1, 0, 1)
-        PetFrameFlash:SetParent(frame.noPortraitMode)
+        PetFrameFlash:SetParent((db.hideCombatGlow or db.noPortraitPixelBorder) and BBF.hiddenFrame or frame.noPortraitMode)
         PetFrameFlash:SetDrawLayer("BORDER", 4)
 
         BBF.ShowHealthGreen(PetFrameHealthBar)
@@ -2526,6 +2497,7 @@ local function MakeNoPortraitMode(frame)
         if db.noPortraitPixelBorder then
             PetFrameTexture:SetAlpha(0)
             PetFrame.Background:SetAlpha(0)
+            PetFrameFlash:SetParent(BBF.hiddenFrame)
 
             BBF.WatchPixelBorderScale(PetFrame)
             BBF.ApplyPixelBorderLayout(PetFrame)
@@ -2575,6 +2547,7 @@ local function AdjustAlternateBars()
         -- Check if only mana is hidden but not the alt bar itself
         local shouldMoveUp = db.hideUnitFramePlayerMana and not BBF.HidePlayerSecondResource() and not BBF.BigPlayerHealthbar()
         local yOffset = shouldMoveUp and 11 or 0
+        BBF.FitSoulFragmentArt(bar)
 
         if db.noPortraitPixelBorder then
             BBF.RunAfterCombat(function()
@@ -2751,20 +2724,26 @@ local function AdjustAlternateBars()
     hooksecurefunc(PlayerFrame.PlayerFrameContainer.FrameTexture, "SetVertexColor", GetFrameColor)
 end
 
-function BBF.ApplyPixelBorderAltBar()
+function BBF.PlacePixelBorderAltBar(bar)
     local point, rect, barRect = BBF.PixelBorderAltRect()
     if not point then return end
-    for _, bar in ipairs({ AlternatePowerBar, MonkStaggerBar, EvokerEbonMightBar, DemonHunterSoulFragmentsBar }) do
+    BBF.PlacePixelBorderBox(bar, PlayerFrame, point, rect)
+    BBF.FitSoulFragmentArt(bar)
+    BBF.RunAfterCombat(function()
+        bar:SetSize(barRect.w, barRect.h)
+        bar:ClearAllPoints()
+        bar:SetPoint(point, PlayerFrame, point, barRect.x, barRect.y)
+    end)
+    local mask = bar.PowerBarMask or bar.ManaBarMask
+    if mask then
+        PlaceSquareMask(mask, bar.bbfPixelAltBox)
+    end
+end
+
+function BBF.ApplyPixelBorderAltBar()
+    for _, bar in ipairs({ AlternatePowerBar, MonkStaggerBar, EvokerEbonMightBar, DemonHunterSoulFragmentsBar, PlayerFrame.AltManaBarBBF }) do
         if bar and bar.bbfPixelAltBox then
-            BBF.PlacePixelBorderBox(bar, PlayerFrame, point, rect)
-            BBF.RunAfterCombat(function()
-                bar:SetSize(barRect.w, barRect.h)
-                bar:ClearAllPoints()
-                bar:SetPoint(point, PlayerFrame, point, barRect.x, barRect.y)
-            end)
-            if bar.PowerBarMask then
-                PlaceSquareMask(bar.PowerBarMask, bar.bbfPixelAltBox)
-            end
+            BBF.PlacePixelBorderAltBar(bar)
         end
     end
 end
@@ -3096,8 +3075,7 @@ function BBF.UpdateNoPortraitManaVisibility()
         end
 
         local manaBar = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar
-        local manaAlpha = (BBF.BigPlayerHealthbar() and db.hideUnitFramePlayerMana) and 0 or 1
-        manaBar:GetParent():SetAlpha(manaAlpha)
+        BBF.SetManaBarHidden(manaBar, db.hideUnitFramePlayerMana, manaBar:GetParent())
         BBF.SetStatusTextHidden(manaBar.LeftText, "hideMana", db.hideUnitFramePlayerMana)
         BBF.SetStatusTextHidden(manaBar.RightText, "hideMana", db.hideUnitFramePlayerMana)
         BBF.SetStatusTextHidden(manaBar.ManaBarText, "hideMana", db.hideUnitFramePlayerMana)

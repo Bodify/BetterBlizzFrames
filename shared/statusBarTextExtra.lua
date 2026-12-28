@@ -25,10 +25,7 @@ local function BuildAbbreviateOptions(extraDecimal, skipBelow10k)
         end
         breakpoints[#breakpoints + 1] = copy
     end
-    local ok, config = pcall(CreateAbbreviateConfig, breakpoints)
-    if ok and config then
-        return { config = config }
-    end
+    return { config = CreateAbbreviateConfig(breakpoints) }
 end
 
 function BBF.AbbreviateValue(value)
@@ -41,7 +38,15 @@ function BBF.AbbreviateValue(value)
     if abbreviateOptions then
         return AbbreviateNumbers(value, abbreviateOptions)
     end
-    return (AbbreviateNumbers or AbbreviateLargeNumbers)(value)
+    return AbbreviateNumbers(value)
+end
+
+function BBF.StatusBarValues(bar, unit)
+    unit = unit or bar.unit or bar:GetUnit()
+    if bar.powerType then
+        return UnitPower(unit, bar.powerType), UnitPowerMax(unit, bar.powerType)
+    end
+    return UnitHealth(unit), UnitHealthMax(unit)
 end
 
 local function FormatNumber(bar, value)
@@ -75,7 +80,7 @@ local function PercentText(entry, value, maxValue)
             return string.format("%.0f%%", UnitPowerPercent(unit, entry.bar.powerType, false, CurveConstants.ScaleTo100))
         end
     elseif UnitHealthPercent then
-        return string.format("%.0f%%", UnitHealthPercent(unit, false, CurveConstants.ScaleTo100))
+        return string.format("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
     end
     return math.ceil((value / maxValue) * 100) .. "%"
 end
@@ -149,15 +154,25 @@ local function RestoreNative(entry)
     RestoreNativeString(saved, "right", entry.right)
 end
 
-local function EntryValues(entry, unit, live)
-    if live then
-        return UnitHealth(unit), UnitHealthMax(unit)
+local capSecrets = Enum.SecretCapability ~= nil
+local maxAlphaCurve
+
+local function MaxValueAlpha(maxValue)
+    if not capSecrets then return maxValue end
+    if not maxAlphaCurve then
+        maxAlphaCurve = C_CurveUtil.CreateColorCurve()
+        maxAlphaCurve:SetType(Enum.LuaCurveType.Step)
+        maxAlphaCurve:AddPoint(0, CreateColor(1, 1, 1, 0))
+        maxAlphaCurve:AddPoint(1, CreateColor(1, 1, 1, 1))
     end
-    local _, maxValue = entry.bar:GetMinMaxValues()
-    return entry.bar:GetValue(), maxValue
+    return maxAlphaCurve:Evaluate(maxValue).a
 end
 
-local function OverrideNative(entry, fromBlizzard, live)
+local function EntryValues(entry)
+    return BBF.StatusBarValues(entry.bar, EntryUnit(entry))
+end
+
+local function OverrideNative(entry, fromBlizzard)
     if fromBlizzard or not entry.overridden then
         SaveNative(entry)
     else
@@ -182,10 +197,10 @@ local function OverrideNative(entry, fromBlizzard, live)
     local unit = EntryUnit(entry)
     if not unit or not UnitExists(unit) or UnitIsDeadOrGhost(unit) then return end
 
-    local value, maxValue = EntryValues(entry, unit, live)
+    local value, maxValue = EntryValues(entry)
     local alpha = 1
     if issecretvalue(maxValue) then
-        alpha = maxValue
+        alpha = MaxValueAlpha(maxValue)
     elseif maxValue <= 0 then
         return
     end
@@ -201,9 +216,9 @@ local function OverrideNative(entry, fromBlizzard, live)
     entry.overridden = true
 end
 
-local function Render(entry, live)
+local function Render(entry)
     if entry.native then
-        OverrideNative(entry, nil, live)
+        OverrideNative(entry)
         return
     end
     if not IsEntryEnabled(entry) then
@@ -227,10 +242,10 @@ local function Render(entry, live)
         return
     end
 
-    local value, maxValue = EntryValues(entry, unit, live)
+    local value, maxValue = EntryValues(entry)
     local alpha = 1
     if issecretvalue(maxValue) then
-        alpha = maxValue
+        alpha = MaxValueAlpha(maxValue)
     elseif maxValue <= 0 then
         return
     end
@@ -420,14 +435,15 @@ local function SmallValueSize(size)
     return size - 1
 end
 
-function BBF.SetSmallValueTextsFont(font, size, outline)
+function BBF.SetSmallValueTextsFont(font, size, outline, shadow)
     if font then
-        smallValueFont = { font, tonumber(size), outline }
+        smallValueFont = { font, tonumber(size), outline, shadow }
     end
     if not smallValueFont or not BetterBlizzFramesDB.changeUnitFrameValueFont then return end
-    font, size, outline = smallValueFont[1], smallValueFont[2], smallValueFont[3]
+    font, size, outline, shadow = smallValueFont[1], smallValueFont[2], smallValueFont[3], smallValueFont[4]
     for _, text in ipairs(SmallValueTexts()) do
         local ogFont, ogSize, ogOutline = text:GetFont()
+        BBF.SetFontShadow(text, shadow)
         text:SetFont(font or ogFont, SmallValueSize(size or ogSize), outline or ogOutline)
     end
 end
@@ -477,18 +493,26 @@ function BBF.PlaceTotStatusTexts(force)
                 if text:GetParent() == entry.bar then text:SetParent(textFrame) end
             end
         end
-        local box = BBF.TextAreaBox and BBF.TextAreaBox(entry.owner, entry.isMana)
-        if box then
-            local x, y = BBF.TextAreaOffset(entry.owner, entry.isMana)
-            local key = tostring(box) .. ":" .. x .. ":" .. y .. ":" .. tostring(BetterBlizzFramesDB.swapStatusBarTexts) .. ":" .. BBF.TextAreaOffset(entry.owner, entry.isMana, "LEFT") .. ":" .. BBF.TextAreaOffset(entry.owner, entry.isMana, "RIGHT")
+        local art, centerX, y
+        if BBF.StatusTextAnchor then
+            art, centerX, y = BBF.StatusTextAnchor(entry.owner, entry.isMana, "CENTER")
+        end
+        if art then
+            local _, leftX = BBF.StatusTextAnchor(entry.owner, entry.isMana, "LEFT")
+            local _, rightX = BBF.StatusTextAnchor(entry.owner, entry.isMana, "RIGHT")
+            local key = tostring(art) .. ":" .. centerX .. ":" .. leftX .. ":" .. rightX .. ":" .. y .. ":" .. tostring(BetterBlizzFramesDB.swapStatusBarTexts)
             if force or entry.textKey ~= key then
                 entry.textKey = key
                 for point, text in pairs({ CENTER = entry.center, LEFT = entry.left, RIGHT = entry.right }) do
                     point = BBF.StatusTextPoint(point)
-                    local dx, dy = BBF.TextAreaOffset(entry.owner, entry.isMana, point)
+                    local _, dx, dy, scale = BBF.StatusTextAnchor(entry.owner, entry.isMana, point)
                     text:ClearAllPoints()
-                    text:SetPoint(point, box, point, dx, dy)
+                    text:SetPoint(point, art, "TOPLEFT", dx, dy)
                     if point ~= "CENTER" then text:SetJustifyH(point) end
+                    if scale ~= 1 or text.bbfStatusTextScaled then
+                        text:SetTextScale(scale)
+                        text.bbfStatusTextScaled = scale ~= 1 or nil
+                    end
                 end
             end
         else
@@ -530,6 +554,11 @@ local function HookParty(list)
     partyHooked = true
     local nativeBars
     for _, entry in ipairs(list) do
+        if not entry.isMana then
+            hooksecurefunc(entry.bar, "SetValue", function()
+                if IsEntryEnabled(entry) then Render(entry) end
+            end)
+        end
         if entry.native then
             if entry.bar.UpdateTextStringWithValues then
                 hooksecurefunc(entry.bar, "UpdateTextStringWithValues", function() OverrideNative(entry, true) end)
@@ -548,29 +577,6 @@ local function HookParty(list)
             local entry = nativeBars[bar]
             if entry then OverrideNative(entry, true) end
         end)
-    end
-end
-
-local function RenderLive(self)
-    Render(self.entry, true)
-end
-
-local function UpdatePartyHealth(list, enabled)
-    for _, entry in ipairs(list) do
-        if not entry.isMana then
-            local frame = entry.healthEvents
-            if enabled then
-                if not frame then
-                    frame = CreateFrame("Frame")
-                    frame.entry = entry
-                    frame:SetScript("OnEvent", RenderLive)
-                    entry.healthEvents = frame
-                end
-                frame:RegisterUnitEvent("UNIT_HEALTH", EntryUnit(entry))
-            elseif frame then
-                frame:UnregisterEvent("UNIT_HEALTH")
-            end
-        end
     end
 end
 
@@ -604,7 +610,6 @@ function BBF.StatusBarTextExtra()
     if party then
         HookParty(list.party)
     end
-    UpdatePartyHealth(list.party, party and db.statusTextExtraHealth)
     UpdateCVarWatcher(list, tot or party)
 
     BBF.PlaceTotStatusTexts()
