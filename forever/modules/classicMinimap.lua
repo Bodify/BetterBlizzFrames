@@ -160,23 +160,12 @@ function BBF.ClassicMinimap()
     border:SetTexCoord(0.25, 1, 0.125, 0.875)
 
     local northTag = AddTexture(skin, "OVERLAY", 0, ART .. "CompassNorthTag", 16, 16, "CENTER", skin, "CENTER", 0, 67)
-    MinimapCompassTexture:SetParent(skin)
-    MinimapCompassTexture:ClearAllPoints()
-    MinimapCompassTexture:SetPoint("CENTER", skin, "CENTER", -2, 0)
     local function UpdateCompass()
-        if skin.changing then return end
-        skin.changing = true
-        local rotated = GetCVarBool("rotateMinimap")
-        northTag:SetShown(not rotated)
-        MinimapCompassTexture:SetTexture(ART .. "CompassRing")
-        MinimapCompassTexture:SetTexCoord(0, 1, 0, 1)
-        MinimapCompassTexture:SetSize(365 * 0.7, 365 * 0.7)
-        MinimapCompassTexture:SetShown(rotated)
+        northTag:SetShown(not GetCVarBool("rotateMinimap"))
+        MinimapCompassTexture:Hide()
         MinimapCompassTextureUnderlay:SetAlpha(0)
-        skin.changing = false
     end
     hooksecurefunc(MinimapCompassTexture, "SetAtlas", UpdateCompass)
-    hooksecurefunc(MinimapCompassTexture, "SetSize", UpdateCompass)
     CVarCallbackRegistry:RegisterCallback("rotateMinimap", UpdateCompass, skin)
     UpdateCompass()
 
