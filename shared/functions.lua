@@ -1087,6 +1087,7 @@ do
     local tracked = {}
     local GAP = 4
     local LEVEL_BASE, LEVEL_MAX = 550, 8000
+    local headerLevels = { NineSlice = 100, TitleContainer = 110, CloseButton = 120, closeButton = 120 }
     local strataRank = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
 
     local function Descendants(frame, out)
@@ -1197,9 +1198,18 @@ do
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top * scale)
     end
 
+    local function LowerHeader(frame)
+        for key, offset in pairs(headerLevels) do
+            if frame[key] then
+                frame[key]:SetFrameLevel(frame:GetFrameLevel() + offset)
+            end
+        end
+    end
+
     local function OnOpen(frame)
         if frame.bbPopupOpen then return end
         frame.bbPopupOpen = true
+        LowerHeader(frame)
         local other = LastOpen(frame)
         if other then
             PlaceBeside(frame, other)
