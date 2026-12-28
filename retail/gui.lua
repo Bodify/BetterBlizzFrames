@@ -12926,6 +12926,11 @@ local function guiFrameAuras()
         local defensivesFilter = AddCategoryFilter(Key(keys.buff, "FilterDefensives"),
             L["Defensive_Auras"], L["Tooltip_Aura_Filter_Defensives"])
         AddFriendlyFoeToggles(defensivesFilter, Key(keys.buff, "FilterDefensives"))
+        if keys.unitFrame then
+            AddFriendlyFoeToggles(
+                Add(Key(keys.buff, "FilterMounts"), L["Mount"], L["Tooltip_Aura_Filter_Mounts"]),
+                nil, "Enemy")
+        end
         local buffShort = Add(Key(keys.buff, "FilterLessMinite"), L["Under_One_Min"], L["Tooltip_Under_One_Min"]
             .. "\n\n|cff32f795" .. L["Right_Click_To_Open_Settings"] .. "|r")
         BBF.HookShortDurationBox(buffShort)
@@ -13084,14 +13089,14 @@ local function guiFrameAuras()
         prefix = "target", buff = "targetBuff", debuff = "targetdeBuff",
         importantGlow = "targetImportantAuraGlow", purgeGlow = "targetBuffPurgeGlow",
         pandemicGlow = "targetdeBuffPandemicGlow",
-        unitFrame = true,
+        unitFrame = true, extraHeight = COLUMN_ROW_HEIGHT,
     })
 
     local focusBorder = AddFrameColumn(285, L["Focus_Frame"], 0, 1, 0, {
         prefix = "focus", buff = "focusBuff", debuff = "focusdeBuff",
         importantGlow = "focusImportantAuraGlow", purgeGlow = "focusBuffPurgeGlow",
         pandemicGlow = "focusdeBuffPandemicGlow",
-        unitFrame = true,
+        unitFrame = true, extraHeight = COLUMN_ROW_HEIGHT,
     })
 
     local playerColumnX = 506

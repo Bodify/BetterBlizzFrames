@@ -70,6 +70,7 @@ local AURA_GROUPS = {
     { key = "EnlargedImportant",      tier = "whitelistenlargedimportant" },
     { key = "EnlargedMine",           tier = "whitelistenlargedmine" },
     { key = "Enlarged",               tier = "whitelistenlarged" },
+    { key = "Mounts",                 tier = "mount" },
     { key = "Purge",                  tier = "purge" },
     { key = "PurgeEnrage",            tier = "purgeenrage" },
     { key = "Mine",                   tier = "mine" },
@@ -182,6 +183,17 @@ function H.RefreshOwnPurgeTypes(S)
     S.ownPurgeTypes = { Magic = magic or nil, Enrage = enrage or nil }
     S.canSoothe = enrage
     return true
+end
+
+function H.RefreshMountSpells()
+    if H.mountSpells and next(H.mountSpells) then return end
+    H.mountSpells = {}
+    for _, mountID in ipairs(C_MountJournal.GetMountIDs()) do
+        local _, spellID = C_MountJournal.GetMountInfoByID(mountID)
+        if spellID then
+            H.mountSpells[spellID] = true
+        end
+    end
 end
 
 local function SortFor(host)
@@ -377,6 +389,7 @@ function BBF.UpdateUserAuraSettings()
         buffPurgeable = db.targetBuffFilterPurgeable,
         buffImportant = db.targetBuffFilterImportant,
         buffDefensives = db.targetBuffFilterDefensives,
+        buffMounts = db.targetBuffFilterMounts,
         debuffCC = db.targetdeBuffFilterCrowdControl,
         debuffDispellable = db.targetdeBuffFilterDispellable,
         debuffDispellableAny = db.targetdeBuffFilterDispellableAny,
@@ -402,6 +415,7 @@ function BBF.UpdateUserAuraSettings()
         buffPurgeable = db.focusBuffFilterPurgeable,
         buffImportant = db.focusBuffFilterImportant,
         buffDefensives = db.focusBuffFilterDefensives,
+        buffMounts = db.focusBuffFilterMounts,
         debuffCC = db.focusdeBuffFilterCrowdControl,
         debuffDispellable = db.focusdeBuffFilterDispellable,
         debuffDispellableAny = db.focusdeBuffFilterDispellableAny,
@@ -419,6 +433,10 @@ function BBF.UpdateUserAuraSettings()
         purgeGlow = db.focusBuffPurgeGlow,
         pandemicGlow = db.focusdeBuffPandemicGlow,
     }
+
+    if S.target.buffMounts or S.focus.buffMounts then
+        H.RefreshMountSpells()
+    end
 
     local friendlyFoeFilters = {
         buffs             = "BuffEnable",
@@ -1589,6 +1607,13 @@ local function BuildCandidateFilters(harmful, tier, cfg, canFilterIDs, mine)
         filters.excludeSpellIDs = MergeSpellSets(filters.excludeSpellIDs, whitelist.all)
     end
 
+    if tier == "mount" then
+        filters.includeSpellIDs = H.mountSpells
+        return filters, not cfg.mountFilter
+    elseif cfg.mountFilter and not WHITELIST_TIERS[tier] and not HIGHLIGHT_TIERS[tier] then
+        filters.excludeSpellIDs = MergeSpellSets(filters.excludeSpellIDs, H.mountSpells)
+    end
+
     if tier == "purge" then
         filters.includeDispelTypes = S.purgeGlowAlways and PURGE_DISPEL_TYPES or S.ownPurgeTypes
     elseif tier == "purgeenrage" then
@@ -1894,6 +1919,7 @@ local function GetFrameConfig(host, harmful)
             blacklist = FriendlyFoeFilter(f, "buffBlacklist", hostile, friendly),
             importantFilter = FriendlyFoeFilter(f, "buffImportant", hostile, friendly),
             defensivesFilter = FriendlyFoeFilter(f, "buffDefensives", hostile, friendly),
+            mountFilter = f.buffMounts and BBF.CanFilterBySpellID(host.unit, true),
             maxCount = host.isPrd and S.prdLimit or MAX_BUFFS_PER_GROUP,
             generalMax = (host.isPrd and S.prdLimit)
                 or (host.isPlayer and MAX_BUFFS_PER_GROUP) or S.maxBuffs,
@@ -2291,9 +2317,11 @@ local function ConfigureContainer(host, container, harmful)
         degradedFilters = {}
         if cfg.importantFilter or cfg.defensivesFilter or cfg.ccFilter then
             degradedBlocked = true
-        elseif cfg.whitelist then
-            if canFilterIDs and listCache.whitelist.any then
-                degradedFilters.includeSpellIDs = listCache.whitelist.all
+        elseif cfg.whitelist or cfg.mountFilter then
+            local whitelisted = cfg.whitelist and canFilterIDs and listCache.whitelist.any
+            local include = MergeSpellSets(whitelisted and listCache.whitelist.all, cfg.mountFilter and H.mountSpells)
+            if include then
+                degradedFilters.includeSpellIDs = include
             else
                 degradedBlocked = true
             end
@@ -2304,7 +2332,7 @@ local function ConfigureContainer(host, container, harmful)
     end
 
     local whitelistFilter = cfg.whitelist and canFilterIDs
-    local categoryOn = (whitelistFilter or cfg.importantFilter or cfg.defensivesFilter
+    local categoryOn = (whitelistFilter or cfg.importantFilter or cfg.defensivesFilter or cfg.mountFilter
         or cfg.ccFilter) and true or false
 
     if plan then
@@ -2336,6 +2364,8 @@ local function ConfigureContainer(host, container, harmful)
                 count = live and (cfg.maxCount or 32) or 0
             elseif cfg.collapsed then
                 count = 0
+            elseif def.tier == "mount" then
+                count = cfg.maxCount or 32
             elseif def.tier == "purge" or def.tier == "purgeenrage" then
                 local live
                 if cfg.purgeable then

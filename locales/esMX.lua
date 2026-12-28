@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "Mostrar solo las auras que se pueden disipar/purg
 L["Important"] = "Importante"
 L["Tooltip_Aura_Filter_Important"] = "Mostrar solo auras importantes.\n(Además de otros filtros)"
 L["Tooltip_Aura_Filter_Defensives"] = "Mostrar solo tiempos de reutilización defensivos.\n(Además de otros filtros)"
+L["Tooltip_Aura_Filter_Mounts"] = "Mostrar solo monturas. Solo funciona en unidades amistosas.\n(Además de otros filtros)"
 L["Tooltip_Aura_Filter_CC"] = "Mostrar solo control de masas.\n(Además de otros filtros)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Activar este filtro aquí quita todas las demás auras (salvo las que encajen con los otros filtros seleccionados).\n\nQuizá te interese la opción \"Auras importantes primero\" de abajo, que simplemente pone delante lo Importante/Defensivos/CC y lo agranda con la escala de auras resaltadas.\n\nA diferencia de la lista blanca, este filtro funciona en cualquier unidad, incluidos los beneficios enemigos."
 

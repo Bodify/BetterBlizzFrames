@@ -1874,6 +1874,7 @@ L["Tooltip_Aura_Purgeable"] = "Only show auras that can be dispelled/purged.\n(P
 L["Important"] = "Important"
 L["Tooltip_Aura_Filter_Important"] = "Only show important auras.\n(Plus other filters)"
 L["Tooltip_Aura_Filter_Defensives"] = "Only show defensive cooldowns.\n(Plus other filters)"
+L["Tooltip_Aura_Filter_Mounts"] = "Only show mounts. Only works on friendly units.\n(Plus other filters)"
 L["Tooltip_Aura_Filter_CC"] = "Only show crowd control.\n(Plus other filters)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Enabling this filter here removes all other auras (except the ones that fit the other filters selected).\n\nYou might be interested in the \"Important Auras First\" setting below which just moves Important/Defensives/CC up front and scales them up via the Highlighted Aura Scale.\n\nUnlike the whitelist this filter works on every unit, including enemy buffs."
 

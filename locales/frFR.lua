@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "Afficher uniquement les auras dissipables.\n(Plus
 L["Important"] = "Importantes"
 L["Tooltip_Aura_Filter_Important"] = "Afficher uniquement les auras importantes.\n(Plus les autres filtres)"
 L["Tooltip_Aura_Filter_Defensives"] = "Afficher uniquement les temps de recharge défensifs.\n(Plus les autres filtres)"
+L["Tooltip_Aura_Filter_Mounts"] = "Afficher uniquement les montures. Fonctionne uniquement sur les unités alliées.\n(Plus les autres filtres)"
 L["Tooltip_Aura_Filter_CC"] = "Afficher uniquement les contrôles de foule.\n(Plus les autres filtres)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Activer ce filtre ici retire toutes les autres auras (sauf celles qui correspondent aux autres filtres sélectionnés).\n\nLe paramètre \"Auras importantes en premier\" ci-dessous peut vous intéresser : il place simplement Importantes/Défensifs/CC devant et les agrandit via l'échelle des auras mises en avant.\n\nContrairement à la liste blanche, ce filtre fonctionne sur toutes les unités, y compris les buffs ennemis."
 

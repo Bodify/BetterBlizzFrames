@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "只顯示可被驅散/淨化的光環。\n（加�
 L["Important"] = "重要"
 L["Tooltip_Aura_Filter_Important"] = "只顯示重要光環。\n（加上其他過濾條件）"
 L["Tooltip_Aura_Filter_Defensives"] = "只顯示防禦性冷卻。\n（加上其他過濾條件）"
+L["Tooltip_Aura_Filter_Mounts"] = "只顯示坐騎。僅對友方單位有效。\n（加上其他過濾條件）"
 L["Tooltip_Aura_Filter_CC"] = "只顯示控場。\n（加上其他過濾條件）"
 L["Tooltip_Aura_Filter_Category_Note"] = "在此啟用此過濾會移除所有其他光環（符合其他已選過濾條件的除外）。\n\n你或許會對下方的「重要光環優先」設定有興趣，它只會把重要/防禦技/控場移到前面，並透過高亮光環縮放將其放大。\n\n與白名單不同，此過濾對所有單位都有效，包括敵方增益。"
 

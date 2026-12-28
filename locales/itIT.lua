@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "Mostra solo le aure che possono essere dissolte/e
 L["Important"] = "Importante"
 L["Tooltip_Aura_Filter_Important"] = "Mostra solo le aure importanti.\n(Più gli altri filtri)"
 L["Tooltip_Aura_Filter_Defensives"] = "Mostra solo i tempi di recupero difensivi.\n(Più gli altri filtri)"
+L["Tooltip_Aura_Filter_Mounts"] = "Mostra solo le cavalcature. Funziona solo sulle unità amichevoli.\n(Più gli altri filtri)"
 L["Tooltip_Aura_Filter_CC"] = "Mostra solo i controlli.\n(Più gli altri filtri)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Attivare qui questo filtro rimuove tutte le altre aure (tranne quelle che corrispondono agli altri filtri selezionati).\n\nPotrebbe interessarti l'impostazione \"Aure importanti per prime\" qui sotto, che porta semplicemente in testa Importante/Difensive/CC e le ingrandisce con la scala delle aure evidenziate.\n\nA differenza della lista bianca, questo filtro funziona su ogni unità, compresi i buff nemici."
 

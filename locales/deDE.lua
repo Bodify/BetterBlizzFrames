@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "Nur Auren anzeigen, die gebannt/gereinigt werden 
 L["Important"] = "Wichtig"
 L["Tooltip_Aura_Filter_Important"] = "Nur wichtige Auren anzeigen.\n(Plus andere Filter)"
 L["Tooltip_Aura_Filter_Defensives"] = "Nur defensive Abklingzeiten anzeigen.\n(Plus andere Filter)"
+L["Tooltip_Aura_Filter_Mounts"] = "Nur Reittiere anzeigen. Funktioniert nur bei freundlichen Einheiten.\n(Plus andere Filter)"
 L["Tooltip_Aura_Filter_CC"] = "Nur Kontrolleffekte anzeigen.\n(Plus andere Filter)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Wenn du diesen Filter hier aktivierst, werden alle anderen Auren entfernt (außer denen, die zu den anderen gewählten Filtern passen).\n\nVielleicht interessiert dich die Einstellung \"Wichtige Auren zuerst\" unten, die Wichtig/Defensive/CC einfach nach vorne holt und über \"Hervorgehobene Auren skalieren\" vergrößert.\n\nIm Gegensatz zur Whitelist funktioniert dieser Filter bei jeder Einheit, auch bei gegnerischen Buffs."
 

@@ -1879,6 +1879,7 @@ L["Tooltip_Aura_Purgeable"] = "仅显示可驱散的光环。\n（加上其他�
 L["Important"] = "重要"
 L["Tooltip_Aura_Filter_Important"] = "仅显示重要光环。\n（加上其他过滤器）"
 L["Tooltip_Aura_Filter_Defensives"] = "仅显示防御技能。\n（加上其他过滤器）"
+L["Tooltip_Aura_Filter_Mounts"] = "仅显示坐骑。仅对友方单位有效。\n（加上其他过滤器）"
 L["Tooltip_Aura_Filter_CC"] = "仅显示控制技能。\n（加上其他过滤器）"
 L["Tooltip_Aura_Filter_Category_Note"] = "在此启用该过滤器会移除所有其他光环（符合其他已选过滤器的除外）。\n\n你可能更需要下方的\"重要光环优先\"设置，它只是将重要/防御/控制光环排到前面并通过高亮光环缩放放大。\n\n与白名单不同，此过滤器对所有单位都有效，包括敌方增益。"
 

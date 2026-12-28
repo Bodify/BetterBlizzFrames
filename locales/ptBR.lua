@@ -1878,6 +1878,7 @@ L["Tooltip_Aura_Purgeable"] = "Mostrar só auras que podem ser dissipadas/expurg
 L["Important"] = "Importante"
 L["Tooltip_Aura_Filter_Important"] = "Mostrar só auras importantes.\n(Mais outros filtros)"
 L["Tooltip_Aura_Filter_Defensives"] = "Mostrar só recargas defensivas.\n(Mais outros filtros)"
+L["Tooltip_Aura_Filter_Mounts"] = "Mostrar só montarias. Só funciona em unidades amigáveis.\n(Mais outros filtros)"
 L["Tooltip_Aura_Filter_CC"] = "Mostrar só controle de grupo.\n(Mais outros filtros)"
 L["Tooltip_Aura_Filter_Category_Note"] = "Ativar este filtro aqui remove todas as outras auras (exceto as que se encaixam nos outros filtros selecionados).\n\nTalvez você se interesse pela configuração \"Auras importantes primeiro\" abaixo, que só traz Importante/Defensivas/CC para a frente e as aumenta com a escala de auras destacadas.\n\nDiferente da lista branca, este filtro funciona em qualquer unidade, inclusive em bônus inimigos."
 

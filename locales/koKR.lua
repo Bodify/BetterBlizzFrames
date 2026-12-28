@@ -1879,6 +1879,7 @@ L["Tooltip_Aura_Purgeable"] = "해제 가능한 오라만 표시합니다.\n(다
 L["Important"] = "중요"
 L["Tooltip_Aura_Filter_Important"] = "중요 오라만 표시합니다.\n(다른 필터 포함)"
 L["Tooltip_Aura_Filter_Defensives"] = "방어 생존기만 표시합니다.\n(다른 필터 포함)"
+L["Tooltip_Aura_Filter_Mounts"] = "탈것만 표시합니다. 우호적 대상에게만 작동합니다.\n(다른 필터 포함)"
 L["Tooltip_Aura_Filter_CC"] = "군중 제어만 표시합니다.\n(다른 필터 포함)"
 L["Tooltip_Aura_Filter_Category_Note"] = "여기서 이 필터를 활성화하면 다른 모든 오라가 제거됩니다 (선택한 다른 필터에 해당하는 오라 제외).\n\n아래의 \"중요 오라 먼저\" 설정은 중요/방어기/군중 제어 오라를 앞으로 옮기고 강조 오라 크기로 키우기만 하므로 원하는 기능일 수 있습니다.\n\n허용 목록과 달리 이 필터는 적 버프를 포함한 모든 유닛에 작동합니다."
 
