@@ -264,6 +264,16 @@ BBF.popupBuilders["BBF_CLASSIC_ORIGINAL_TEXTURES"] = function()
 	}
 end
 
+BBF.popupBuilders["BBF_CHANGE_ALL_TEXTURES"] = function(onAccept)
+	return {
+		text = L["Popup_Change_All_Textures"],
+		buttons = {
+			{ text = L["Yes"], onClick = onAccept },
+			{ text = L["No"] },
+		},
+	}
+end
+
 BBF.popupBuilders["BBF_SYSTEM_MESSAGES_SPAM"] = function()
 	return {
 		text = L["Popup_System_Messages_Spam"]:format(L["System_Messages"]),

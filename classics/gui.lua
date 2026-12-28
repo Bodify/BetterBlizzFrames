@@ -3024,7 +3024,7 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
     local dropdown = CreateFrame("DropdownButton", nil, parentFrame, "WowStyle1DropdownTemplate")
     dropdown:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT", 0, 0)
     dropdown:SetWidth(dropdownWidth or 155)
-    dropdown:SetDefaultText(BetterBlizzFramesDB[settingKey] or L["Select_Texture"])
+    dropdown:SetDefaultText(settingKey and BetterBlizzFramesDB[settingKey] or L["Select_Texture"])
     dropdown.Background:SetVertexColor(0.9,0.9,0.9)
     dropdown.Arrow:SetVertexColor(0.9,0.9,0.9)
 
@@ -3052,12 +3052,23 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
             local itemHeight = 20  -- Each item's height
             local maxScrollExtent = maxVisibleItems * itemHeight
             rootDescription:SetScrollMode(maxScrollExtent)
+            if not settingKey then
+                rootDescription:AddMenuReleasedCallback(function()
+                    for _, texture in pairs(dropdown.texturePool) do
+                        texture:Hide()
+                    end
+                end)
+            end
 
             for index, textureName in ipairs(sortedTextures) do
                 local texturePath = textures[textureName]
 
                 -- Create each item as a button with the background texture
                 local button = rootDescription:CreateButton(textureName, function()
+                    if not settingKey then
+                        toggleFunc(textureName)
+                        return
+                    end
                     BetterBlizzFramesDB[settingKey] = textureName
                     dropdown:SetDefaultText(textureName)
                     toggleFunc(texturePath)
@@ -7837,9 +7848,13 @@ local function guiFrameLook()
         return font, outline
     end
 
+    local textureDropdowns = {}
+
     local function AddTextureDropdown(f, settingKey, func, y)
-        return f.Add(CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
+        local dropdown = f.Add(CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
             { anchorFrame = f, x = 52, y = y, label = L["Texture"] }))
+        textureDropdowns[settingKey] = dropdown
+        return dropdown
     end
 
     local function ReloadWhenOff(self)
@@ -8211,6 +8226,27 @@ local function guiFrameLook()
         AddTextureDropdown(f, "raidFrameManabarTexture", function() BBF.UpdateCustomTextures() end, -26)
         f.Refresh()
     end
+
+    local changeAllTexturesText = CreateSectionHeader(L["Change_All_Textures"], "auctionhouse-icon-buyallarrow", 18, 18, changeRaidFrameManabarTexture, "BOTTOMLEFT", 24, -16)
+
+    local function ChangeAllTextures(textureName)
+        local db = BetterBlizzFramesDB
+        for settingKey, dropdown in pairs(textureDropdowns) do
+            db[settingKey] = textureName
+            dropdown:SetDefaultText(textureName)
+        end
+        BBF.UpdateCustomTextures()
+        BBF.XpBarTexture()
+    end
+
+    local changeAllTextures = CreateTextureDropdown("changeAllTextures", guiFrameLook, L["Select_Texture"], nil, function(textureName)
+        BBF.ShowPopup("BBF_CHANGE_ALL_TEXTURES", function() ChangeAllTextures(textureName) end)
+    end, { anchorFrame = changeAllTexturesText, x = -20, y = 0, label = L["Texture"] }, 180)
+    changeAllTextures:ClearAllPoints()
+    changeAllTextures:SetPoint("TOPLEFT", changeAllTexturesText, "BOTTOMLEFT", -20, -6)
+    CreateTooltipTwo(changeAllTextures, L["Change_All_Textures"], L["Tooltip_Change_All_Textures_Desc"])
+    changeAllTextures.options = {}
+    table.insert(dropdownList, { dropdown = changeAllTextures, label = L["Change_All_Textures"], options = changeAllTextures.options })
 end
 
 local function guiFrameAuras()

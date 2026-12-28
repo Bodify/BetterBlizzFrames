@@ -451,7 +451,7 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
     maxVisibleItems = maxVisibleItems or 25  -- Default to 25 visible items if not provided
 
     local function SelectedText()
-        local value = BetterBlizzFramesDB[settingKey]
+        local value = settingKey and BetterBlizzFramesDB[settingKey]
         for _, option in ipairs(topOptions or {}) do
             if option.value == value then return option.label end
         end
@@ -500,6 +500,13 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
             local itemHeight = 20  -- Each item's height
             local maxScrollExtent = maxVisibleItems * itemHeight
             rootDescription:SetScrollMode(maxScrollExtent)
+            if not settingKey then
+                rootDescription:AddMenuReleasedCallback(function()
+                    for _, texture in pairs(dropdown.texturePool) do
+                        texture:Hide()
+                    end
+                end)
+            end
 
             if topOptions then
                 for index, option in ipairs(topOptions) do
@@ -538,6 +545,10 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
 
                 -- Create each item as a button with the background texture
                 local button = rootDescription:CreateButton(textureName, function()
+                    if not settingKey then
+                        toggleFunc(textureName)
+                        return
+                    end
                     BetterBlizzFramesDB[settingKey] = textureName
                     dropdown:SetDefaultText(textureName)
                     toggleFunc(texturePath)
@@ -11687,9 +11698,13 @@ local function guiFrameLook()
         return font, outline
     end
 
+    local textureDropdowns = {}
+
     local function AddTextureDropdown(f, settingKey, func, y, topOptions)
-        return f.Add(CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
+        local dropdown = f.Add(CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
             { anchorFrame = f, x = 52, y = y, label = L["Texture"] }, nil, nil, topOptions))
+        textureDropdowns[settingKey] = dropdown
+        return dropdown
     end
 
     local function AddTextureRow(f, settingKey, func, y, topOptions)
@@ -12120,7 +12135,7 @@ local function guiFrameLook()
         local health = f.Add(CreateCheckbox("useCustomTextureForSelf", L["Tooltip_Change_PRD_Healthbar_Texture_Desc"], f))
         health:SetPoint("TOPLEFT", extraBars, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
         CreateTooltipTwo(health, L["Tooltip_Change_PRD_Healthbar_Texture_Desc"], L["Tooltip_Change_PRD_Healthbar_Texture_Full_Desc"])
-        f.Add(CreateTextureDropdown("prdHealthbarTexture", f, L["Select_Texture"], "customTextureSelf", function()
+        textureDropdowns.customTextureSelf = f.Add(CreateTextureDropdown("prdHealthbarTexture", f, L["Select_Texture"], "customTextureSelf", function()
             BBF.TexturePRD()
         end, { anchorFrame = health, x = 22, y = -2, label = L["Texture"] }), function() return health:GetChecked() end)
 
@@ -12131,7 +12146,7 @@ local function guiFrameLook()
         fancy:SetPoint("LEFT", mana.Text, "RIGHT", 0, 0)
         CreateTooltipTwo(fancy, L["Keep_Fancy_Manabars"], L["Tooltip_Keep_Fancy_PRD_Mana_Desc"])
         fancy:HookScript("OnClick", function() BBF.TexturePRD() end)
-        f.Add(CreateTextureDropdown("prdManabarTexture", f, L["Select_Texture"], "customTextureSelfMana", function()
+        textureDropdowns.customTextureSelfMana = f.Add(CreateTextureDropdown("prdManabarTexture", f, L["Select_Texture"], "customTextureSelfMana", function()
             BBF.TexturePRD()
         end, { anchorFrame = mana, x = 22, y = -2, label = L["Texture"] }), function() return mana:GetChecked() end)
 
@@ -12381,17 +12396,15 @@ local function guiFrameLook()
 
             if BBF.addUnitFrameBgTexture then
                 BBF.addUnitFrameBgTexture:SetChecked(self:GetChecked())
-                if BBF.addUnitFrameBgTexture.parent then
-                    local clrFx = BBF.addUnitFrameBgTexture.parent
-                    if clrFx.unitFrameBgTextureColor then
-                        clrFx.unitFrameBgTextureColor:SetAlpha(alpha)
-                    end
-                    if clrFx.unitFrameBgTextureManaColor then
-                        clrFx.unitFrameBgTextureManaColor:SetAlpha(alpha)
-                    end
-                    if clrFx.unitFrameBgTexture then
-                        clrFx.unitFrameBgTexture:SetEnabled(self:GetChecked())
-                    end
+                local clrFx = BBF.addUnitFrameBgTexture:GetParent()
+                if clrFx.unitFrameBgTextureColor then
+                    clrFx.unitFrameBgTextureColor:SetAlpha(alpha)
+                end
+                if clrFx.unitFrameBgTextureManaColor then
+                    clrFx.unitFrameBgTextureManaColor:SetAlpha(alpha)
+                end
+                if clrFx.unitFrameBgTexture then
+                    clrFx.unitFrameBgTexture:SetEnabled(self:GetChecked())
                 end
             end
 
@@ -12458,17 +12471,15 @@ local function guiFrameLook()
 
             if BBF.changePartyRaidFrameBackgroundColor then
                 BBF.changePartyRaidFrameBackgroundColor:SetChecked(self:GetChecked())
-                if BBF.changePartyRaidFrameBackgroundColor.parent then
-                    local clrFx = BBF.changePartyRaidFrameBackgroundColor.parent
-                    if clrFx.partyRaidFrameBackgroundHealthColor then
-                        clrFx.partyRaidFrameBackgroundHealthColor:SetAlpha(alpha)
-                    end
-                    if clrFx.partyRaidFrameBackgroundManaColor then
-                        clrFx.partyRaidFrameBackgroundManaColor:SetAlpha(alpha)
-                    end
-                    if clrFx.raidFrameBgTexture then
-                        clrFx.raidFrameBgTexture:SetEnabled(self:GetChecked())
-                    end
+                local clrFx = BBF.changePartyRaidFrameBackgroundColor:GetParent()
+                if clrFx.partyRaidFrameBackgroundHealthColor then
+                    clrFx.partyRaidFrameBackgroundHealthColor:SetAlpha(alpha)
+                end
+                if clrFx.partyRaidFrameBackgroundManaColor then
+                    clrFx.partyRaidFrameBackgroundManaColor:SetAlpha(alpha)
+                end
+                if clrFx.raidFrameBgTexture then
+                    clrFx.raidFrameBgTexture:SetEnabled(self:GetChecked())
                 end
             end
 
@@ -12477,6 +12488,41 @@ local function guiFrameLook()
         BBF.raidFrameBgTextureDropdown = raidFrameBgTexture
         f.Refresh()
     end
+
+    local changeAllTexturesText = CreateSectionHeader(L["Change_All_Textures"], "auctionhouse-icon-buyallarrow", 18, 18, changePartyRaidFrameBackgroundColor, "BOTTOMLEFT", 24, -16)
+
+    local function ChangeAllTextures(textureName)
+        local db = BetterBlizzFramesDB
+        for settingKey, dropdown in pairs(textureDropdowns) do
+            db[settingKey] = textureName
+            dropdown:SetDefaultText(textureName)
+        end
+        if BBF.addUnitFrameBgTexture then
+            local clrFx = BBF.addUnitFrameBgTexture:GetParent()
+            clrFx.unitFrameBgTexture:SetDefaultText(textureName)
+            clrFx.raidFrameBgTexture:SetDefaultText(textureName)
+        end
+        BBF.UpdateCustomTextures()
+        BBF.XpBarTexture()
+        BBF.UpdateCastbarBackgrounds()
+        BBF.SetCompactUnitFramesBackground()
+        BBF.DamageMeterTexture()
+        if db.addUnitFrameBgTexture then
+            BBF.UnitFrameBackgroundTexture()
+        end
+        if db.changePrdTextures then
+            BBF.TexturePRD()
+        end
+    end
+
+    local changeAllTextures = CreateTextureDropdown("changeAllTextures", contentFrame, L["Select_Texture"], nil, function(textureName)
+        BBF.ShowPopup("BBF_CHANGE_ALL_TEXTURES", function() ChangeAllTextures(textureName) end)
+    end, { anchorFrame = changeAllTexturesText, x = -20, y = 0, label = L["Texture"] }, 180)
+    changeAllTextures:ClearAllPoints()
+    changeAllTextures:SetPoint("TOPLEFT", changeAllTexturesText, "BOTTOMLEFT", -20, -6)
+    CreateTooltipTwo(changeAllTextures, L["Change_All_Textures"], L["Tooltip_Change_All_Textures_Desc"])
+    changeAllTextures.options = {}
+    table.insert(dropdownList, { dropdown = changeAllTextures, label = L["Change_All_Textures"], options = changeAllTextures.options })
 end
 
 local function guiFrameAuras()
