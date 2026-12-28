@@ -7,6 +7,7 @@
 - Highlight Casts On Me: Right-click for new "Glow Icon" and "Use Custom Highlight Color" settings.
 - Font & Texture: "Use SLUG Fonts" setting for the different font change functions.
 - Font & Texture: "Font Shadow" setting in each font popup.
+- Font & Texture: "Change All Textures" dropdown. Sets the same texture on every texture option on the page.
 - Auras: Right-click "Under one min" filter to change it from 60 seconds to whatever you want.
 - Tooltip Tweaks: "Guild Color" setting with color picker, on by default.
 - Aura Whitelist: Shift + Right-click the Enlarge or Important Glow checkbox to only enlarge or glow your own aura.
