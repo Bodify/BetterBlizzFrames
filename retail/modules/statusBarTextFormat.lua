@@ -137,6 +137,9 @@ function BBF.HookStatusBarText()
     BBF.statusBarTextFormatMode = statusTextSetting
     BBF.statusBarTextFormatSingle = singleDisplay
     BBF.statusBarTextHookBBF = true
+    if BBF.UpdateManaOnlyTexts then
+        BBF.UpdateManaOnlyTexts()
+    end
 end
 local centeredBars
 local centeredBarsApplying = false

@@ -180,6 +180,11 @@ local function KeepTextHidden(text, alpha)
     SetHiddenTextAlpha(text, 0)
 end
 
+local function KeepColoredTextHidden(text)
+    if not text.bbfStatusTextHiders then return end
+    SetHiddenTextAlpha(text, 0)
+end
+
 function BBF.SetStatusTextHidden(text, owner, hidden)
     if not text then return end
     local hiders = text.bbfStatusTextHiders
@@ -191,6 +196,9 @@ function BBF.SetStatusTextHidden(text, owner, hidden)
             if not text.bbfStatusTextHideHooked then
                 text.bbfStatusTextHideHooked = true
                 hooksecurefunc(text, "SetAlpha", KeepTextHidden)
+                if text.SetTextColor then
+                    hooksecurefunc(text, "SetTextColor", KeepColoredTextHidden)
+                end
             end
         end
         hiders[owner] = true

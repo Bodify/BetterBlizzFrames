@@ -217,9 +217,8 @@ local function CreateManaOnlyBar(isActive, extraEvent)
     local manaType = Enum.PowerType.Mana
     local active = false
     local guard = false
-
-    local hider = CreateFrame("Frame", nil, stock)
-    hider:Hide()
+    local needsPlacing = true
+    local wasCentered
 
     local bar = CreateFrame("StatusBar", nil, stock)
     bar:SetAllPoints(stock)
@@ -321,31 +320,20 @@ local function CreateManaOnlyBar(isActive, extraEvent)
     hooksecurefunc(stock, "SetStatusBarTexture", OnStockLook)
     hooksecurefunc(stock, "SetStatusBarColor", OnStockLook)
 
-    local regions = { stock.Spark }
+    local function MarkMoved()
+        needsPlacing = true
+    end
+
     for _, key in ipairs(manaOnlyTextKeys) do
-        regions[#regions + 1] = stock[key]
+        hooksecurefunc(stock[key], "SetParent", MarkMoved)
+        hooksecurefunc(stock[key], "SetScale", MarkMoved)
     end
 
-    local function HideRegion(region)
-        if region:GetParent() == hider then return end
-        region.bbfManaOnlyParent = region:GetParent()
-        guard = true
-        region:SetParent(hider)
-        guard = false
-    end
-
-    local function RestoreRegion(region)
-        if region:GetParent() ~= hider then return end
-        guard = true
-        region:SetParent(region.bbfManaOnlyParent)
-        guard = false
-    end
-
-    for _, region in ipairs(regions) do
-        hooksecurefunc(region, "SetParent", function(self)
-            if guard or not active then return end
-            HideRegion(self)
-        end)
+    local function HideStockTexts(hidden)
+        BBF.SetStatusTextHidden(stock.Spark, "manaOnly", hidden)
+        for _, key in ipairs(manaOnlyTextKeys) do
+            BBF.SetStatusTextHidden(stock[key], "manaOnly", hidden)
+        end
     end
 
     local function TextLayout(key)
@@ -366,33 +354,49 @@ local function CreateManaOnlyBar(isActive, extraEvent)
         return point, anchor, x, y
     end
 
-    local function SyncText(key)
+    local function StyleText(key)
         local own, src = bar.texts[key], stock[key]
-        local parent = src.bbfManaOnlyParent
-        if not parent or parent == BBF.hiddenFrame then
-            own:SetParent(hider)
-            return
-        end
-        own:SetParent(parent == stock and bar or parent)
+        local alpha = own:GetAlpha()
         own:SetDrawLayer(src:GetDrawLayer())
         own:SetFontObject(src:GetFontObject())
         local font, size, flags = src:GetFont()
         if font then
             own:SetFont(font, size, flags)
         end
-        own:SetTextColor(BBF.ReadColor(src, true))
+        local r, g, b = BBF.ReadColor(src, true)
+        own:SetTextColor(r, g, b, alpha)
         own:SetShadowColor(src:GetShadowColor())
         own:SetShadowOffset(src:GetShadowOffset())
-        own:SetScale(src:GetScale())
-        own:ClearAllPoints()
-        if key == "RightText" and db.centerCurrentValueOnBars then
-            own:SetPoint("CENTER", bar.texts.ManaBarText, "CENTER", 0, 0)
-            own:SetJustifyH("CENTER")
-            return
+    end
+
+    local function PlaceTexts()
+        local centered = db.centerCurrentValueOnBars
+        local layoutActive = BBF.StatusTextsActive(PlayerFrame)
+        if layoutActive and not needsPlacing and centered == wasCentered then return end
+        needsPlacing = not layoutActive
+        wasCentered = centered
+        for _, key in ipairs(manaOnlyTextKeys) do
+            local own, src = bar.texts[key], stock[key]
+            local parent = src:GetParent()
+            own:SetParent(parent == stock and bar or parent)
+            own:SetScale(src:GetScale())
+            own:ClearAllPoints()
+            if key == "RightText" and centered then
+                own:SetPoint("CENTER", bar.texts.ManaBarText, "CENTER", 0, 0)
+                own:SetJustifyH("CENTER")
+            else
+                local point, anchor, x, y = TextLayout(key)
+                own:SetPoint(point, anchor, point, x, y)
+                own:SetJustifyH(point)
+            end
         end
-        local point, anchor, x, y = TextLayout(key)
-        own:SetPoint(point, anchor, point, x, y)
-        own:SetJustifyH(point)
+        BBF.ApplyStatusTexts(PlayerFrame)
+    end
+
+    local function HideTexts()
+        bar.LeftText:Hide()
+        bar.RightText:Hide()
+        bar.TextString:Hide()
     end
 
     local function GetMana()
@@ -401,17 +405,14 @@ local function CreateManaOnlyBar(isActive, extraEvent)
 
     local function UpdateTexts()
         if not active then return end
-        if BetterBlizzFramesDB.alwaysHideStatusBarTexts then
-            bar.LeftText:Hide()
-            bar.RightText:Hide()
-            bar.TextString:Hide()
+        local mana, maxMana = GetMana()
+        local noMana = not issecretvalue(maxMana) and maxMana <= 0
+        if noMana or BetterBlizzFramesDB.alwaysHideStatusBarTexts then
+            HideTexts()
             return
         end
-        local mana, maxMana = GetMana()
         if issecretvalue(mana) or issecretvalue(maxMana) then
-            bar.LeftText:Hide()
-            bar.RightText:Hide()
-            bar.TextString:Hide()
+            HideTexts()
             local shown = (stock.cvar and GetCVar(stock.cvar) == "1" and stock.textLockable) or stock.forceShow or ((stock.lockShow or 0) > 0 and not stock.forceHideText)
             if shown then
                 local mode = GetCVar("statusTextDisplay")
@@ -466,7 +467,9 @@ local function CreateManaOnlyBar(isActive, extraEvent)
             bar.LeftText:Hide()
         end
     end
-    hooksecurefunc(stock, "UpdateTextString", UpdateTexts)
+    hooksecurefunc(stock, "ShowStatusBarText", UpdateTexts)
+    hooksecurefunc(stock, "HideStatusBarText", UpdateTexts)
+    hooksecurefunc(stock, "SetForceShow", UpdateTexts)
     BBF.UpdateManaOnlyTexts = UpdateTexts
 
     local function UpdateValue(snap)
@@ -501,24 +504,16 @@ local function CreateManaOnlyBar(isActive, extraEvent)
         active = state
         HideFill()
         SetStockAlpha(state and 0 or 1)
-        for _, region in ipairs(regions) do
-            if state then
-                HideRegion(region)
-            else
-                RestoreRegion(region)
-            end
-        end
+        HideStockTexts(state)
         bar:SetShown(state)
         if state then
             for _, key in ipairs(manaOnlyTextKeys) do
-                SyncText(key)
+                StyleText(key)
             end
-            BBF.ApplyStatusTexts(PlayerFrame)
+            PlaceTexts()
             UpdateValue(true)
         else
-            for _, key in ipairs(manaOnlyTextKeys) do
-                bar.texts[key]:SetParent(hider)
-            end
+            HideTexts()
         end
     end
 
@@ -530,10 +525,15 @@ local function CreateManaOnlyBar(isActive, extraEvent)
     f:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
     f:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:RegisterEvent("CVAR_UPDATE")
     if extraEvent then
         f:RegisterEvent(extraEvent)
     end
-    f:SetScript("OnEvent", function(_, evt, _, ptype)
+    f:SetScript("OnEvent", function(_, evt, arg1, ptype)
+        if evt == "CVAR_UPDATE" then
+            if arg1 == "statusText" or arg1 == "statusTextDisplay" then UpdateTexts() end
+            return
+        end
         if (evt == "UNIT_POWER_FREQUENT" or evt == "UNIT_MAXPOWER") and ptype ~= "MANA" then return end
         Refresh()
     end)
