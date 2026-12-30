@@ -1,3 +1,21 @@
+# BetterBlizzFrames 2.2.6b
+## All versions
+### New
+- Misc: "CD Finish Effect" setting for ActionBars. Plays an effect when a cooldown finishes, with effects from OmniCC and some new ones. Right-click to tweak its settings.
+### Bugfix
+- Fix custom fonts sometimes not loading after restarting the game.
+## Retail & Forever
+### New
+- Misc: "CDM Finish Effect" setting. Same as CD Finish Effect but for the Cooldown Manager.
+- Font & Texture: "Keep Texture Color" setting in the castbar texture popup. Keeps the texture's original color.
+### Bugfix
+- After changes from 2.2.6 custom castbar textures didnt get desaturated anymore. If you had a colored texture set then colors changed. Custom textures are now back to being desaturated by default but a new "Keep Texture Color" setting is available if wanted. Most textures are grayscale but it isnt a requirement.
+- "Druid: Only show mana": Fix mana text sometimes ending up in the wrong position after leaving a form (hopefully)
+- "Druid: Only show mana": Fix mana text not being 100% aligned with the health text.
+## Forever
+### Tweak
+- Update Xaryu profile (www.twitch.tv/xaryu). Thank you for sharing!
+
 # BetterBlizzFrames 2.2.6
 ## All versions
 ### New
