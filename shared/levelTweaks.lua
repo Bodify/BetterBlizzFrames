@@ -93,7 +93,7 @@ local function ApplyFont(fs)
     if not wantFile then return end
     if wantFile == file and (wantFlags or "") == (flags or "") then return end
     fs.bbfLevelFontBusy = true
-    fs:SetFont(wantFile, size, wantFlags or "")
+    BBF.SetFont(fs, wantFile, size, wantFlags or "")
     fs.bbfLevelFontBusy = nil
 end
 

@@ -373,7 +373,7 @@ local function CreateKickPopupFrame()
     if fontName then
         local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
         if fontPath then
-            popup.label:SetFont(fontPath, 18, outlineFlag)
+            BBF.SetFont(popup.label, fontPath, 18, outlineFlag)
         end
     else
         local existingFont, existingSize = popup.label:GetFont()
@@ -529,7 +529,7 @@ function BBF.UpdateKickPopupFont()
     if fontName then
         local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
         if fontPath then
-            popup.label:SetFont(fontPath, 18, outlineFlag)
+            BBF.SetFont(popup.label, fontPath, 18, outlineFlag)
         end
     else
         local existingFont, existingSize = popup.label:GetFont()

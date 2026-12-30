@@ -474,6 +474,16 @@ local defaultSettings = {
     actionBarFontShadow = false,
     actionBarCDFontShadow = true,
     useSlugFonts = false,
+    cdFinishEffect = false,
+    cdFinishEffectType = "pulse",
+    cdFinishEffectMinDuration = 4,
+    cdFinishEffectScale = 1,
+    cdFinishEffectSpeed = 1,
+    cdFinishEffectUseColor = false,
+    cdFinishEffectColor = {1, 1, 1, 1},
+    cdFinishEffectSolid = false,
+    cdFinishEffectLongAlert = false,
+    cdFinishEffectLongAlertMinutes = 5,
     actionBarStackTextColor = false,
     actionBarStackTextColorRGB = {1, 0.82, 0, 1},
     actionBarCDTextColor = false,
@@ -3412,6 +3422,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.ActionBarCooldownFont()
             BBF.ActionBarCooldownTextColor()
             BBF.ActionBarStackTextColor()
+            BBF.CDFinishEffect()
             --TurnOnEnabledFeaturesOnLogin()
             BBF.RaiseTargetCastbarStratas()
             BBF.ReduceEditModeAlpha()

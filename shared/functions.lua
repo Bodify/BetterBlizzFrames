@@ -1081,6 +1081,32 @@ function BBF.OnCompactFrameSetup(fn)
     compactSetupCallbacks[#compactSetupCallbacks + 1] = fn
 end
 
+do
+    local hooked, wasHidden
+
+    local function ApplyCompact(frame)
+        frame.aggroHighlight:SetAlpha(BetterBlizzFramesDB.hidePartyAggroHighlight and 0 or 1)
+    end
+
+    function BBF.UpdatePartyAggroHighlight()
+        local hide = BetterBlizzFramesDB.hidePartyAggroHighlight
+        if not hide and not wasHidden then return end
+        wasHidden = hide
+        if not hooked then
+            hooked = true
+            BBF.OnCompactFrameSetup(ApplyCompact)
+            hooksecurefunc(PartyFrame, "InitializePartyMemberFrames", BBF.UpdatePartyAggroHighlight)
+        end
+        BBF.ForEachCompactFrame(ApplyCompact)
+        for member in PartyFrame.PartyMemberFramePool:EnumerateActive() do
+            member.Flash:SetAlpha(hide and 0 or 1)
+        end
+        if not hide and BBF.UpdateCalmerCombatGlow then
+            BBF.UpdateCalmerCombatGlow()
+        end
+    end
+end
+
 function BBF.LayoutSettingsBoxes(titles, relativeTo, columns, rows)
     table.sort(titles, function(a, b)
         return strcmputf8i(a:GetText(), b:GetText()) < 0
@@ -1242,5 +1268,98 @@ do
         frame:HookScript("OnHide", OnClose)
         frame:HookScript("OnMouseDown", BringToFront)
         frame:HookScript("OnDragStart", BringToFront)
+    end
+end
+
+do
+    local HOVER_DELAY = 0.05
+    local afterCombat = {}
+    local preview, timer, hookedMenu, eventFrame
+
+    local function Apply(apply)
+        BBF.hoverPreviewing = true
+        apply()
+        BBF.hoverPreviewing = nil
+    end
+
+    local function RestoreValues()
+        for _, key in ipairs(preview.keys) do
+            BetterBlizzFramesDB[key] = preview.saved[key]
+        end
+    end
+
+    local function CreateEventFrame()
+        eventFrame = CreateFrame("Frame")
+        eventFrame:SetScript("OnEvent", function(self, event)
+            if event == "PLAYER_LOGOUT" then
+                RestoreValues()
+                return
+            end
+            self:UnregisterEvent(event)
+            for apply in pairs(afterCombat) do
+                Apply(apply)
+            end
+            wipe(afterCombat)
+        end)
+    end
+
+    function BBF.EndHoverPreview()
+        if timer then
+            timer:Cancel()
+            timer = nil
+        end
+        if not preview then return end
+        local apply = preview.apply
+        RestoreValues()
+        preview = nil
+        eventFrame:UnregisterEvent("PLAYER_LOGOUT")
+        Apply(apply)
+        if InCombatLockdown() then
+            afterCombat[apply] = true
+            eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        end
+    end
+
+    local function StartPreview(keys, value, apply)
+        if InCombatLockdown() then return end
+        if preview and preview.apply ~= apply then
+            BBF.EndHoverPreview()
+        end
+        if not preview then
+            preview = { keys = keys, saved = {}, apply = apply }
+            for _, key in ipairs(keys) do
+                preview.saved[key] = BetterBlizzFramesDB[key]
+            end
+            if not eventFrame then CreateEventFrame() end
+            eventFrame:RegisterEvent("PLAYER_LOGOUT")
+        end
+        for _, key in ipairs(keys) do
+            BetterBlizzFramesDB[key] = value
+        end
+        Apply(apply)
+    end
+
+    local function Queue(callback)
+        if timer then timer:Cancel() end
+        timer = C_Timer.NewTimer(HOVER_DELAY, function()
+            timer = nil
+            callback()
+        end)
+    end
+
+    function BBF.AddHoverPreview(rootDescription, description, keys, value, apply)
+        if type(keys) == "string" then
+            keys = { keys }
+        end
+        description:HookOnEnter(function()
+            Queue(function() StartPreview(keys, value, apply) end)
+        end)
+        description:HookOnLeave(function()
+            Queue(BBF.EndHoverPreview)
+        end)
+        if hookedMenu ~= rootDescription then
+            hookedMenu = rootDescription
+            rootDescription:AddMenuReleasedCallback(BBF.EndHoverPreview)
+        end
     end
 end

@@ -22,6 +22,7 @@ shared\settingsSearch.lua
 shared\classIndicator.lua
 shared\timerFormatter.lua
 shared\actionBarTweaks.lua
+shared\cdFinishEffect.lua
 shared\interruptRange.lua
 shared\snowfallKeypress.lua
 shared\fastLoot.lua

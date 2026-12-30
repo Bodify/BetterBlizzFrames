@@ -83,7 +83,7 @@ local function ApplyFont(text, path)
     end
     local font, size, flags = unpack(text.bbLoCFont)
     if font and size then
-        text:SetFont(path or font, size, flags)
+        BBF.SetFont(text, path or font, size, flags)
     end
 end
 
@@ -207,7 +207,7 @@ local function CreateSchoolText(frame, anchor, size)
     local text = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     text:SetPoint("BOTTOM", anchor, "BOTTOM", 0, 1)
     text:SetJustifyH("CENTER")
-    text:SetFont(SCHOOL_FONT, size, "OUTLINE")
+    BBF.SetFont(text, SCHOOL_FONT, size, "OUTLINE")
     return text
 end
 
@@ -238,7 +238,7 @@ local function ApplyCountdownStyle(cooldown)
         end
         local font, size, flags = unpack(cooldown.bbLoCFont)
         if font and size then
-            text:SetFont(FontPath("lossOfControlNumberFont") or font, size * (db.lossOfControlCountdownScale or 1), flags)
+            BBF.SetFont(text, FontPath("lossOfControlNumberFont") or font, size * (db.lossOfControlCountdownScale or 1), flags)
         end
         local color = db.lossOfControlTimerBaseColor or WHITE
         text:SetTextColor(color[1], color[2], color[3], color[4] or 1)

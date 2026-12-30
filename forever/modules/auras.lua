@@ -1080,7 +1080,7 @@ function H.ApplyAuraFont(text, font)
         base = { text:GetFont() }
         text.bbfAuraFont = base
     end
-    text:SetFont(font[1] or base[1], base[2], font[2] or base[3])
+    BBF.SetFont(text, font[1] or base[1], base[2], font[2] or base[3])
 end
 
 local function ApplyDurationFont(timer, style)
@@ -1090,7 +1090,7 @@ local function ApplyDurationFont(timer, style)
     if style.durationFontKey or timer.bbfOgShadow then
         BBF.SetFontShadow(timer, style.durationFontKey and "buffDurationFontShadow")
     end
-    timer:SetFont(BBF.BuffDurationFontOverride(font and font[1] or base[1], base[2], font and font[2] or (style.durationOutline and "OUTLINE") or base[3]))
+    BBF.SetFont(timer, BBF.BuffDurationFontOverride(font and font[1] or base[1], base[2], font and font[2] or (style.durationOutline and "OUTLINE") or base[3]))
 end
 
 function H.PlacePlayerDuration(timer, anchor, style)

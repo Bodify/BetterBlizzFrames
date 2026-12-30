@@ -349,7 +349,7 @@ local function ApplyGuiFontToTooltip()
                     end
                 end
                 if original then
-                    fontString:SetFont(fontPath or original[1], math.max(original[2] + sizeDelta, 6), original[3])
+                    BBF.SetFont(fontString, fontPath or original[1], math.max(original[2] + sizeDelta, 6), original[3])
                 end
             end
         end
@@ -418,11 +418,13 @@ local function CreateFontDropdown(name, parentFrame, defaultText, settingKey, to
 
             -- Optional "no font" entry at the top that clears the setting
             if noneText then
-                rootDescription:CreateButton(noneText, function()
+                local noneButton = rootDescription:CreateButton(noneText, function()
+                    BBF.EndHoverPreview()
                     BetterBlizzFramesDB[settingKey] = nil
                     dropdown:SetDefaultText(noneText)
                     toggleFunc(nil)
                 end)
+                BBF.AddHoverPreview(rootDescription, noneButton, settingKey, nil, toggleFunc)
                 MenuDivider(rootDescription)
             end
 
@@ -431,12 +433,14 @@ local function CreateFontDropdown(name, parentFrame, defaultText, settingKey, to
 
                 -- Create each item as a button with the custom font
                 local button = rootDescription:CreateButton("                                                  ", function()
+                    BBF.EndHoverPreview()
                     BetterBlizzFramesDB[settingKey] = fontName
                     -- dropdown.customFontText:SetText(fontName)
                     -- dropdown.customFontText:SetFont(fontPath, 12)
                     dropdown:SetDefaultText(BetterBlizzFramesDB[settingKey] or defaultText)
                     toggleFunc(fontPath)
                 end)
+                BBF.AddHoverPreview(rootDescription, button, settingKey, fontName, toggleFunc)
 
                 -- Use the pooled font string for each button
                 button:AddInitializer(function(button)
@@ -537,10 +541,12 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
             if topOptions then
                 for index, option in ipairs(topOptions) do
                     local button = rootDescription:CreateButton(option.label, function()
+                        BBF.EndHoverPreview()
                         BetterBlizzFramesDB[settingKey] = option.value
                         dropdown:SetDefaultText(option.label)
                         toggleFunc(option.value)
                     end)
+                    BBF.AddHoverPreview(rootDescription, button, settingKey, option.value, toggleFunc)
                     button:AddInitializer(function(button)
                         local textureBackground = dropdown.topTexturePool[index]
                         if not textureBackground then
@@ -571,6 +577,7 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
 
                 -- Create each item as a button with the background texture
                 local button = rootDescription:CreateButton(textureName, function()
+                    BBF.EndHoverPreview()
                     if not settingKey then
                         toggleFunc(textureName)
                         return
@@ -579,6 +586,7 @@ local function CreateTextureDropdown(name, parentFrame, labelText, settingKey, t
                     dropdown:SetDefaultText(textureName)
                     toggleFunc(texturePath)
                 end)
+                BBF.AddHoverPreview(rootDescription, button, settingKey or dropdown.previewKeys, textureName, settingKey and toggleFunc or dropdown.previewApply)
 
                 -- Use the pooled texture for the background on each button
                 button:AddInitializer(function(button)
@@ -662,6 +670,7 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
             local displayText = GetLocalizedText(option)
             -- Create each item as a button
             local button = rootDescription:CreateButton(displayText, function()
+                BBF.EndHoverPreview()
                 if option == "DEFAULT" then
                     BetterBlizzFramesDB[settingKey] = nil
                 else
@@ -672,6 +681,10 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
                     toggleFunc(option)
                 end
             end)
+
+            if settingKey:find("Font") then
+                BBF.AddHoverPreview(rootDescription, button, settingKey, option ~= "DEFAULT" and (tonumber(option) or option) or nil, toggleFunc)
+            end
 
             -- Add the text initializer for the button
             button:AddInitializer(function(button)
@@ -686,6 +699,7 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
 
     -- Reset dropdown contents when closed
     hooksecurefunc(dropdown, "OnMenuClosed", function()
+        BBF.EndHoverPreview()
         dropdown:SetDefaultText(GetLocalizedText(BetterBlizzFramesDB[settingKey]) or (L["Select"].." "..labelText))
     end)
 
@@ -1725,6 +1739,12 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
                 elseif element == "actionBarCDTextLowThreshold" or element == "actionBarCDTextHighThreshold" then
                     BetterBlizzFramesDB[element] = value
                     BBF.ActionBarCooldownTextColor()
+                elseif element == "cdFinishEffectMinDuration" or element == "cdFinishEffectScale" or element == "cdFinishEffectSpeed" or element == "cdFinishEffectLongAlertMinutes" then
+                    BetterBlizzFramesDB[element] = value
+                    BBF.CDFinishEffect()
+                elseif element == "cdmFinishEffectMinDuration" or element == "cdmFinishEffectScale" or element == "cdmFinishEffectSpeed" or element == "cdmFinishEffectLongAlertMinutes" then
+                    BetterBlizzFramesDB[element] = value
+                    BBF.CDMFinishEffect()
                 elseif element == "cdmCDTextLowThreshold" or element == "cdmCDTextHighThreshold" then
                     BetterBlizzFramesDB[element] = value
                     BBF.CDMCooldownTextColor()
@@ -5514,6 +5534,191 @@ local function SetWidgetsEnabled(widgets, enabled)
             DisableElement(widget)
         end
     end
+end
+
+local function OpenFinishEffectWindow(windowKey, title, prefix, apply, anchor)
+    local f = BBF[windowKey]
+    if not f then
+        f = CreateSettingsPopup("BBF" .. windowKey, title, 240, 460)
+
+        local previewBox = CreateBorderedFrame(f, 204, 104, 0, 0, f)
+        previewBox:ClearAllPoints()
+        previewBox:SetPoint("BOTTOM", f, "BOTTOM", 2, 14)
+        previewBox:SetFrameLevel(f:GetFrameLevel() + 1)
+        local previewTitle = previewBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        previewTitle:SetPoint("TOP", previewBox, "TOP", 0, -7)
+        previewTitle:SetFont(fontSmall, 13)
+        previewTitle:SetText(L["Preview"])
+
+        local preview = CreateFrame("Button", nil, previewBox)
+        preview:SetSize(30, 30)
+        preview:SetPoint("BOTTOM", previewBox, "BOTTOM", 0, 28)
+        preview.icon = preview:CreateTexture(nil, "ARTWORK")
+        preview.icon:SetAllPoints(preview)
+        preview.icon:SetTexture("Interface\\Icons\\Spell_Frost_Frost")
+
+        local mask = preview:CreateMaskTexture()
+        local border = preview:CreateTexture(nil, "OVERLAY")
+        preview.bbfBorder = border
+        if prefix == "cdmFinishEffect" then
+            preview.bbfCDM = true
+            mask:SetAtlas("UI-HUD-CoolDownManager-Mask")
+            mask:SetPoint("TOPLEFT", preview.icon, "TOPLEFT", 1, -1)
+            mask:SetPoint("BOTTOMRIGHT", preview.icon, "BOTTOMRIGHT", -1, 1)
+            border:SetAtlas("UI-HUD-CoolDownManager-IconOverlay")
+            border:SetPoint("TOPLEFT", preview, "TOPLEFT", -6, 5)
+            border:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", 6, -5)
+        else
+            mask:SetAtlas("UI-HUD-ActionBar-IconFrame-Mask", false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetSize(42, 42)
+            mask:SetPoint("CENTER", preview.icon, "CENTER")
+            border:SetAtlas("UI-HUD-ActionBar-IconFrame")
+            border:SetSize(30.7, 30)
+            border:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, 0)
+        end
+        preview.icon:AddMaskTexture(mask)
+
+        local function Preview()
+            BBF.PlayFinishEffect(prefix, preview, 1, "TOOLTIP")
+        end
+        local function PreviewAlert()
+            BBF.PlayFinishEffect(prefix, preview, 1, "TOOLTIP", "alert")
+        end
+        preview:SetScript("OnClick", Preview)
+        CreateTooltip(preview, L["Tooltip_CD_Finish_Effect_Preview"])
+
+        local effect = CreateLegacySizedDropdown(f, 110)
+        effect:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -30)
+        local effectLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        effectLabel:SetPoint("LEFT", f, "TOPLEFT", 25, -46)
+        effectLabel:SetText(L["Finish_Effect_Label"])
+        effectLabel:SetFont(fontSmall, 13)
+        effect.LabelText = effectLabel
+        effect:SetupMenu(function(_, rootDescription)
+            MenuTitle(rootDescription, L["Finish_Effect_Combine"])
+            for _, name in ipairs({ "pulse", "shine", "flare", "alert", "glow", "pop", "sweep", "burst", "sunburst", "bang", "heartbeat" }) do
+                local option = rootDescription:CreateCheckbox(L["Finish_Effect_" .. name], function()
+                    return BBF.IsFinishEffectSelected(prefix, name)
+                end, function()
+                    BBF.SelectFinishEffect(prefix, name, IsShiftKeyDown())
+                    apply()
+                    f.Sync()
+                    Preview()
+                end)
+                if name == "alert" then
+                    option:SetTooltip(function(tooltip)
+                        GameTooltip_SetTitle(tooltip, L["Finish_Effect_alert"])
+                        GameTooltip_AddNormalLine(tooltip, L["Tooltip_Finish_Effect_Alert"])
+                    end)
+                end
+                option:HookOnEnter(function()
+                    BBF.PlayFinishEffect(prefix, preview, 1, "TOOLTIP", name)
+                end)
+            end
+        end)
+
+        local minDuration = CreateSlider(f, L["Finish_Effect_Min_CD"], 2, 180, 1, prefix .. "MinDuration", "Offset", 190)
+        minDuration:SetPoint("TOP", f, "TOP", 0, -88)
+        CreateTooltipTwo(minDuration, L["Finish_Effect_Min_CD"], L["Tooltip_Finish_Effect_Min_CD"])
+        minDuration:HookScript("OnMouseUp", Preview)
+
+        local scale = CreateSlider(f, L["Scale"], 0.5, 2, 0.05, prefix .. "Scale", "Offset", 190)
+        scale:SetPoint("TOP", f, "TOP", 0, -126)
+        scale:HookScript("OnMouseUp", Preview)
+
+        local speed = CreateSlider(f, L["Animation_Speed"], 0.2, 2, 0.05, prefix .. "Speed", "Offset", 190)
+        speed:SetPoint("TOP", f, "TOP", 0, -164)
+        speed:HookScript("OnMouseUp", Preview)
+
+        local useColor = CreateCheckbox(prefix .. "UseColor", L["Finish_Effect_Use_Color"], f, nil, apply)
+        useColor:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -190)
+        CreateTooltipTwo(useColor, L["Finish_Effect_Use_Color"], L["Tooltip_Finish_Effect_Use_Color"])
+
+        local previewTimer
+        local color = CreateColorBox(f, prefix .. "Color", "", function()
+            apply()
+            if previewTimer then previewTimer:Cancel() end
+            previewTimer = C_Timer.NewTimer(0.3, Preview)
+        end)
+        color:SetWidth(22)
+        color:SetPoint("LEFT", useColor.Text, "RIGHT", 0, 0)
+
+        local solid = CreateCheckbox(prefix .. "Solid", L["Finish_Effect_Solid"], f, nil, apply)
+        solid:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -214)
+        CreateTooltipTwo(solid, L["Finish_Effect_Solid"], L["Tooltip_Finish_Effect_Solid"])
+        solid:HookScript("OnClick", Preview)
+
+        local longAlert = CreateCheckbox(prefix .. "LongAlert", L["Finish_Effect_Long_Alert"], f, nil, apply)
+        longAlert:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -238)
+        CreateTooltipTwo(longAlert, L["Finish_Effect_Long_Alert"], L["Tooltip_Finish_Effect_Long_Alert"])
+
+        local longMinutes = CreateSlider(f, L["Finish_Effect_Long_Minutes"], 1, 10, 0.5, prefix .. "LongAlertMinutes", "Offset", 190)
+        longMinutes:SetPoint("TOP", f, "TOP", 0, -282)
+        CreateTooltipTwo(longMinutes, L["Finish_Effect_Long_Minutes"], L["Tooltip_Finish_Effect_Long_Minutes"])
+        longMinutes.searchParentKey = prefix .. "LongAlert"
+        longMinutes:HookScript("OnMouseUp", function(self)
+            if self:IsEnabled() then PreviewAlert() end
+        end)
+
+        local share = CreateCheckbox("finishEffectShared", L["Finish_Effect_Shared"], f, nil, apply)
+        share:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -308)
+        CreateTooltipTwo(share, L["Finish_Effect_Shared"], L["Tooltip_Finish_Effect_Shared"])
+        share:HookScript("OnClick", function()
+            local other = BBF[prefix == "cdFinishEffect" and "CDMFinishEffectWindow" or "CDFinishEffectWindow"]
+            if other then other.Refresh() end
+        end)
+
+        function f.Sync()
+            local db = BetterBlizzFramesDB
+            local available = not BBF.IsFinishEffectSelected(prefix, "alert")
+            SetWidgetsEnabled({ longAlert }, available)
+            local colorable = BBF.IsFinishEffectColorable(prefix)
+            local colored = colorable and db[prefix .. "UseColor"]
+            SetWidgetsEnabled({ useColor }, colorable)
+            SetWidgetsEnabled({ solid }, BBF.CanFinishEffectBeSolid(prefix))
+            color:SetAlpha(colored and 1 or 0.5)
+            color:EnableMouse(colored)
+            SetWidgetsEnabled({ longMinutes }, available and db[prefix .. "LongAlert"])
+        end
+
+        local sliders = { MinDuration = minDuration, Scale = scale, Speed = speed, LongAlertMinutes = longMinutes }
+        function f.Refresh()
+            local db = BetterBlizzFramesDB
+            for setting, slider in pairs(sliders) do
+                local value = db[prefix .. setting]
+                local low, high = slider:GetMinMaxValues()
+                slider:SetMinMaxValues(math.min(low, value), math.max(high, value))
+                slider:SetValue(value)
+            end
+            useColor:SetChecked(db[prefix .. "UseColor"])
+            solid:SetChecked(db[prefix .. "Solid"])
+            longAlert:SetChecked(db[prefix .. "LongAlert"])
+            share:SetChecked(db.finishEffectShared)
+            color.colorTexture:SetColorTexture(unpack(db[prefix .. "Color"]))
+            effect:GenerateMenu()
+            f.Sync()
+        end
+        useColor:HookScript("OnClick", function()
+            f.Sync()
+            Preview()
+        end)
+        longAlert:HookScript("OnClick", function(self)
+            f.Sync()
+            if self:GetChecked() then PreviewAlert() end
+        end)
+        f.Sync()
+
+        BBF[windowKey] = f
+    end
+    ShowSettingsPopup(f, anchor)
+end
+
+function BBF.OpenCDFinishEffectWindow(anchor)
+    OpenFinishEffectWindow("CDFinishEffectWindow", L["CD_Finish_Effect"], "cdFinishEffect", BBF.CDFinishEffect, anchor)
+end
+
+function BBF.OpenCDMFinishEffectWindow(anchor)
+    OpenFinishEffectWindow("CDMFinishEffectWindow", L["CDM_Finish_Effect"], "cdmFinishEffect", BBF.CDMFinishEffect, anchor)
 end
 
 function BBF.OpenArenaNamesWindow(anchor)
@@ -10541,7 +10746,7 @@ local function guiCastbars()
     anchorSubPlayerCastbar:SetPoint("CENTER", mainGuiAnchor2, "CENTER", firstLineX, firstLineY)
     anchorSubPlayerCastbar:SetText(L["Player_Castbar"])
 
-    local playerCastbarBorder = CreateBorderedFrame(anchorSubPlayerCastbar, 157, 450, 0, -77, contentFrame)
+    local playerCastbarBorder = CreateBorderedFrame(anchorSubPlayerCastbar, 157, 350, 0, -127, contentFrame)
 
     local playerCastBar = contentFrame:CreateTexture(nil, "ARTWORK")
     playerCastBar:SetAtlas("ui-castingbar-filling-standard")
@@ -12023,13 +12228,18 @@ local function guiFrameLook()
 
     local function SetWidgetEnabled(widget, enabled)
         widget:SetAlpha(enabled and 1 or 0.5)
+        if widget.LabelText then
+            widget.LabelText:SetAlpha(enabled and 1 or 0.5)
+        end
         if widget:GetObjectType() ~= "Frame" then
             widget:SetEnabled(enabled)
         end
     end
 
-    local function AddPopup(checkbox, key, height, width)
-        local f = CreateSettingsPopup("BBFFontTexture" .. key .. "Window", checkbox.Text:GetText(), width or 260, height, checkbox)
+    local function AddPopup(checkbox, key)
+        local f = CreateSettingsPopup("BBFFontTexture" .. key .. "Window", checkbox.Text:GetText(), 260, 97, checkbox)
+        f:SetWidth(Clamp(f:GetTitleText():GetUnboundedStringWidth() + 60, 260, 340))
+        f.y = -32
         f.widgets = {}
         function f.Add(widget, requires)
             widget.bbfRequires = type(requires) == "function" and requires or nil
@@ -12042,6 +12252,10 @@ local function guiFrameLook()
                 SetWidgetEnabled(widget, on and (not widget.bbfRequires or widget.bbfRequires()) and true or false)
             end
         end
+        function f.Finish()
+            f:SetHeight(math.max(97, 12 - f.y))
+            f.Refresh()
+        end
         f:HookScript("OnShow", f.Refresh)
         checkbox:HookScript("OnClick", f.Refresh)
         checkbox:HookScript("OnMouseDown", function(self, button)
@@ -12053,38 +12267,107 @@ local function guiFrameLook()
         return f
     end
 
-    local function AddFontDropdowns(f, prefix, firstY)
-        local font = f.Add(CreateFontDropdown(prefix .. "Font", f, L["Default"], prefix .. "Font", function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = f, x = 70, y = firstY, label = L["Font"] }, nil, nil, nil, L["Default"]))
-        local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], prefix .. "FontOutline", outlineOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = font, x = 0, y = -5 }, 155))
-        return font, outline
+    local function FitWidth(f, width)
+        f:SetWidth(math.max(f:GetWidth(), width))
+    end
+
+    local function PlaceRight(f, dropdown, second)
+        if second then
+            second:ClearAllPoints()
+            second:SetPoint("RIGHT", f, "TOPRIGHT", -20, f.y - 14)
+        end
+        dropdown:ClearAllPoints()
+        dropdown:SetPoint("RIGHT", second or f, second and "LEFT" or "TOPRIGHT", second and 0 or -20, second and 0 or f.y - 14)
+        f.y = f.y - 30
+    end
+
+    local function AddRow(f, text, dropdown, second)
+        local label = dropdown.LabelText or f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        dropdown.LabelText = label
+        label:SetFont(fontSmall, 13)
+        label:SetText(string.format(L["Label_Colon"], text))
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", f, "TOPLEFT", 25, f.y - 14)
+        PlaceRight(f, dropdown, second)
+        FitWidth(f, label:GetStringWidth() + 210)
+    end
+
+    local function AddCheck(f, checkbox, beside)
+        checkbox:SetPoint("TOPLEFT", f, "TOPLEFT", 21, f.y)
+        local width = checkbox.Text:GetStringWidth() + 64
+        if beside then
+            beside:SetPoint("LEFT", checkbox.Text, "RIGHT", 2, 0)
+            width = width + beside:GetWidth() + (beside:GetObjectType() == "CheckButton" and beside.Text:GetStringWidth() or 0)
+        end
+        FitWidth(f, width)
+        f.y = f.y - 24
+    end
+
+    local function AddCheckRow(f, checkbox, dropdown, swatch)
+        checkbox:SetPoint("LEFT", f, "TOPLEFT", 21, f.y - 14)
+        local width = checkbox.Text:GetStringWidth() + dropdown:GetWidth() + 74
+        if swatch then
+            swatch:SetWidth(22)
+            swatch:SetPoint("LEFT", checkbox.Text, "RIGHT", 0, 0)
+            width = width + 22
+        end
+        PlaceRight(f, dropdown)
+        FitWidth(f, width)
+    end
+
+    local function AddHeader(f, text)
+        if f.y < -32 then
+            f.y = f.y - 8
+        end
+        local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        header:SetPoint("TOPLEFT", f, "TOPLEFT", 25, f.y - 2)
+        header:SetFont(fontLarge, 14)
+        header:SetTextColor(1, 1, 1)
+        header:SetText(text)
+        f.y = f.y - 20
+    end
+
+    local function AddColors(f, first, second)
+        first:SetPoint("TOPLEFT", f, "TOPLEFT", 21, f.y - 2)
+        second:SetPoint("LEFT", first.text, "RIGHT", 14, 0)
+        FitWidth(f, first.text:GetStringWidth() + second.text:GetStringWidth() + 103)
+        f.y = f.y - 24
+    end
+
+    local function AddFontRows(f, prefix, func, outlineTwin, sizeTwin)
+        local font = f.Add(CreateFontDropdown(prefix .. "Font", f, L["Default"], prefix .. "Font", func,
+            { anchorFrame = f, x = 0, y = 0, label = L["Font"] }, nil, nil, nil, L["Default"]))
+        AddRow(f, L["Font"], font)
+        local function AddPair(name, text, suffix, options, twin)
+            local dropdown = f.Add(CreateSimpleDropdown(name, f, text, prefix .. suffix, options, func, { anchorFrame = f, x = 0, y = 0 }, twin and 77.5 or 155))
+            local second = twin and f.Add(CreateSimpleDropdown(name, f, "", twin, options, func, { anchorFrame = f, x = 0, y = 0 }, 77.5))
+            AddRow(f, text, dropdown, second)
+            return dropdown, second
+        end
+        local outline, secondOutline = AddPair("FontOutlineDropdown", L["Outline_Label"], "FontOutline", outlineOptions, outlineTwin)
+        local size, secondSize = AddPair("FontSizeDropdown", L["Size"], "FontSize", fontSizeOptions, sizeTwin)
+        return outline, secondOutline, size, secondSize
     end
 
     local textureDropdowns = {}
 
-    local function AddTextureDropdown(f, settingKey, func, y, topOptions)
-        local dropdown = f.Add(CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
-            { anchorFrame = f, x = 52, y = y, label = L["Texture"] }, nil, nil, topOptions))
-        textureDropdowns[settingKey] = dropdown
+    local function AddTextureDropdown(f, settingKey, func, requires, topOptions)
+        local dropdown = CreateTextureDropdown(settingKey, f, L["Select_Texture"], settingKey, func,
+            { anchorFrame = f, x = 0, y = 0, label = L["Texture"] }, nil, nil, topOptions)
+        textureDropdowns[settingKey] = f.Add(dropdown, requires)
         return dropdown
     end
 
-    local function AddTextureRow(f, settingKey, func, y, topOptions)
-        local dropdown = AddTextureDropdown(f, settingKey, func, 0, topOptions)
-        dropdown:ClearAllPoints()
-        dropdown:SetPoint("TOP", f, "TOP", 2, y)
-        local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetPoint("BOTTOM", dropdown, "TOP", 0, 4)
-        label:SetText(L["Texture"])
+    local function AddTextureRow(f, settingKey, func, text, requires, topOptions)
+        local dropdown = AddTextureDropdown(f, settingKey, func, requires, topOptions)
+        AddRow(f, text or L["Texture"], dropdown)
         return dropdown
     end
 
-    local function CenterCheckbox(f, checkbox, y)
-        checkbox:ClearAllPoints()
-        checkbox:SetPoint("TOPLEFT", f, "TOP", 2 - (checkbox:GetWidth() + checkbox.Text:GetStringWidth()) / 2, y)
+    local function AddSingleTexture(f, settingKey, func)
+        f.y = -44
+        AddTextureRow(f, settingKey, func)
+        f.Finish()
     end
 
     local function ReloadWhenOff(self)
@@ -12093,9 +12376,9 @@ local function guiFrameLook()
         end
     end
 
-    local function AddShadowBox(f, key, anchor, x, func)
+    local function AddShadowBox(f, key, func)
         local shadow = f.Add(CreateCheckbox(key, L["Font_Shadow"], f, nil, func or BBF.SetCustomFonts))
-        shadow:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x or -58, -2)
+        AddCheck(f, shadow)
         CreateTooltipTwo(shadow, L["Font_Shadow"], L["Tooltip_Font_Shadow_Desc"])
         return shadow
     end
@@ -12113,47 +12396,38 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont", 427)
+        local f = AddPopup(changeUnitFrameFont, "UnitFrameFont")
+        AddFontRows(f, "unitFrame", BBF.SetCustomFonts)
         local color = f.Add(CreateCheckbox("unitFrameFontColor", L["FontTexture_Color_Text"], f))
-        color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["FontTexture_Color_Text"], L["Tooltip_UnitFrame_Font_Color_Desc"])
         color:HookScript("OnClick", function()
             BBF.FontColors()
             f.Refresh()
         end)
-        local _, outline = AddFontDropdowns(f, "unitFrame", -38)
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
-        AddShadowBox(f, "unitFrameFontShadow", size)
-        local levelHeader = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        levelHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -180)
-        levelHeader:SetFont(fontLarge, 14)
-        levelHeader:SetTextColor(1, 1, 1)
-        levelHeader:SetText(L["FontTexture_Level_Text_Header"])
         local levelFont = f.Add(CreateCheckbox("changeUnitFrameFontLevel", L["Tooltip_Change_UnitFrame_Level_Font_Desc"], f))
-        levelFont:SetPoint("TOPLEFT", levelHeader, "BOTTOMLEFT", -4, -4)
         CreateTooltipTwo(levelFont, L["Tooltip_Change_UnitFrame_Level_Font_Desc"], L["Tooltip_Change_UnitFrame_Level_Font_Etc_Desc"])
         levelFont:HookScript("OnClick", function(self)
             BBF.SetCustomFonts()
             ReloadWhenOff(self)
         end)
         local colorLvl = f.Add(CreateCheckbox("unitFrameFontColorLvl", L["Color"], f))
-        colorLvl:SetPoint("TOPLEFT", levelFont, "BOTTOMLEFT", 0, -2)
         CreateTooltipTwo(colorLvl, L["Color"], L["Tooltip_Level_Font_Color_Desc"])
         colorLvl:HookScript("OnClick", function()
             BBF.FontColors()
             f.Refresh()
         end)
         local swatch = f.Add(CreateColorBox(f, "unitFrameFontColorRGB", "", BBF.FontColors), function() return color:GetChecked() or colorLvl:GetChecked() end)
-        swatch:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
         local keepDifficulty = f.Add(CreateCheckbox("unitFrameFontColorLvlDifficulty", L["FontTexture_Keep_Difficulty_Colors"], f), function() return colorLvl:GetChecked() end)
-        keepDifficulty:SetPoint("LEFT", colorLvl.Text, "RIGHT", 0, 0)
+        swatch:SetWidth(22)
+        AddCheck(f, color, swatch)
+        AddShadowBox(f, "unitFrameFontShadow")
+        AddHeader(f, L["FontTexture_Level_Text_Header"])
+        AddCheck(f, levelFont)
+        AddCheck(f, colorLvl, keepDifficulty)
         CreateTooltipTwo(keepDifficulty, L["FontTexture_Keep_Difficulty_Colors"], L["Tooltip_Keep_Difficulty_Colors_Desc"])
         keepDifficulty:HookScript("OnClick", function() BBF.FontColors() end)
         local levelNote = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        levelNote:SetPoint("TOPLEFT", colorLvl, "BOTTOMLEFT", 4, -6)
-        levelNote:SetWidth(228)
+        levelNote:SetPoint("TOPLEFT", f, "TOPLEFT", 25, f.y - 4)
         levelNote:SetJustifyH("LEFT")
         levelNote:SetText(string.format(L["FontTexture_Level_Text_Note"], L["Icon_Tweaks"]))
         local iconTweaks = f.Add(CreateCheckbox("unitFrameIconTweaks", L["Icon_Tweaks"], f, nil, function()
@@ -12161,7 +12435,10 @@ local function guiFrameLook()
             BBF.UpdateIconTweaks()
             BBF.RefreshStatusTexts()
         end))
-        iconTweaks:SetPoint("TOPLEFT", levelNote, "BOTTOMLEFT", -4, -4)
+        FitWidth(f, iconTweaks.Text:GetStringWidth() + 64)
+        levelNote:SetWidth(f:GetWidth() - 50)
+        f.y = f.y - levelNote:GetStringHeight() - 8
+        AddCheck(f, iconTweaks)
         CreateTooltipTwo(iconTweaks, L["Icon_Tweaks"], L["Tooltip_Icon_Tweaks_Desc"])
         iconTweaks:HookScript("OnClick", function(self)
             BBF.iconTweaksCheckbox:SetChecked(self:GetChecked())
@@ -12169,16 +12446,17 @@ local function guiFrameLook()
         end)
         local nudgeSliders = {}
         for i, group in ipairs({ { "Player", L["Icon_Tweaks_PlayerFrame"] }, { "Target", L["Icon_Tweaks_TargetFocusFrame"] } }) do
-            local y = -30 - (i - 1) * 50
             local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            header:SetPoint("BOTTOM", iconTweaks, "BOTTOMLEFT", 113, y + 16)
+            header:SetPoint("TOP", f, "TOP", 0, f.y - 4)
             header:SetText(group[2] .. " " .. L["Level_Text_Nudge"] .. ":")
+            FitWidth(f, header:GetStringWidth() + 40)
             for j, axis in ipairs({ "X", "Y" }) do
                 local key = "levelTweak" .. group[1] .. "Text" .. axis
                 local slider = f.Add(CreateSlider(f, axis:lower(), -1, 1, 0.1, key, "Offset", 92), function() return iconTweaks:GetChecked() end)
-                slider:SetPoint("TOPLEFT", iconTweaks, "BOTTOMLEFT", 10 + (j - 1) * 114, y)
+                slider:SetPoint("TOP", f, "TOP", j == 1 and -57 or 57, f.y - 33)
                 nudgeSliders[slider] = key
             end
+            f.y = f.y - 52
         end
         for i = #checkBoxList, 1, -1 do
             if checkBoxList[i].checkbox == iconTweaks then
@@ -12197,7 +12475,7 @@ local function guiFrameLook()
             end
             f.Refresh()
         end)
-        f.Refresh()
+        f.Finish()
     end
 
     local changeUnitFrameValueFont = CreateCheckbox("changeUnitFrameValueFont", L["Tooltip_Change_UnitFrame_Number_Font_Desc"], contentFrame)
@@ -12208,9 +12486,9 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameValueFont, "UnitFrameValueFont", 198)
+        local f = AddPopup(changeUnitFrameValueFont, "UnitFrameValueFont")
+        AddFontRows(f, "unitFrameValue", BBF.SetCustomFonts)
         local color = f.Add(CreateCheckbox("unitFrameValueFontColor", L["Color"], f))
-        color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["UnitFrame_Numbers_Font_Color"], L["Tooltip_UnitFrame_Numbers_Font_Color_Desc"])
         color:HookScript("OnClick", function() BBF.FontColors() end)
         color:SetScript("OnMouseDown", function(self, button)
@@ -12218,12 +12496,9 @@ local function guiFrameLook()
                 OpenColorOptions(BetterBlizzFramesDB.unitFrameValueFontColorRGB, BBF.FontColors)
             end
         end)
-        local _, outline = AddFontDropdowns(f, "unitFrameValue", -40)
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "unitFrameValueFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
-        AddShadowBox(f, "unitFrameValueFontShadow", size)
-        f.Refresh()
+        AddCheck(f, color)
+        AddShadowBox(f, "unitFrameValueFontShadow")
+        f.Finish()
     end
 
     local changePartyFrameFont = CreateCheckbox("changePartyFrameFont", L["Change_Party_Font"], contentFrame)
@@ -12234,9 +12509,11 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changePartyFrameFont, "PartyFrameFont", 198)
+        local f = AddPopup(changePartyFrameFont, "PartyFrameFont")
+        local _, _, size, statusSize = AddFontRows(f, "partyFrame", BBF.SetCustomFonts, nil, "partyFrameStatusFontSize")
+        CreateTooltipTwo(size, L["Tooltip_Name_Size"])
+        CreateTooltipTwo(statusSize, L["Tooltip_Status_Text_Size"])
         local color = f.Add(CreateCheckbox("partyFrameFontColor", L["Color"], f))
-        color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["Color"], L["Tooltip_Change_Party_Font_Color_Desc"])
         color:HookScript("OnClick", function() BBF.FontColors() end)
         color:SetScript("OnMouseDown", function(self, button)
@@ -12245,20 +12522,11 @@ local function guiFrameLook()
             end
         end)
         local colorLvl = f.Add(CreateCheckbox("partyFrameFontColorLvl", L["FontTexture_Color_Level"], f))
-        colorLvl:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
         CreateTooltipTwo(colorLvl, L["FontTexture_Color_Level"], L["Tooltip_Color_Level_Font_Desc"])
         colorLvl:HookScript("OnClick", function() BBF.FontColors() end)
-        local _, outline = AddFontDropdowns(f, "partyFrame", -40)
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "partyFrameFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 77.5))
-        CreateTooltipTwo(size, L["Tooltip_Name_Size"])
-        local statusSize = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, "", "partyFrameStatusFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = size, x = 77.5, y = 25 }, 77.5))
-        CreateTooltipTwo(statusSize, L["Tooltip_Status_Text_Size"])
-        AddShadowBox(f, "partyFrameFontShadow", size)
-        f.Refresh()
+        AddCheck(f, color, colorLvl)
+        AddShadowBox(f, "partyFrameFontShadow")
+        f.Finish()
     end
 
     local changeActionBarFont = CreateCheckbox("changeActionBarFont", L["Change_ActionBar_Font"], contentFrame)
@@ -12269,9 +12537,13 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeActionBarFont, "ActionBarFont", 200)
+        local f = AddPopup(changeActionBarFont, "ActionBarFont")
+        local outline, keyOutline, size, keySize = AddFontRows(f, "actionBar", BBF.SetCustomFonts, "actionBarKeyFontOutline", "actionBarKeyFontSize")
+        CreateTooltipTwo(outline, L["Tooltip_Macro_Text_Outline"])
+        CreateTooltipTwo(keyOutline, L["Tooltip_Keybinding_Text_Outline"])
+        CreateTooltipTwo(size, L["Tooltip_Macro_Text_Size"])
+        CreateTooltipTwo(keySize, L["Tooltip_Keybinding_Text_Size"])
         local color = f.Add(CreateCheckbox("actionBarFontColor", L["Color"], f))
-        color:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
         CreateTooltipTwo(color, L["Color"], L["Tooltip_Change_ActionBar_Font_Color_Desc"])
         color:HookScript("OnClick", function() BBF.FontColors() end)
         color:SetScript("OnMouseDown", function(self, button)
@@ -12280,117 +12552,68 @@ local function guiFrameLook()
             end
         end)
         local charges = f.Add(CreateCheckbox("actionBarChangeCharge", L["Charges"], f))
-        charges:SetPoint("LEFT", color.Text, "RIGHT", 0, 0)
         CreateTooltipTwo(charges, L["Charges"], L["Tooltip_Charges_Font_Desc"])
-
-        local font = f.Add(CreateFontDropdown("actionBarFont", f, L["Default"], "actionBarFont", function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = f, x = 70, y = -40, label = L["Font"] }, nil, nil, nil, L["Default"]))
-        local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], "actionBarFontOutline", outlineOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = font, x = 0, y = -5 }, 77.5))
-        CreateTooltipTwo(outline, L["Tooltip_Macro_Text_Outline"])
-        local keyOutline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, "", "actionBarKeyFontOutline", outlineOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 77.5, y = 25 }, 77.5))
-        CreateTooltipTwo(keyOutline, L["Tooltip_Keybinding_Text_Outline"])
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "actionBarFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 77.5))
-        CreateTooltipTwo(size, L["Tooltip_Macro_Text_Size"])
-        local keySize = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, "", "actionBarKeyFontSize", fontSizeOptions, function()
-            BBF.SetCustomFonts()
-        end, { anchorFrame = size, x = 77.5, y = 25 }, 77.5))
-        CreateTooltipTwo(keySize, L["Tooltip_Keybinding_Text_Size"])
         local chargeSize = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, "", "actionBarChargeFontSize", fontSizeOptions, function()
             BBF.SetCustomFonts()
-        end, { anchorFrame = size, x = 77.5, y = 0 }, 77.5), function() return charges:GetChecked() end)
+        end, { anchorFrame = f, x = 0, y = 0 }, 77.5), function() return charges:GetChecked() end)
         CreateTooltipTwo(chargeSize, L["Tooltip_Charge_Text_Size"])
-        AddShadowBox(f, "actionBarFontShadow", size)
+        AddCheckRow(f, charges, chargeSize)
+        AddCheck(f, color)
+        AddShadowBox(f, "actionBarFontShadow")
         charges:HookScript("OnClick", function()
             BBF.FontColors()
             f.Refresh()
         end)
-        f.Refresh()
+        f.Finish()
     end
 
     local changeActionBarCDFont = CreateCheckbox("changeActionBarCDFont", L["Change_ActionBar_CD_Font"], contentFrame, nil, BBF.ActionBarCooldownFont)
     changeActionBarCDFont:SetPoint("TOPLEFT", changeActionBarFont, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changeActionBarCDFont, L["Change_ActionBar_CD_Font"], L["Tooltip_Change_ActionBar_CD_Font_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changeActionBarCDFont, "ActionBarCDFont", 172)
-        local font = f.Add(CreateFontDropdown("actionBarCDFont", f, L["Default"], "actionBarCDFont", function()
-            BBF.ActionBarCooldownFont()
-        end, { anchorFrame = f, x = 70, y = -26, label = L["Font"] }, nil, nil, nil, L["Default"]))
-        local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], "actionBarCDFontOutline", outlineOptions, function()
-            BBF.ActionBarCooldownFont()
-        end, { anchorFrame = font, x = 0, y = -5 }, 155))
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "actionBarCDFontSize", fontSizeOptions, function()
-            BBF.ActionBarCooldownFont()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
-        AddShadowBox(f, "actionBarCDFontShadow", size, nil, BBF.ActionBarCooldownFont)
-        f.Refresh()
+        local f = AddPopup(changeActionBarCDFont, "ActionBarCDFont")
+        AddFontRows(f, "actionBarCD", BBF.ActionBarCooldownFont)
+        AddShadowBox(f, "actionBarCDFontShadow", BBF.ActionBarCooldownFont)
+        f.Finish()
     end
 
     local changeCDMFont = CreateCheckbox("changeCDMFont", L["Change_CDM_Font"], contentFrame, nil, BBF.CDMFonts)
     changeCDMFont:SetPoint("TOPLEFT", changeActionBarCDFont, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changeCDMFont, L["Change_CDM_Font"], L["Tooltip_Change_CDM_Font_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changeCDMFont, "CDMFont", 450)
-        local size
-        for i, group in ipairs({
+        local f = AddPopup(changeCDMFont, "CDMFont")
+        for _, group in ipairs({
             { "cdmCD", L["CD_Text"] },
             { "cdmStack", L["Stack_Text"] },
             { "cdmBar", L["Bar_Text"] },
         }) do
-            local prefix, y = group[1], i == 1 and -28 or -72 - (i - 1) * 118
-            local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            header:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
-            header:SetText(group[2])
-            header:SetFont(fontLarge, 14)
-            header:SetTextColor(1, 1, 1)
-            local font = f.Add(CreateFontDropdown(prefix .. "Font", f, L["Default"], prefix .. "Font", function()
-                BBF.CDMFonts()
-            end, { anchorFrame = f, x = 70, y = y + 6, label = L["Font"] }, nil, nil, nil, L["Default"]))
-            local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], prefix .. "FontOutline", outlineOptions, function()
-                BBF.CDMFonts()
-            end, { anchorFrame = font, x = 0, y = -5 }, 155))
-            size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], prefix .. "FontSize", fontSizeOptions, function()
-                BBF.CDMFonts()
-            end, { anchorFrame = outline, x = 0, y = -5 }, 155))
-            if i == 1 then
+            AddHeader(f, group[2])
+            AddFontRows(f, group[1], BBF.CDMFonts)
+            if group[1] == "cdmCD" then
                 local xSlider = f.Add(CreateSlider(f, L["X_Offset"], -20, 20, 0.5, "cdmCDFontX", "Offset", 105))
-                xSlider:SetPoint("TOPLEFT", f, "TOPLEFT", 18, y - 128)
+                xSlider:SetPoint("TOPRIGHT", f, "TOP", -7, f.y - 24)
                 local ySlider = f.Add(CreateSlider(f, L["Y_Offset"], -20, 20, 0.5, "cdmCDFontY", "Offset", 105))
-                ySlider:SetPoint("TOPLEFT", xSlider, "TOPRIGHT", 14, 0)
+                ySlider:SetPoint("TOPLEFT", f, "TOP", 7, f.y - 24)
+                f.y = f.y - 48
             end
         end
-        AddShadowBox(f, "cdmFontShadow", size, nil, BBF.CDMFonts)
-        f.Refresh()
+        AddShadowBox(f, "cdmFontShadow", BBF.CDMFonts)
+        f.Finish()
     end
 
     local changeBuffDurationFont = CreateCheckbox("changeBuffDurationFont", L["Change_Buff_Duration_Font"], contentFrame, nil, BBF.BuffDurationFont)
     changeBuffDurationFont:SetPoint("TOPLEFT", changeCDMFont, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changeBuffDurationFont, L["Change_Buff_Duration_Font"], L["Tooltip_Change_Buff_Duration_Font_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changeBuffDurationFont, "BuffDurationFont", 208)
-        local font = f.Add(CreateFontDropdown("buffDurationFont", f, L["Default"], "buffDurationFont", function()
-            BBF.BuffDurationFont()
-        end, { anchorFrame = f, x = 70, y = -26, label = L["Font"] }, nil, nil, nil, L["Default"]))
-        local outline = f.Add(CreateSimpleDropdown("FontOutlineDropdown", f, L["Outline_Label"], "buffDurationFontOutline", outlineOptions, function()
-            BBF.BuffDurationFont()
-        end, { anchorFrame = font, x = 0, y = -5 }, 155))
-        local size = f.Add(CreateSimpleDropdown("FontSizeDropdown", f, L["Size"], "buffDurationFontSize", fontSizeOptions, function()
-            BBF.BuffDurationFont()
-        end, { anchorFrame = outline, x = 0, y = -5 }, 155))
-        local shadow = AddShadowBox(f, "buffDurationFontShadow", size, -12, BBF.BuffDurationFont)
+        local f = AddPopup(changeBuffDurationFont, "BuffDurationFont")
+        AddFontRows(f, "buffDuration", BBF.BuffDurationFont)
+        AddShadowBox(f, "buffDurationFontShadow", BBF.BuffDurationFont)
         local color = CreateCheckbox("playerAuraDurationColor", L["Duration_Text_Color"], f, nil, BBF.RefreshAllAuraFrames)
-        color:SetPoint("TOPLEFT", shadow, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
         CreateTooltipTwo(color, L["Duration_Text_Color"], L["Tooltip_Duration_Text_Color_Desc"])
         local colorButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         colorButton:SetText(L["Color"])
         colorButton:SetSize(43, 18)
-        colorButton:SetPoint("LEFT", color.Text, "RIGHT", 2, 0)
+        AddCheck(f, color, colorButton)
         colorButton:SetScript("OnClick", function()
             local db = BetterBlizzFramesDB
             db.playerAuraDurationColorRGB = db.playerAuraDurationColorRGB or { 1, 1, 1, 1 }
@@ -12419,7 +12642,7 @@ local function guiFrameLook()
         f:HookScript("OnShow", function()
             color:SetChecked(BetterBlizzFramesDB.playerAuraDurationColor and true or false)
         end)
-        f.Refresh()
+        f.Finish()
     end
 
     local changeAllFontsIngame = CreateCheckbox("changeAllFontsIngame", L["Tooltip_One_Font_All_Text_Desc"], contentFrame)
@@ -12431,9 +12654,14 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeAllFontsIngame, "AllFonts", 120)
+        local f = AddPopup(changeAllFontsIngame, "AllFonts")
+        local font = f.Add(CreateFontDropdown("allIngameFont", f, L["Select_Font"], "allIngameFont", function()
+            BBF.SetCustomFonts()
+            BBF.RefreshAllAuraFrames()
+        end, { anchorFrame = f, x = 0, y = 0, label = L["Font"] }))
+        AddRow(f, L["Font"], font)
         local ignoreSCT = f.Add(CreateCheckbox("allFontsIgnoreSCT", L["One_Font_Ignore_SCT"], f))
-        ignoreSCT:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+        AddCheck(f, ignoreSCT)
         CreateTooltipTwo(ignoreSCT, L["One_Font_Ignore_SCT"], L["Tooltip_One_Font_Ignore_SCT_Desc"])
         ignoreSCT:HookScript("OnClick", function(self)
             BBF.SetCustomFonts()
@@ -12441,11 +12669,7 @@ local function guiFrameLook()
                 BBF.ShowPopup("BBF_CONFIRM_RELOAD")
             end
         end)
-        f.Add(CreateFontDropdown("allIngameFont", f, L["Select_Font"], "allIngameFont", function()
-            BBF.SetCustomFonts()
-            BBF.RefreshAllAuraFrames()
-        end, { anchorFrame = f, x = 70, y = -50, label = L["Font"] }))
-        f.Refresh()
+        f.Finish()
     end
 
     local useSlugFonts = CreateCheckbox("useSlugFonts", L["Use_Slug_Fonts"], contentFrame)
@@ -12491,29 +12715,25 @@ local function guiFrameLook()
         BBF.TexturePRD()
     end)
     do
-        local f = AddPopup(changePrdTextures, "PrdTextures", 196, 320)
+        local f = AddPopup(changePrdTextures, "PrdTextures")
         local extraBars = f.Add(CreateCheckbox("useCustomTextureForExtraBars", L["Tooltip_Change_PRD_Extra_Bars_Texture_Desc"], f))
-        extraBars:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+        AddCheck(f, extraBars)
         CreateTooltipTwo(extraBars, L["Tooltip_Change_PRD_Extra_Bars_Texture_Desc"], L["Tooltip_Change_PRD_Extra_Bars_Texture_Full_Desc"])
         extraBars:HookScript("OnClick", function() BBF.TexturePRD() end)
 
         local health = f.Add(CreateCheckbox("useCustomTextureForSelf", L["Tooltip_Change_PRD_Healthbar_Texture_Desc"], f))
-        health:SetPoint("TOPLEFT", extraBars, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+        AddCheck(f, health)
         CreateTooltipTwo(health, L["Tooltip_Change_PRD_Healthbar_Texture_Desc"], L["Tooltip_Change_PRD_Healthbar_Texture_Full_Desc"])
-        textureDropdowns.customTextureSelf = f.Add(CreateTextureDropdown("prdHealthbarTexture", f, L["Select_Texture"], "customTextureSelf", function()
-            BBF.TexturePRD()
-        end, { anchorFrame = health, x = 22, y = -2, label = L["Texture"] }), function() return health:GetChecked() end)
+        AddTextureRow(f, "customTextureSelf", BBF.TexturePRD, nil, function() return health:GetChecked() end)
 
         local mana = f.Add(CreateCheckbox("useCustomTextureForSelfMana", L["Tooltip_Change_PRD_Manabar_Texture_Desc"], f))
-        mana:SetPoint("TOPLEFT", health, "BOTTOMLEFT", 0, -26)
+        AddCheck(f, mana)
         CreateTooltipTwo(mana, L["Tooltip_Change_PRD_Manabar_Texture_Desc"], L["Tooltip_Change_PRD_Manabar_Texture_Full_Desc"])
+        AddTextureRow(f, "customTextureSelfMana", BBF.TexturePRD, nil, function() return mana:GetChecked() end)
         local fancy = f.Add(CreateCheckbox("fancyPrdAltTexture", L["Keep_Fancy_Manabars"], f), function() return mana:GetChecked() end)
-        fancy:SetPoint("LEFT", mana.Text, "RIGHT", 0, 0)
+        AddCheck(f, fancy)
         CreateTooltipTwo(fancy, L["Keep_Fancy_Manabars"], L["Tooltip_Keep_Fancy_PRD_Mana_Desc"])
         fancy:HookScript("OnClick", function() BBF.TexturePRD() end)
-        textureDropdowns.customTextureSelfMana = f.Add(CreateTextureDropdown("prdManabarTexture", f, L["Select_Texture"], "customTextureSelfMana", function()
-            BBF.TexturePRD()
-        end, { anchorFrame = mana, x = 22, y = -2, label = L["Texture"] }), function() return mana:GetChecked() end)
 
         health:HookScript("OnClick", function()
             BBF.TexturePRD()
@@ -12523,7 +12743,7 @@ local function guiFrameLook()
             BBF.TexturePRD()
             f.Refresh()
         end)
-        f.Refresh()
+        f.Finish()
     end
 
     ----------------------
@@ -12538,9 +12758,8 @@ local function guiFrameLook()
         BBF.XpBarTexture()
     end)
     do
-        local f = AddPopup(changeXpBarTexture, "XpBarTexture", 92)
-        AddTextureRow(f, "xpBarTexture", function() BBF.XpBarTexture() end, -50)
-        f.Refresh()
+        local f = AddPopup(changeXpBarTexture, "XpBarTexture")
+        AddSingleTexture(f, "xpBarTexture", function() BBF.XpBarTexture() end)
     end
 
 
@@ -12551,15 +12770,15 @@ local function guiFrameLook()
         BBF.DamageMeterTexture()
     end)
     do
-        local f = AddPopup(changeDamageMeterTexture, "DamageMeterTexture", 120)
+        local f = AddPopup(changeDamageMeterTexture, "DamageMeterTexture")
+        AddTextureRow(f, "damageMeterTexture", function() BBF.DamageMeterTexture() end)
         local hideBorder = f.Add(CreateCheckbox("damageMeterHideBorder", L["Hide_Bar_Border"], f))
-        hideBorder:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+        AddCheck(f, hideBorder)
         CreateTooltipTwo(hideBorder, L["Hide_Bar_Border"], L["Tooltip_Damage_Meter_Hide_Bar_Border_Desc"])
         hideBorder:HookScript("OnClick", function()
             BBF.DamageMeterTexture()
         end)
-        AddTextureDropdown(f, "damageMeterTexture", function() BBF.DamageMeterTexture() end, -50)
-        f.Refresh()
+        f.Finish()
     end
 
     ----------------------
@@ -12635,9 +12854,8 @@ local function guiFrameLook()
         end
     end)
     do
-        local f = AddPopup(changeUnitFrameHealthbarTexture, "HealthbarTexture", 92)
-        AddTextureRow(f, "unitFrameHealthbarTexture", function() BBF.UpdateCustomTextures() end, -50)
-        f.Refresh()
+        local f = AddPopup(changeUnitFrameHealthbarTexture, "HealthbarTexture")
+        AddSingleTexture(f, "unitFrameHealthbarTexture", function() BBF.UpdateCustomTextures() end)
     end
 
     local changeUnitFrameManabarTexture = CreateCheckbox("changeUnitFrameManabarTexture", L["Tooltip_Change_UnitFrame_Manabar_Texture_Desc"], contentFrame)
@@ -12650,15 +12868,15 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameManabarTexture, "ManabarTexture", 120)
+        local f = AddPopup(changeUnitFrameManabarTexture, "ManabarTexture")
+        AddTextureRow(f, "unitFrameManabarTexture", function() BBF.UpdateCustomTextures() end)
         local fancy = f.Add(CreateCheckbox("changeUnitFrameManaBarTextureKeepFancy", L["Keep_Fancy_Manabars"], f))
-        fancy:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+        AddCheck(f, fancy)
         CreateTooltipTwo(fancy, L["Keep_Fancy_Manabars"], L["Tooltip_Keep_Fancy_Manabars_Desc"])
         fancy:HookScript("OnClick", function()
             BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end)
-        AddTextureDropdown(f, "unitFrameManabarTexture", function() BBF.UpdateCustomTextures() end, -50)
-        f.Refresh()
+        f.Finish()
     end
 
     local changeAltManaBarTexture = CreateCheckbox("changeAltManaBarTexture", L["Change_AltManabar_Texture"], contentFrame)
@@ -12669,9 +12887,8 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeAltManaBarTexture, "AltManabarTexture", 92)
-        AddTextureRow(f, "altManaBarTexture", function() BBF.UpdateCustomTextures() end, -50)
-        f.Refresh()
+        local f = AddPopup(changeAltManaBarTexture, "AltManabarTexture")
+        AddSingleTexture(f, "altManaBarTexture", function() BBF.UpdateCustomTextures() end)
     end
 
     local lastUnitFrameTexture
@@ -12691,25 +12908,26 @@ local function guiFrameLook()
                 ReloadWhenOff(self)
             end
         end)
-        local f = AddPopup(changeUnitFrameNameBgTexture, "NameBgTexture", 160)
-        AddTextureRow(f, "unitFrameNameBgTexture", UpdateNameBg, -50, {
+        local f = AddPopup(changeUnitFrameNameBgTexture, "NameBgTexture")
+        AddTextureRow(f, "unitFrameNameBgTexture", UpdateNameBg, nil, nil, {
             { value = BBF.NAME_BG_FOREVER, label = L["Name_Bg_Forever"], atlas = not BetterBlizzFramesDB.classicFrames and "UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health" or nil,
                 texture = BetterBlizzFramesDB.classicFrames and "Interface\\AddOns\\BetterBlizzFrames\\media\\barTextures\\BlizzardForeverBar" or nil, desaturate = true },
             { value = BBF.NAME_BG_CLASSIC, label = L["Name_Bg_Classic"], texture = "Interface\\TargetingFrame\\UI-TargetingFrame-LevelBackground" },
             listTitle = L["Name_Bg_SharedMedia"],
         })
         local alphaOverride = f.Add(CreateCheckbox("unitFrameNameBgAlphaOverride", L["Name_Bg_Alpha_Override"], f))
-        CenterCheckbox(f, alphaOverride, -82)
+        AddCheck(f, alphaOverride)
         CreateTooltipTwo(alphaOverride, L["Name_Bg_Alpha_Override"], L["Tooltip_Name_Bg_Alpha_Override_Desc"])
-        local alphaSlider = f.Add(CreateSlider(f, L["Name_Bg_Alpha"], 0, 1, 0.05, "unitFrameNameBgAlpha", "Offset", 150), function()
+        local alphaSlider = f.Add(CreateSlider(f, L["Name_Bg_Alpha"], 0, 1, 0.05, "unitFrameNameBgAlpha", "Offset", 190), function()
             return BetterBlizzFramesDB.unitFrameNameBgAlphaOverride
         end)
-        alphaSlider:SetPoint("TOP", f, "TOP", 2, -128)
+        alphaSlider:SetPoint("TOP", f, "TOP", 0, f.y - 24)
+        f.y = f.y - 48
         alphaOverride:HookScript("OnClick", function()
             BBF.UpdateNameBgAlpha()
             f.Refresh()
         end)
-        f.Refresh()
+        f.Finish()
 
         local blocked = CreateBlockedOverlay(changeUnitFrameNameBgTexture, L["Change_Name_Bg_Texture"], L["Name_Bg_Texture_Retail_Textures"])
         local function UpdateNameBgAvailable()
@@ -12736,50 +12954,41 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameCastbarTexture, "CastbarTexture", 250)
-        for _, row in ipairs({
-            { "unitFrameCastbarTexture", L["Texture"], -38 },
-            { "unitFrameCastbarNonInterruptibleTexture", L["Uninterruptable"], -92 },
-        }) do
-            local dropdown = AddTextureDropdown(f, row[1], function() BBF.UpdateCustomTextures() end, row[3])
-            local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            label:SetPoint("BOTTOM", dropdown, "TOP", 0, 3)
-            label:SetText(row[2])
-        end
+        local f = AddPopup(changeUnitFrameCastbarTexture, "CastbarTexture")
+        AddTextureRow(f, "unitFrameCastbarTexture", function() BBF.UpdateCustomTextures() end)
+        AddTextureRow(f, "unitFrameCastbarNonInterruptibleTexture", function() BBF.UpdateCustomTextures() end, L["Uninterruptable"])
         local keepColor = f.Add(CreateCheckbox("unitFrameCastbarKeepTextureColor", L["Keep_Texture_Color"], f, nil, BBF.UpdateCustomTextures))
-        keepColor:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -124)
         CreateTooltipTwo(keepColor, L["Keep_Texture_Color"], L["Tooltip_Keep_Texture_Color_Desc"])
         local function BgOn()
             return BetterBlizzFramesDB.changeUnitFrameCastbarBg and true or false
         end
         local bgToggle = f.Add(CreateCheckbox("changeUnitFrameCastbarBg", L["Background"], f))
-        bgToggle:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -174)
         bgToggle:HookScript("OnClick", function(self)
             BBF.UpdateCastbarBackgrounds()
             f.Refresh()
             ReloadWhenOff(self)
         end)
-        local bgDropdown = f.Add(AddTextureDropdown(f, "unitFrameCastbarBgTexture", function() BBF.UpdateCastbarBackgrounds() end, -180), BgOn)
+        local bgDropdown = AddTextureDropdown(f, "unitFrameCastbarBgTexture", function() BBF.UpdateCastbarBackgrounds() end, BgOn)
         local bgColor = f.Add(CreateColorBox(f, "unitFrameCastbarBgColor", "", function() BBF.UpdateCastbarBackgrounds() end), BgOn)
-        bgColor:SetPoint("LEFT", bgDropdown, "RIGHT", 2, 0)
+        AddCheckRow(f, bgToggle, bgDropdown, bgColor)
+        AddCheck(f, keepColor)
         CreateTooltipTwo(bgColor, L["Background"], L["Tooltip_Color_Picker_Desc"])
-        f.Refresh()
+        f.Finish()
     end
 
     local changeUnitFrameBackgroundTexture = CreateCheckbox("addUnitFrameBgTexture", L["Change_UnitFrame_Background_Texture"], contentFrame)
     changeUnitFrameBackgroundTexture:SetPoint("TOPLEFT", changeUnitFrameCastbarTexture, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changeUnitFrameBackgroundTexture, L["Change_UnitFrame_Background_Texture"], L["Tooltip_Change_UnitFrame_Background_Texture_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changeUnitFrameBackgroundTexture, "UnitFrameBgTexture", 126)
-        local unitFrameBgTexture = AddTextureDropdown(f, "unitFrameBgTexture", function()
+        local f = AddPopup(changeUnitFrameBackgroundTexture, "UnitFrameBgTexture")
+        local unitFrameBgTexture = AddTextureRow(f, "unitFrameBgTexture", function()
             BBF.UpdateCustomTextures()
             BBF.UnitFrameBackgroundTexture()
-        end, -26)
+        end)
         local healthColor = f.Add(CreateColorBox(f, "unitFrameBgTextureColor", L["Health_BG"], function() BBF.UnitFrameBackgroundTexture() end))
-        healthColor:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -84)
         CreateTooltipTwo(healthColor, L["Health_Bar_Background_Color"], L["Tooltip_Color_Picker_Desc"])
         local manaColor = f.Add(CreateColorBox(f, "unitFrameBgTextureManaColor", L["Mana_BG"], function() BBF.UnitFrameBackgroundTexture() end))
-        manaColor:SetPoint("LEFT", healthColor, "RIGHT", 30, 0)
+        AddColors(f, healthColor, manaColor)
         CreateTooltipTwo(manaColor, L["Mana_Bar_Background_Color"], L["Tooltip_Color_Picker_Desc"])
 
         changeUnitFrameBackgroundTexture:HookScript("OnClick", function(self)
@@ -12806,7 +13015,7 @@ local function guiFrameLook()
         end)
         BBF.changeUnitFrameBackgroundColorTexture = changeUnitFrameBackgroundTexture
         BBF.unitFrameBgTextureDropdown = unitFrameBgTexture
-        f.Refresh()
+        f.Finish()
     end
 
     ----------------------
@@ -12822,9 +13031,8 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeRaidFrameHealthbarTexture, "RaidHealthbarTexture", 92)
-        AddTextureRow(f, "raidFrameHealthbarTexture", function() BBF.UpdateCustomTextures() end, -50)
-        f.Refresh()
+        local f = AddPopup(changeRaidFrameHealthbarTexture, "RaidHealthbarTexture")
+        AddSingleTexture(f, "raidFrameHealthbarTexture", function() BBF.UpdateCustomTextures() end)
     end
 
     local changeRaidFrameManabarTexture = CreateCheckbox("changeRaidFrameManabarTexture", L["Tooltip_Change_RaidFrame_Manabar_Texture_Desc"], contentFrame)
@@ -12834,25 +13042,23 @@ local function guiFrameLook()
         BBF.UpdateCustomTextures()
     end)
     do
-        local f = AddPopup(changeRaidFrameManabarTexture, "RaidManabarTexture", 92)
-        AddTextureRow(f, "raidFrameManabarTexture", function() BBF.UpdateCustomTextures() end, -50)
-        f.Refresh()
+        local f = AddPopup(changeRaidFrameManabarTexture, "RaidManabarTexture")
+        AddSingleTexture(f, "raidFrameManabarTexture", function() BBF.UpdateCustomTextures() end)
     end
 
     local changePartyRaidFrameBackgroundColor = CreateCheckbox("changePartyRaidFrameBackgroundColor", L["Change_RaidFrame_Background_Texture"], contentFrame)
     changePartyRaidFrameBackgroundColor:SetPoint("TOPLEFT", changeRaidFrameManabarTexture, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(changePartyRaidFrameBackgroundColor, L["Change_RaidFrame_Background_Texture"], L["Tooltip_Change_RaidFrame_Background_Texture_Desc"] .. rightClickHint)
     do
-        local f = AddPopup(changePartyRaidFrameBackgroundColor, "RaidBgTexture", 126)
-        local raidFrameBgTexture = AddTextureDropdown(f, "raidFrameBgTexture", function()
+        local f = AddPopup(changePartyRaidFrameBackgroundColor, "RaidBgTexture")
+        local raidFrameBgTexture = AddTextureRow(f, "raidFrameBgTexture", function()
             BBF.UpdateCustomTextures()
             BBF.SetCompactUnitFramesBackground()
-        end, -26)
+        end)
         local healthColor = f.Add(CreateColorBox(f, "partyRaidFrameBackgroundHealthColor", L["Health_BG"], function() BBF.SetCompactUnitFramesBackground() end))
-        healthColor:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -84)
         CreateTooltipTwo(healthColor, L["Party_Raid_Health_Bar_Background_Color"], L["Tooltip_Color_Picker_Desc"])
         local manaColor = f.Add(CreateColorBox(f, "partyRaidFrameBackgroundManaColor", L["Mana_BG"], function() BBF.SetCompactUnitFramesBackground() end))
-        manaColor:SetPoint("LEFT", healthColor, "RIGHT", 30, 0)
+        AddColors(f, healthColor, manaColor)
         CreateTooltipTwo(manaColor, L["Party_Raid_Mana_Bar_Background_Color"], L["Tooltip_Color_Picker_Desc"])
 
         SwapRaidBgOnShiftClick(changePartyRaidFrameBackgroundColor, "hideOgRaidFrameBg")
@@ -12880,22 +13086,13 @@ local function guiFrameLook()
         end)
         BBF.changePartyRaidFrameBackgroundColorTexture = changePartyRaidFrameBackgroundColor
         BBF.raidFrameBgTextureDropdown = raidFrameBgTexture
-        f.Refresh()
+        f.Finish()
     end
 
     local changeAllTexturesText = CreateSectionHeader(L["Change_All_Textures"], "auctionhouse-icon-buyallarrow", 18, 18, changePartyRaidFrameBackgroundColor, "BOTTOMLEFT", 24, -16)
 
-    local function ChangeAllTextures(textureName)
+    local function UpdateAllTextures()
         local db = BetterBlizzFramesDB
-        for settingKey, dropdown in pairs(textureDropdowns) do
-            db[settingKey] = textureName
-            dropdown:SetDefaultText(textureName)
-        end
-        if BBF.addUnitFrameBgTexture then
-            local clrFx = BBF.addUnitFrameBgTexture:GetParent()
-            clrFx.unitFrameBgTexture:SetDefaultText(textureName)
-            clrFx.raidFrameBgTexture:SetDefaultText(textureName)
-        end
         BBF.UpdateCustomTextures()
         BBF.XpBarTexture()
         BBF.UpdateCastbarBackgrounds()
@@ -12914,9 +13111,28 @@ local function guiFrameLook()
         end
     end
 
+    local function ChangeAllTextures(textureName)
+        local db = BetterBlizzFramesDB
+        for settingKey, dropdown in pairs(textureDropdowns) do
+            db[settingKey] = textureName
+            dropdown:SetDefaultText(textureName)
+        end
+        if BBF.addUnitFrameBgTexture then
+            local clrFx = BBF.addUnitFrameBgTexture:GetParent()
+            clrFx.unitFrameBgTexture:SetDefaultText(textureName)
+            clrFx.raidFrameBgTexture:SetDefaultText(textureName)
+        end
+        UpdateAllTextures()
+    end
+
     local changeAllTextures = CreateTextureDropdown("changeAllTextures", contentFrame, L["Select_Texture"], nil, function(textureName)
         BBF.ShowPopup("BBF_CHANGE_ALL_TEXTURES", function() ChangeAllTextures(textureName) end)
     end, { anchorFrame = changeAllTexturesText, x = -20, y = 0, label = L["Texture"] }, 180)
+    changeAllTextures.previewKeys = {}
+    for settingKey in pairs(textureDropdowns) do
+        table.insert(changeAllTextures.previewKeys, settingKey)
+    end
+    changeAllTextures.previewApply = UpdateAllTextures
     changeAllTextures:ClearAllPoints()
     changeAllTextures:SetPoint("TOPLEFT", changeAllTexturesText, "BOTTOMLEFT", -20, -6)
     CreateTooltipTwo(changeAllTextures, L["Change_All_Textures"], L["Tooltip_Change_All_Textures_Desc"])
@@ -14089,12 +14305,18 @@ local function guiMisc()
     questXpBar:SetPoint("TOPLEFT", easyDarnassian, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(questXpBar, L["Quest_XP_Bar"], L["Tooltip_Quest_XP_Bar_Desc"] .. "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r")
     do
-        local f = CreateSettingsPopup("BBFQuestXpBarWindow", L["Quest_XP_Bar"], 260, 150)
+        local f = CreateSettingsPopup("BBFQuestXpBarWindow", L["Quest_XP_Bar"], 260, 126)
         local resetText = L["Quest_XP_Follow_XP_Bar"]
         local texture = CreateTextureDropdown("questXpBarTexture", f, L["Select_Texture"], "questXpBarTexture", function() BBF.QuestXpBar() end,
-            { anchorFrame = f, x = 52, y = -26, label = L["Texture"] }, nil, nil, { { label = resetText } })
+            { anchorFrame = f, x = 0, y = 0, label = L["Texture"] }, nil, nil, { { label = resetText } })
+        texture:ClearAllPoints()
+        texture:SetPoint("RIGHT", f, "TOPRIGHT", -20, -46)
+        local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        label:SetFont(fontSmall, 13)
+        label:SetText(string.format(L["Label_Colon"], L["Texture"]))
+        label:SetPoint("LEFT", f, "TOPLEFT", 25, -46)
         local color = CreateColorBox(f, "questXpBarColor", L["Color"], BBF.QuestXpBar)
-        color:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -88)
+        color:SetPoint("TOPLEFT", f, "TOPLEFT", 21, -64)
         local defaultButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         defaultButton:SetSize(80, 22)
         defaultButton:SetPoint("BOTTOM", f, "BOTTOM", 0, 14)
@@ -14258,8 +14480,18 @@ local function guiMisc()
         end
     end)
 
+    local cdFinishEffect = CreateCheckbox("cdFinishEffect", L["CD_Finish_Effect"], contentFrame, nil, BBF.CDFinishEffect)
+    cdFinishEffect:SetPoint("TOPLEFT", actionBarStackTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(cdFinishEffect, L["CD_Finish_Effect"], L["Tooltip_CD_Finish_Effect_Desc"] .. "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r")
+    cdFinishEffect:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            BBF.OpenCDFinishEffectWindow(self)
+        end
+    end)
+    cdFinishEffect.searchPopup = true
+
     local zoomActionBarIcons = CreateCheckbox("zoomActionBarIcons", L["Zoom_ActionBar_Icons"], contentFrame)
-    zoomActionBarIcons:SetPoint("TOPLEFT", actionBarStackTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    zoomActionBarIcons:SetPoint("TOPLEFT", cdFinishEffect, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(zoomActionBarIcons, L["Zoom_ActionBar_Icons"], L["Tooltip_Zoom_ActionBar_Icons_Desc"])
     zoomActionBarIcons:HookScript("OnClick", function()
         BBF.ZoomDefaultActionbarIcons(zoomActionBarIcons:GetChecked())
@@ -14924,6 +15156,22 @@ local function guiMisc()
     local cdmDarkSwipe = CreateCheckbox("cdmDarkSwipe", L["Dark_CDM_Swipe_Color"], contentFrame, nil, BBF.CDMSwipe)
     cdmDarkSwipe:SetPoint("TOPLEFT", cdmHideSwipe, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(cdmDarkSwipe, L["Dark_CDM_Swipe_Color"], L["Tooltip_Dark_CDM_Swipe_Color_Desc"])
+
+    local cdmFinishEffect = CreateCheckbox("cdmFinishEffect", L["CDM_Finish_Effect"], contentFrame, nil, BBF.CDMFinishEffect)
+    cdmFinishEffect:SetPoint("TOPLEFT", cdmDarkSwipe, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(cdmFinishEffect, L["CDM_Finish_Effect"], L["Tooltip_CDM_Finish_Effect_Desc"] .. "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r")
+    cdmFinishEffect:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            BBF.OpenCDMFinishEffectWindow(self)
+        end
+    end)
+    cdmFinishEffect.searchPopup = true
+    cdFinishEffect:HookScript("OnClick", function()
+        cdmFinishEffect:SetChecked(BetterBlizzFramesDB.cdmFinishEffect)
+    end)
+    cdmFinishEffect:HookScript("OnClick", function()
+        cdFinishEffect:SetChecked(BetterBlizzFramesDB.cdFinishEffect)
+    end)
 
     moveResource:HookScript("OnMouseDown", function(self, button)
         if button == "RightButton" then

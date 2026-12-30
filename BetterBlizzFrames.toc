@@ -23,6 +23,7 @@ shared\settingsSearch.lua
 shared\classIndicator.lua
 shared\timerFormatter.lua
 shared\actionBarTweaks.lua
+shared\cdFinishEffect.lua
 shared\cdManager.lua
 shared\buffDurationFont.lua
 shared\interruptRange.lua

@@ -27,7 +27,7 @@ local dominosGroups = {
     { "MultiBar7ActionButton", 12 },
 }
 
-local function ForEachButton(func)
+function BBF.ForEachActionButton(func)
     for _, group in ipairs(buttonGroups) do
         for i = 1, group[2] do
             local button = _G[group[1] .. i]
@@ -183,7 +183,7 @@ function BBF.ActionBarRangeColor()
     end
 
     if rangeOn then
-        ForEachButton(SyncActionRange)
+        BBF.ForEachActionButton(SyncActionRange)
     end
 
     BBF.RefreshInterruptIconRange()
@@ -236,7 +236,7 @@ local function SyncCountdownFont(button)
     if not source or not target then return end
     local font, size, flags = source:GetFont()
     if font then
-        target:SetFont(font, size, flags)
+        BBF.SetFont(target, font, size, flags)
     end
     target:SetScale(source:GetScale())
 end
@@ -443,7 +443,7 @@ function BBF.ActionBarCooldownTextColor()
         db.actionBarCDTextHighColor or { 1, 1, 1, 1 }
     )
     cdTextPending = nil
-    ForEachButton(StyleButton)
+    BBF.ForEachActionButton(StyleButton)
     StyleHookButtons()
     StyleLabButtons()
     if labFrame then labFrame:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN") end
@@ -511,7 +511,7 @@ function BBF.ActionBarStackTextColor()
         ApplyStackColor(text)
     end
     if enabled then
-        ForEachButton(TrackStackText)
+        BBF.ForEachActionButton(TrackStackText)
         TrackLabStackTexts()
     end
 end
@@ -538,7 +538,7 @@ local function ApplyCooldownFont(button)
         local flags = db.actionBarCDFontOutline
         if flags == nil then flags = orig[3] end
         BBF.SetFontShadow(text, "actionBarCDFontShadow")
-        text:SetFont(font, size, BBF.FontFlags(flags))
+        BBF.SetFont(text, font, size, BBF.FontFlags(flags))
     else
         if text.bbfOgShadow then
             BBF.SetFontShadow(text)
@@ -551,7 +551,7 @@ function BBF.ActionBarCooldownFont()
     local enabled = BetterBlizzFramesDB.changeActionBarCDFont and true or false
     if not enabled and not cdFontOn then return end
     cdFontOn = enabled
-    ForEachButton(ApplyCooldownFont)
+    BBF.ForEachActionButton(ApplyCooldownFont)
     if cdTextOn then
         BBF.ActionBarCooldownTextColor()
     end
@@ -631,7 +631,7 @@ local function ApplyCDMFont(text, prefix)
         local flags = db[prefix .. "FontOutline"]
         if flags == nil then flags = orig[3] end
         BBF.SetFontShadow(text, "cdmFontShadow")
-        text:SetFont(font, size, BBF.FontFlags(flags))
+        BBF.SetFont(text, font, size, BBF.FontFlags(flags))
     else
         if text.bbfOgShadow then
             BBF.SetFontShadow(text)
@@ -973,7 +973,7 @@ function BBF.ShortenKeybinds()
     shortKeysOn = enabled
     if enabled then
         if not shortKeyNames then BuildKeyNames() end
-        ForEachButton(HookHotKey)
+        BBF.ForEachActionButton(HookHotKey)
         for i = 1, 180 do
             local button = _G["BT4Button" .. i]
             if button then HookHotKey(button) end

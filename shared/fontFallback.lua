@@ -21,13 +21,25 @@ end
 
 local families = {}
 local familyCount = 0
-local loadCheck
+local fontLoaders = {}
 
-local function FileLoads(file, size, flags)
-    if not loadCheck then
-        loadCheck = CreateFrame("Frame"):CreateFontString()
+function BBF.LoadFont(file, flags)
+    local key = file .. flags
+    local text = fontLoaders[key]
+    if not text then
+        local font = CreateFont("BBFNameFontLoader" .. key)
+        font:SetFont(file, 10, flags)
+        text = UIParent:CreateFontString()
+        text:SetFontObject(font)
+        fontLoaders[key] = text
     end
-    return loadCheck:SetFont(file, size, flags)
+    return text:SetFont(file, 10, flags)
+end
+
+function BBF.SetFont(fontString, file, size, flags)
+    flags = flags or ""
+    BBF.LoadFont(file, flags)
+    return fontString:SetFont(file, size, flags)
 end
 
 local function FindFamily(file, flags, size, shadow)
@@ -104,7 +116,7 @@ function BBF.SetNameFont(fontString, file, size, flags)
     local shadow = sx .. "," .. sy .. "," .. sr .. "," .. sg .. "," .. sb .. "," .. sa
     local family = FindFamily(file, flags, size, shadow)
     if not family then
-        if not FileLoads(file, size, flags) then return false end
+        if not BBF.LoadFont(file, flags) then return false end
         family = CreateFamily(file, flags, size, shadow, sx, sy, sr, sg, sb, sa)
     end
     if fontString:GetFontObject() ~= family then
@@ -200,7 +212,7 @@ end
 
 function BBF.ApplyFont(fontString, file, size, flags, shadow)
     BBF.SetFontShadow(fontString, shadow)
-    fontString:SetFont(BBF.ResolveFont(fontString, file, size, flags))
+    BBF.SetFont(fontString, BBF.ResolveFont(fontString, file, size, flags))
 end
 
 function BBF.ApplyNameFont(fontString, file, size, flags, shadow)

@@ -29,7 +29,7 @@ local function ApplyBlizzardDurationFont(text)
     elseif text.bbfOgShadow then
         BBF.SetFontShadow(text)
     end
-    text:SetFont(BBF.BuffDurationFontOverride(orig[1], orig[2], orig[3]))
+    BBF.SetFont(text, BBF.BuffDurationFontOverride(orig[1], orig[2], orig[3]))
 end
 
 function BBF.BuffDurationFont()

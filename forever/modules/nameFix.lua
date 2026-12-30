@@ -1859,7 +1859,7 @@ function BBF.SetCustomFonts()
             BackupChatFont() -- Ensure we backup before setting a new font
             for i = 1, NUM_CHAT_WINDOWS do
                 local chatFrame = _G["ChatFrame" .. i]
-                chatFrame:SetFont(fontPath, oldChatFont[2], oldChatFont[3])
+                BBF.SetFont(chatFrame, fontPath, oldChatFont[2], oldChatFont[3])
             end
         end
 

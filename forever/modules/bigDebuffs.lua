@@ -249,7 +249,7 @@ local function ApplyTimerStyle(cooldown)
             if useValueFont then
                 BBF.SetFontShadow(text, "unitFrameValueFontShadow")
             end
-            text:SetFont(font, base[2] * TEXT_SIZE_BASE * (db.bigDebuffsTextScale or 1), flags)
+            BBF.SetFont(text, font, base[2] * TEXT_SIZE_BASE * (db.bigDebuffsTextScale or 1), flags)
         end
     end
 end

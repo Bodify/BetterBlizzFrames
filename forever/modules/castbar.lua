@@ -1111,7 +1111,7 @@ local function ApplyCastbarFont(spellbar)
     if db.changeUnitFrameFont then
         BBF.ApplyFont(spellbar.Text, BBF.FontPath(db.unitFrameFont), size, db.unitFrameFontOutline, "unitFrameFontShadow")
     elseif db.changeAllFontsIngame then
-        spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont), size, flags)
+        BBF.SetFont(spellbar.Text, BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont), size, flags)
     end
 end
 
@@ -1830,7 +1830,7 @@ local function StyleCastBarTimer(bar, key, timer)
     timer = timer or bar.Timer
     local size, yPos = 12, 0
     local fontPath = db.changeAllFontsIngame and BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont) or "Fonts\\FRIZQT__.TTF"
-    timer:SetFont(fontPath, db[key .. "Size"] or size, "OUTLINE")
+    BBF.SetFont(timer, fontPath, db[key .. "Size"] or size, "OUTLINE")
     timer:SetWidth(0)
     timer:ClearAllPoints()
     timer:SetPoint(db[key .. "Anchor"] or "LEFT", bar, db[key .. "RelativeAnchor"] or "RIGHT",

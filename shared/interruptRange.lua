@@ -237,7 +237,7 @@ do
             if fontOn then
                 flags = BBF.FontFlags(db.interruptIconCDTextFontOutline)
             end
-            text:SetFont(FontPath(db) or og[1], og[2] * (db.interruptIconCDTextSize or 1), flags)
+            BBF.SetFont(text, FontPath(db) or og[1], og[2] * (db.interruptIconCDTextSize or 1), flags)
         end
         local c = db.interruptIconCDTextBaseColor or BASE
         text:SetTextColor(c[1], c[2], c[3], c[4] or 1)

@@ -89,7 +89,7 @@ local function UpdateAbsorbIndicator(frame, unit)
             local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
             local outline = BBF.FontFlags(db.unitFrameFontOutline or "OUTLINE")
             BBF.SetFontShadow(frame.absorbIndicator, "unitFrameFontShadow")
-            frame.absorbIndicator:SetFont(fontPath, 16, outline)
+            BBF.SetFont(frame.absorbIndicator, fontPath, 16, outline)
         else
             frame.absorbIndicator:SetFont("Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
         end
