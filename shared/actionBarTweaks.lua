@@ -462,6 +462,60 @@ function BBF.ActionBarCooldownTextColor()
     end
 end
 
+local stackColorOn, stackLabHooked
+local stackTexts = {}
+local stackLabOwner = {}
+
+local function ApplyStackColor(text)
+    local color = stackColorOn and BetterBlizzFramesDB.actionBarStackTextColorRGB or text.bbfStackBase
+    text.bbfStackColored = stackColorOn
+    text.bbfStackBusy = true
+    text:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+    text.bbfStackBusy = nil
+end
+
+local function OnStackColorSet(text, r, g, b, a)
+    if text.bbfStackBusy then return end
+    text.bbfStackBase = { r, g, b, a }
+    if stackColorOn then ApplyStackColor(text) end
+end
+
+local function TrackStackText(button)
+    local text = button.Count
+    if not text or text.bbfStackBase then return end
+    text.bbfStackBase = { BBF.ReadColor(text, true) }
+    stackTexts[#stackTexts + 1] = text
+    hooksecurefunc(text, "SetVertexColor", OnStackColorSet)
+    hooksecurefunc(text, "SetTextColor", OnStackColorSet)
+    ApplyStackColor(text)
+end
+
+local function TrackLabStackTexts()
+    local LAB = LibStub("LibActionButton-1.0", true)
+    if not LAB then return end
+    for button in pairs(LAB:GetAllButtons()) do
+        TrackStackText(button)
+    end
+    if stackLabHooked then return end
+    stackLabHooked = true
+    LAB.RegisterCallback(stackLabOwner, "OnButtonUpdate", function(_, button)
+        if stackColorOn then TrackStackText(button) end
+    end)
+end
+
+function BBF.ActionBarStackTextColor()
+    local enabled = BetterBlizzFramesDB.actionBarStackTextColor and true or false
+    if not enabled and not stackColorOn then return end
+    stackColorOn = enabled
+    for _, text in ipairs(stackTexts) do
+        ApplyStackColor(text)
+    end
+    if enabled then
+        ForEachButton(TrackStackText)
+        TrackLabStackTexts()
+    end
+end
+
 local cdFontOn
 
 local function ApplyCooldownFont(button)

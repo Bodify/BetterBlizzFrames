@@ -797,6 +797,8 @@ local defaultSettings = {
     buffDurationFontShadow = true,
     useSlugFonts = false,
     changeBuffDurationFont = false,
+    actionBarStackTextColor = false,
+    actionBarStackTextColorRGB = {1, 0.82, 0, 1},
     actionBarCDTextColor = false,
     actionBarCDTextBaseColor = {1, 1, 0.1, 1},
     actionBarCDTextLowColor = {1, 0.1, 0.1, 1},
@@ -6291,6 +6293,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             end
             BetterBlizzFramesDB.fontSizeNumFix = true
         end
+        BBF.MigrateFontDefaults(14)
         BBF.InitRacialIndicatorRaces()
         if BetterBlizzFramesDB.centerNames or BetterBlizzFramesDB.mirroredNames then
             BetterBlizzFramesDB.moveNames = true
@@ -6378,6 +6381,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.ActionBarCooldownFont()
             BBF.BuffDurationFont()
             BBF.ActionBarCooldownTextColor()
+            BBF.ActionBarStackTextColor()
             BBF.CDMCooldownTextColor()
             BBF.CDMSwipe()
             BBF.CDMFonts()

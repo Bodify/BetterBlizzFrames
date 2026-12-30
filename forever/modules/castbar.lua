@@ -8,6 +8,7 @@ local UnitCastingInfo = UnitCastingInfo
 local UnitChannelInfo = UnitChannelInfo
 local classicCastbarTexture = 137012
 local customCastbarTexture = false
+local keepTextureColor = false
 local nonInterruptibleTexture
 local UpdateCustomSpellBarTexture
 local castbarBgTexture
@@ -93,6 +94,7 @@ end
 function BBF.UpdateClassicCastbarTexture(texture, nonIntTexture)
     local db = BetterBlizzFramesDB
     customCastbarTexture = db.changeUnitFrameCastbarTexture or false
+    keepTextureColor = db.unitFrameCastbarKeepTextureColor or false
     classicCastbarTexture = customCastbarTexture and texture or 137012
     nonInterruptibleTexture = customCastbarTexture and nonIntTexture ~= texture and nonIntTexture or nil
     SetFillTexture(PlayerCastingBarFrame, db.classicCastbarsPlayer, customCastbarTexture)
@@ -139,7 +141,7 @@ local CastUpdateEvents = {
 local function ShowNonInterruptibleTexture(overlay, mask, fill, notInterruptible)
     mask:SetAllPoints(fill)
     overlay:SetTexture(nonInterruptibleTexture)
-    overlay:SetDesaturated(true)
+    overlay:SetDesaturated(not keepTextureColor)
     overlay:SetVertexColor(fillColors.uninterruptible:GetRGB())
     overlay:SetAlphaFromBoolean(notInterruptible, 1, 0)
 end
@@ -194,7 +196,7 @@ local function PaintFill(bar, state)
     local fill = bar:GetStatusBarTexture()
 
     if state == "interrupted" then
-        fill:SetDesaturated(false)
+        fill:SetDesaturated(texture ~= nil and not keepTextureColor)
         if texture then
             bar:SetStatusBarColor(1, 0, 0)
         end
@@ -242,7 +244,7 @@ local function PaintFill(bar, state)
         end
     end
 
-    fill:SetDesaturated(not texture)
+    fill:SetDesaturated(not (texture and keepTextureColor))
     if isTradeSkill or bar.bbfTradeSkill then
         bar:SetStatusBarColor(fillColors.crafting:GetRGB())
         return
@@ -947,12 +949,14 @@ function UpdateCustomSpellBarTexture(spellbar)
             spellbar.MaskTexture:Show()
         end
         spellbar.UninterruptibleTexture:SetAlpha(0)
+        spellbar:GetStatusBarTexture():SetDesaturated(not keepTextureColor)
         spellbar:SetStatusBarColor(fillColors.cast:GetRGB())
     else
         if spellbar.MaskTexture then
             spellbar.MaskTexture:Hide()
         end
         spellbar:SetStatusBarTexture("UI-CastingBar-Filling-Standard")
+        spellbar:GetStatusBarTexture():SetDesaturated(false)
         spellbar:SetStatusBarColor(1, 1, 1)
     end
 end
@@ -1105,8 +1109,7 @@ local function ApplyCastbarFont(spellbar)
     local db = BetterBlizzFramesDB
     local _, size, flags = spellbar.Text:GetFont()
     if db.changeUnitFrameFont then
-        BBF.SetFontShadow(spellbar.Text, "unitFrameFontShadow")
-        spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.unitFrameFont), size, BBF.FontFlags(db.unitFrameFontOutline or "OUTLINE"))
+        BBF.ApplyFont(spellbar.Text, BBF.FontPath(db.unitFrameFont), size, db.unitFrameFontOutline, "unitFrameFontShadow")
     elseif db.changeAllFontsIngame then
         spellbar.Text:SetFont(BBF.LSM:Fetch(BBF.LSM.MediaType.FONT, db.allIngameFont), size, flags)
     end
@@ -1344,6 +1347,7 @@ function BBF.UpdatePetCastbar()
 
             if BBF.castbarTestMode then
                 petSpellBar:SetStatusBarTexture(classicCastbarTexture)
+                petSpellBar:GetStatusBarTexture():SetDesaturated(not keepTextureColor)
                 petSpellBar:SetStatusBarColor(fillColors.cast:GetRGB())
                 petSpellBar.Background:SetTexture(classicCastbarTexture)
                 petSpellBar.Background:SetVertexColor(0, 0, 0, 0.6)
@@ -2571,7 +2575,7 @@ function UnitCastTest.Color(bar, kind, nonInt)
         bar:SetStatusBarColor(1, 1, 1)
         return
     end
-    texture:SetDesaturated(not bar.bbfFill)
+    texture:SetDesaturated(not (bar.bbfFill and keepTextureColor))
     local color
     if nonInt then
         color = fillColors.uninterruptible

@@ -263,6 +263,13 @@ local function Texts(frame)
     return NO_TEXTS, NO_TEXTS
 end
 
+local manaOnlySet = {}
+local function ManaOnlyTexts(frame)
+    local bar = frame == PlayerFrame and PlayerFrame.ManaOnlyBarBBF
+    if not bar then return NO_TEXTS end
+    return Fill(manaOnlySet, bar.LeftText, bar.TextString, not BetterBlizzFramesDB.centerCurrentValueOnBars and bar.RightText or nil)
+end
+
 local ALT_BARS = { "AlternatePowerBar", "MonkStaggerBar", "EvokerEbonMightBar", "DemonHunterSoulFragmentsBar" }
 
 local function AltTexts(frame)
@@ -1058,13 +1065,15 @@ local function ApplyStatusTexts(frame)
     local manaRow = not setup.manaHidden and v.mana ~= nil
     local rows = s.rows
     if not rows then
-        rows = { health = {}, mana = {}, alt = {}, altV = {} }
+        rows = { health = {}, mana = {}, manaOnly = {}, alt = {}, altV = {} }
         s.rows = rows
     end
     FillRow(rows.health, healthTexts, healthArt, v, u, v.health + u.y)
     FillRow(rows.mana, manaTexts, manaRow and manaArt or healthArt, manaRow and v.manaV or v, manaU, (manaRow and v.mana or v.health) + manaU.y)
     PlaceRow(rows.health, rows.health.y)
     PlaceRow(rows.mana, rows.mana.y)
+    local manaOnlyTexts = ManaOnlyTexts(frame)
+    PlaceRow(FillRow(rows.manaOnly, manaOnlyTexts, rows.mana.art, rows.mana.v, manaU, rows.mana.y), rows.mana.y)
     if v.alt ~= nil then
         local altV = rows.altV
         altV.left, altV.right, altV.center = v.altLeft or v.left, v.altRight or v.right, v.altCenter or v.center
@@ -1079,6 +1088,7 @@ local function ApplyStatusTexts(frame)
         if text then
             BBF.SetStatusTextHidden(text, "textArea", s.manaHidden and text:GetParent() ~= manaBar or false)
         end
+        BBF.SetStatusTextHidden(manaOnlyTexts[point], "textArea", s.manaHidden)
     end
     PlaceGroupIcons(frame, setup, v, healthArt)
     PlaceLevel(frame, v, healthArt)

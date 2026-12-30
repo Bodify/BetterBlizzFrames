@@ -428,7 +428,7 @@ local function CreateManaOnlyBar(isActive, extraEvent)
     local active = false
     local guard = false
 
-    local hider = CreateFrame("Frame")
+    local hider = CreateFrame("Frame", nil, stock)
     hider:Hide()
 
     local bar = CreateFrame("StatusBar", nil, stock)
@@ -725,6 +725,7 @@ local function CreateManaOnlyBar(isActive, extraEvent)
             for _, key in ipairs(manaOnlyTextKeys) do
                 SyncText(key)
             end
+            BBF.ApplyStatusTexts(PlayerFrame)
             UpdateValue(true)
         else
             for _, key in ipairs(manaOnlyTextKeys) do

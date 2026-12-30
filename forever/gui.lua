@@ -629,7 +629,11 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
 
     -- Function to get localized text
     local function GetLocalizedText(text)
-        if text == "" then return "NONE" end
+        if text == nil and optionsTable[1] == "DEFAULT" then text = "DEFAULT" end
+        if text == "DEFAULT" then return L["Default"] end
+        if text == "" then return L["None"] end
+        if text == "OUTLINE" then return L["Outline_Label"] end
+        if text == "THICKOUTLINE" then return L["Thick_Outline"] end
         return L[text] or text
     end
 
@@ -651,14 +655,18 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
     -- Define the generator function for the dropdown menu
     local function GeneratorFunction(owner, rootDescription)
         local itemHeight = 20  -- Each item's height
-        local maxScrollExtent = math.min(#optionsTable, 25) * itemHeight
+        local maxScrollExtent = math.min(#optionsTable + (optionsTable[1] == "DEFAULT" and 1 or 0), 25) * itemHeight
         rootDescription:SetScrollMode(maxScrollExtent)
 
         for _, option in ipairs(optionsTable) do
             local displayText = GetLocalizedText(option)
             -- Create each item as a button
             local button = rootDescription:CreateButton(displayText, function()
-                BetterBlizzFramesDB[settingKey] = tonumber(option) or option
+                if option == "DEFAULT" then
+                    BetterBlizzFramesDB[settingKey] = nil
+                else
+                    BetterBlizzFramesDB[settingKey] = tonumber(option) or option
+                end
                 dropdown:SetDefaultText(displayText)
                 if toggleFunc then
                     toggleFunc(option)
@@ -669,6 +677,10 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
             button:AddInitializer(function(button)
                 --button.Text:SetText(displayText) -- 11.1 error
             end)
+
+            if option == "DEFAULT" then
+                MenuDivider(rootDescription)
+            end
         end
     end
 
@@ -6508,24 +6520,24 @@ local function guiGeneralTab()
     end)
     CreateTooltip(hideArenaFrames, L["Tooltip_Hide_Arena_Frames"])
 
-    local hideBossFrames = CreateCheckbox("hideBossFrames", L["Hide_Boss_Frames"], BetterBlizzFrames, nil, BBF.HideArenaFrames)
+    local hideBossFrames = CreateCheckbox("hideBossFrames", L["Hide_Boss_Frames"], BetterBlizzFrames, nil, BBF.HideBossFramesCaller)
     hideBossFrames:SetPoint("TOPLEFT", hideArenaFrames, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltip(hideBossFrames, L["Tooltip_Hide_Boss_Frames"])
 
-    local hideBossFramesParty = CreateCheckbox("hideBossFramesParty", L["Party"], BetterBlizzFrames, nil, BBF.HideArenaFrames)
+    local hideBossFramesParty = CreateCheckbox("hideBossFramesParty", L["Party"], BetterBlizzFrames, nil, BBF.HideBossFramesCaller)
     hideBossFramesParty:SetPoint("LEFT", hideBossFrames.text, "RIGHT", 0, 0)
     hideBossFramesParty.searchParentKey = "hideBossFrames"
     CreateTooltip(hideBossFramesParty, L["Tooltip_Hide_Boss_Frames_Party"], "ANCHOR_LEFT")
 
-    local hideBossFramesRaid = CreateCheckbox("hideBossFramesRaid", L["Raid"], BetterBlizzFrames, nil, BBF.HideArenaFrames)
+    local hideBossFramesRaid = CreateCheckbox("hideBossFramesRaid", L["Raid"], BetterBlizzFrames, nil, BBF.HideBossFramesCaller)
     hideBossFramesRaid:SetPoint("LEFT", hideBossFramesParty.text, "RIGHT", 0, 0)
     hideBossFramesRaid.searchParentKey = "hideBossFrames"
     CreateTooltip(hideBossFramesRaid, L["Tooltip_Hide_Boss_Frames_Raid"], "ANCHOR_LEFT")
 
     hideBossFrames:HookScript("OnClick", function(self)
         if self:GetChecked() then
-            BetterBlizzFramesDB.overShieldsCompact = true
             BetterBlizzFramesDB.hideBossFramesParty = true
+            BetterBlizzFramesDB.hideBossFramesRaid = true
             hideBossFramesParty:SetAlpha(1)
             hideBossFramesParty:Enable()
             hideBossFramesParty:SetChecked(true)
@@ -6533,16 +6545,16 @@ local function guiGeneralTab()
             hideBossFramesRaid:Enable()
             hideBossFramesRaid:SetChecked(true)
         else
-            BetterBlizzFramesDB.overShieldsCompact = false
             BetterBlizzFramesDB.hideBossFramesParty = false
+            BetterBlizzFramesDB.hideBossFramesRaid = false
             hideBossFramesParty:SetAlpha(0)
             hideBossFramesParty:Disable()
             hideBossFramesParty:SetChecked(false)
             hideBossFramesRaid:SetAlpha(0)
             hideBossFramesRaid:Disable()
             hideBossFramesRaid:SetChecked(false)
-            BBF.ShowPopup("BBF_CONFIRM_RELOAD")
         end
+        BBF.HideBossFramesCaller()
     end)
 
     if not BetterBlizzFramesDB.hideBossFrames then
@@ -12003,11 +12015,11 @@ local function guiFrameLook()
 
     local rightClickHint = "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r"
 
-    local fontSizeOptions = {}
+    local fontSizeOptions = { "DEFAULT" }
     for i = 6, 24 do
         table.insert(fontSizeOptions, tostring(i))
     end
-    local outlineOptions = { "THICKOUTLINE", "OUTLINE", "" }
+    local outlineOptions = { "DEFAULT", "THICKOUTLINE", "OUTLINE", "" }
 
     local function SetWidgetEnabled(widget, enabled)
         widget:SetAlpha(enabled and 1 or 0.5)
@@ -12724,7 +12736,7 @@ local function guiFrameLook()
         ReloadWhenOff(self)
     end)
     do
-        local f = AddPopup(changeUnitFrameCastbarTexture, "CastbarTexture", 228)
+        local f = AddPopup(changeUnitFrameCastbarTexture, "CastbarTexture", 250)
         for _, row in ipairs({
             { "unitFrameCastbarTexture", L["Texture"], -38 },
             { "unitFrameCastbarNonInterruptibleTexture", L["Uninterruptable"], -92 },
@@ -12734,17 +12746,20 @@ local function guiFrameLook()
             label:SetPoint("BOTTOM", dropdown, "TOP", 0, 3)
             label:SetText(row[2])
         end
+        local keepColor = f.Add(CreateCheckbox("unitFrameCastbarKeepTextureColor", L["Keep_Texture_Color"], f, nil, BBF.UpdateCustomTextures))
+        keepColor:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -124)
+        CreateTooltipTwo(keepColor, L["Keep_Texture_Color"], L["Tooltip_Keep_Texture_Color_Desc"])
         local function BgOn()
             return BetterBlizzFramesDB.changeUnitFrameCastbarBg and true or false
         end
         local bgToggle = f.Add(CreateCheckbox("changeUnitFrameCastbarBg", L["Background"], f))
-        bgToggle:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -152)
+        bgToggle:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -174)
         bgToggle:HookScript("OnClick", function(self)
             BBF.UpdateCastbarBackgrounds()
             f.Refresh()
             ReloadWhenOff(self)
         end)
-        local bgDropdown = f.Add(AddTextureDropdown(f, "unitFrameCastbarBgTexture", function() BBF.UpdateCastbarBackgrounds() end, -158), BgOn)
+        local bgDropdown = f.Add(AddTextureDropdown(f, "unitFrameCastbarBgTexture", function() BBF.UpdateCastbarBackgrounds() end, -180), BgOn)
         local bgColor = f.Add(CreateColorBox(f, "unitFrameCastbarBgColor", "", function() BBF.UpdateCastbarBackgrounds() end), BgOn)
         bgColor:SetPoint("LEFT", bgDropdown, "RIGHT", 2, 0)
         CreateTooltipTwo(bgColor, L["Background"], L["Tooltip_Color_Picker_Desc"])
@@ -14234,8 +14249,17 @@ local function guiMisc()
     end)
     actionBarCDTextColor.searchPopup = true
 
+    local actionBarStackTextColor = CreateCheckbox("actionBarStackTextColor", L["ActionBar_Stack_Text_Color"], contentFrame, nil, BBF.ActionBarStackTextColor)
+    actionBarStackTextColor:SetPoint("TOPLEFT", actionBarCDTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(actionBarStackTextColor, L["ActionBar_Stack_Text_Color"], L["Tooltip_ActionBar_Stack_Text_Color_Desc"])
+    actionBarStackTextColor:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            OpenColorOptions(BetterBlizzFramesDB.actionBarStackTextColorRGB, BBF.ActionBarStackTextColor)
+        end
+    end)
+
     local zoomActionBarIcons = CreateCheckbox("zoomActionBarIcons", L["Zoom_ActionBar_Icons"], contentFrame)
-    zoomActionBarIcons:SetPoint("TOPLEFT", actionBarCDTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    zoomActionBarIcons:SetPoint("TOPLEFT", actionBarStackTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(zoomActionBarIcons, L["Zoom_ActionBar_Icons"], L["Tooltip_Zoom_ActionBar_Icons_Desc"])
     zoomActionBarIcons:HookScript("OnClick", function()
         BBF.ZoomDefaultActionbarIcons(zoomActionBarIcons:GetChecked())

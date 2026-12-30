@@ -555,3 +555,49 @@ local function PartyBuffTooltipClickThrough(self)
     end
 end
 hooksecurefunc(PartyMemberBuffTooltip, "UpdateTooltip", PartyBuffTooltipClickThrough)
+
+do
+    local HIDDEN_SCALE = 0.0001
+    local hooked, shownScale, waiting
+
+    local function ShouldHide()
+        local db = BetterBlizzFramesDB
+        if not db.hideBossFrames then return false end
+        local _, instanceType = IsInInstance()
+        if instanceType == "party" then return db.hideBossFramesParty end
+        if instanceType == "raid" then return db.hideBossFramesRaid end
+        return true
+    end
+
+    local function UpdateScale()
+        waiting = nil
+        local container = BossTargetFrameContainer
+        local scale = container:GetScale()
+        if scale > 0.001 then
+            shownScale = scale
+        end
+        container:SetScaleBase(ShouldHide() and HIDDEN_SCALE or shownScale or 1)
+    end
+
+    local function UpdateBossFrames()
+        BossTargetFrameContainer:SetAlpha(ShouldHide() and 0 or 1)
+        if waiting then return end
+        waiting = true
+        BBF.RunAfterCombat(UpdateScale)
+    end
+
+    function BBF.HideBossFramesCaller()
+        local db = BetterBlizzFramesDB
+        if db.hideBossFrames then
+            if db.hideBossFramesParty == nil then db.hideBossFramesParty = true end
+            if db.hideBossFramesRaid == nil then db.hideBossFramesRaid = true end
+        elseif not hooked then
+            return
+        end
+        if not hooked then
+            hooked = true
+            hooksecurefunc(BossTargetFrameContainer, "UpdateShownState", UpdateBossFrames)
+        end
+        UpdateBossFrames()
+    end
+end

@@ -1595,10 +1595,21 @@ local function CreateAnchorDropdown(name, parent, defaultText, settingKey, toggl
     local function getDisplayTextForSetting(settingValue)
         if name == "combatIndicatorDropdown" or name == "playerAbsorbAnchorDropdown" then
             if settingValue == "LEFT" then
-                return "INNER"
+                return L["Anchor_INNER"]
             elseif settingValue == "RIGHT" then
-                return "OUTER"
+                return L["Anchor_OUTER"]
             end
+        end
+        if settingValue == "TOP" then
+            return L["Anchor_TOP"]
+        elseif settingValue == "BOTTOM" then
+            return L["Anchor_BOTTOM"]
+        elseif settingValue == "CENTER" then
+            return L["Anchor_CENTER"]
+        elseif settingValue == "LEFT" then
+            return L["Anchor_LEFT"]
+        elseif settingValue == "RIGHT" then
+            return L["Anchor_RIGHT"]
         end
         return settingValue
     end
@@ -1617,11 +1628,23 @@ local function CreateAnchorDropdown(name, parent, defaultText, settingKey, toggl
             local displayText = anchor
 
             -- Customize display text for specific dropdowns
-            if name == "combatIndicatorDropdown" or name == "playerAbsorbAnchorDropdown" then
-                if anchor == "LEFT" then
-                    displayText = "INNER"
-                elseif anchor == "RIGHT" then
-                    displayText = "OUTER"
+            if anchor == "TOP" then
+                displayText = L["Anchor_TOP"]
+            elseif anchor == "BOTTOM" then
+                displayText = L["Anchor_BOTTOM"]
+            elseif anchor == "CENTER" then
+                displayText = L["Anchor_CENTER"]
+            elseif anchor == "LEFT" then
+                if name == "combatIndicatorDropdown" or name == "playerAbsorbAnchorDropdown" then
+                    displayText = L["Anchor_INNER"]
+                else
+                    displayText = L["Anchor_LEFT"]
+                end
+            elseif anchor == "RIGHT" then
+                if name == "combatIndicatorDropdown" or name == "playerAbsorbAnchorDropdown" then
+                    displayText = L["Anchor_OUTER"]
+                else
+                    displayText = L["Anchor_RIGHT"]
                 end
             end
 
@@ -3115,7 +3138,11 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
     dropdownWidth = dropdownWidth or 155  -- Default dropdown width if not provided
 
     local function GetDisplayText(text)
-        if text == "" then return "NONE" end
+        if text == nil and optionsTable[1] == "DEFAULT" then text = "DEFAULT" end
+        if text == "DEFAULT" then return L["Default"] end
+        if text == "" then return L["None"] end
+        if text == "OUTLINE" then return L["Outline_Label"] end
+        if text == "THICKOUTLINE" then return L["Thick_Outline"] end
         return text
     end
 
@@ -3141,14 +3168,18 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
     -- Define the generator function for the dropdown menu
     local function GeneratorFunction(owner, rootDescription)
         local itemHeight = 20  -- Each item's height
-        local maxScrollExtent = math.min(#optionsTable, 25) * itemHeight
+        local maxScrollExtent = math.min(#optionsTable + (optionsTable[1] == "DEFAULT" and 1 or 0), 25) * itemHeight
         rootDescription:SetScrollMode(maxScrollExtent)
 
         for _, option in ipairs(optionsTable) do
             local displayText = GetDisplayText(option)
             -- Create each item as a button
             local button = rootDescription:CreateButton(displayText, function()
-                BetterBlizzFramesDB[settingKey] = tonumber(option) or option
+                if option == "DEFAULT" then
+                    BetterBlizzFramesDB[settingKey] = nil
+                else
+                    BetterBlizzFramesDB[settingKey] = tonumber(option) or option
+                end
                 dropdown:SetDefaultText(displayText)
                 if toggleFunc then
                     toggleFunc(option)
@@ -3159,6 +3190,10 @@ local function CreateSimpleDropdown(name, parentFrame, labelText, settingKey, op
             -- button:AddInitializer(function(button)
             --     button.Text:SetText(option)
             -- end)
+
+            if option == "DEFAULT" then
+                rootDescription:CreateDivider()
+            end
         end
     end
 
@@ -7778,11 +7813,11 @@ local function guiFrameLook()
 
     local rightClickHint = "\n\n|cff32f795" .. L["Right_Click_More_Settings"] .. "|r"
 
-    local fontSizeOptions = {}
+    local fontSizeOptions = { "DEFAULT" }
     for i = 6, 24 do
         table.insert(fontSizeOptions, tostring(i))
     end
-    local outlineOptions = { "THICKOUTLINE", "OUTLINE", "" }
+    local outlineOptions = { "DEFAULT", "THICKOUTLINE", "OUTLINE", "" }
 
     local function SetWidgetEnabled(widget, enabled)
         widget:SetAlpha(enabled and 1 or 0.5)
@@ -9399,8 +9434,17 @@ local function guiMisc()
         notWorking(actionBarCDTextColor)
     end
 
+    local actionBarStackTextColor = CreateCheckbox("actionBarStackTextColor", L["ActionBar_Stack_Text_Color"], contentFrame, nil, BBF.ActionBarStackTextColor)
+    actionBarStackTextColor:SetPoint("TOPLEFT", actionBarCDTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    CreateTooltipTwo(actionBarStackTextColor, L["ActionBar_Stack_Text_Color"], L["Tooltip_ActionBar_Stack_Text_Color_Desc"])
+    actionBarStackTextColor:HookScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then
+            OpenColorOptions(BetterBlizzFramesDB.actionBarStackTextColorRGB, BBF.ActionBarStackTextColor)
+        end
+    end)
+
     local zoomActionBarIcons = CreateCheckbox("zoomActionBarIcons", L["Zoom_ActionBar_Icons"], contentFrame)
-    zoomActionBarIcons:SetPoint("TOPLEFT", actionBarCDTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
+    zoomActionBarIcons:SetPoint("TOPLEFT", actionBarStackTextColor, "BOTTOMLEFT", 0, pixelsBetweenBoxes)
     CreateTooltipTwo(zoomActionBarIcons, L["Zoom_ActionBar_Icons"], L["Tooltip_Zoom_ActionBar_Icons_Desc"])
     zoomActionBarIcons:HookScript("OnClick", function()
         BBF.ZoomDefaultActionbarIcons(zoomActionBarIcons:GetChecked())

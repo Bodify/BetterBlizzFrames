@@ -18,8 +18,6 @@ end
 local hookedChatButtons = false
 local hookedChatBackground = false
 local originalResourceParent
-local originalBossFrameParent
-local bossFrameHooked
 local originalStanceParent
 local iconMouseOver = false -- flag to indicate if any LibDBIcon is currently moused over
 local minimapButtonsHooked = false
@@ -510,20 +508,7 @@ function BBF.HideFrames()
             PetHitIndicator:SetParent(hiddenFrame)
         end
 
-        if BetterBlizzFramesDB.hideBossFrames then
-            if not bossFrameHooked then
-                hooksecurefunc(BossTargetFrameContainer, "UpdateShownState", function(self)
-                    self:SetAlpha(0)
-                    if InCombatLockdown() then return end
-                    self:SetScaleBase(0.0001)
-                end)
-                BossTargetFrameContainer:SetAlpha(0)
-                BossTargetFrameContainer:SetMouseClickEnabled(false)
-                BossTargetFrameContainer:EnableMouse(false)
-                BossTargetFrameContainer:SetScaleBase(0.0001)
-                bossFrameHooked = true
-            end
-        end
+        BBF.HideBossFramesCaller()
 
         -- Player Combat Icon
         BBF.UpdatePlayerCombatIcon()

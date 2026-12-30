@@ -645,24 +645,20 @@ local function SetPartyFont(font, size, outline, size2, shadow)
     for i = 1, 5 do
         local frame = _G["CompactPartyFrameMember"..i]
         if frame then
-            BBF.SetFontShadow(frame.name, shadow)
-            BBF.SetNameFont(frame.name, font, size, outline)
-            frame.bbfSetFont = true
+            BBF.ApplyNameFont(frame.name, font, size, outline, shadow)
+            frame.bbfSetFont = BBF.partyFontSettings
             if frame.statusText then
-                BBF.SetFontShadow(frame.statusText, shadow)
-                frame.statusText:SetFont(font, size2, outline)
+                BBF.ApplyFont(frame.statusText, font, size2, outline, shadow)
             end
         end
     end
-    for i = 1, 5 do
+    for i = 1, 40 do
         local frame = _G["CompactRaidFrame"..i]
         if frame then
-            BBF.SetFontShadow(frame.name, shadow)
-            BBF.SetNameFont(frame.name, font, size, outline)
-            frame.bbfSetFont = true
+            BBF.ApplyNameFont(frame.name, font, size, outline, shadow)
+            frame.bbfSetFont = BBF.partyFontSettings
             if frame.statusText then
-                BBF.SetFontShadow(frame.statusText, shadow)
-                frame.statusText:SetFont(font, size2, outline)
+                BBF.ApplyFont(frame.statusText, font, size2, outline, shadow)
             end
         end
     end
@@ -670,11 +666,9 @@ local function SetPartyFont(font, size, outline, size2, shadow)
         for member = 1, 5 do
             local raidFrame = _G["CompactRaidGroup" .. group .. "Member" .. member]
             if raidFrame then
-                BBF.SetFontShadow(raidFrame.name, shadow)
-                BBF.SetNameFont(raidFrame.name, font, size, outline)
+                BBF.ApplyNameFont(raidFrame.name, font, size, outline, shadow)
                 if raidFrame.statusText then
-                    BBF.SetFontShadow(raidFrame.statusText, shadow)
-                    raidFrame.statusText:SetFont(font, size2, outline)
+                    BBF.ApplyFont(raidFrame.statusText, font, size2, outline, shadow)
                 end
             end
         end
@@ -687,8 +681,7 @@ local function SetPartyFont(font, size, outline, size2, shadow)
             partyFrameMember = _G["PartyMemberFrame"..i]
         end
         if partyFrameMember then
-            BBF.SetFontShadow(partyFrameMember.bbfName, shadow)
-            BBF.SetNameFont(partyFrameMember.bbfName, font, size, outline)
+            BBF.ApplyNameFont(partyFrameMember.bbfName, font, size, outline, shadow)
         end
     end
 end
@@ -698,7 +691,7 @@ local function SetUnitFramesFont(font, size, outline, shadow)
     local anyFailed = false
     for _, frame in ipairs(frames) do
         local newSize = size
-        if frame == PetFrame or frame == TargetFrameToT or frame == FocusFrameToT then
+        if newSize and (frame == PetFrame or frame == TargetFrameToT or frame == FocusFrameToT) then
             if newSize >= 13 then
                 newSize = newSize - 3
             elseif newSize <= 10 then
@@ -707,18 +700,14 @@ local function SetUnitFramesFont(font, size, outline, shadow)
                 newSize = newSize - 2
             end
         end
-        BBF.SetFontShadow(frame.bbfName, shadow)
-        if not BBF.SetNameFont(frame.bbfName, font, newSize, outline) then
+        if not BBF.ApplyNameFont(frame.bbfName, font, newSize, outline, shadow) then
             anyFailed = true
         end
         if BetterBlizzFramesDB.changeUnitFrameFontLevel then
             local _, lvlSize = PlayerLevelText:GetFont()
-            BBF.SetFontShadow(PlayerLevelText, shadow)
-            PlayerLevelText:SetFont(font, lvlSize, outline)
-            BBF.SetFontShadow(FocusFrameTextureFrameLevelText, shadow)
-            FocusFrameTextureFrameLevelText:SetFont(font, lvlSize, outline)
-            BBF.SetFontShadow(TargetFrameTextureFrameLevelText, shadow)
-            TargetFrameTextureFrameLevelText:SetFont(font, lvlSize, outline)
+            BBF.ApplyFont(PlayerLevelText, font, lvlSize, outline, shadow)
+            BBF.ApplyFont(FocusFrameTextureFrameLevelText, font, lvlSize, outline, shadow)
+            BBF.ApplyFont(TargetFrameTextureFrameLevelText, font, lvlSize, outline, shadow)
         end
         frame.bbfForcedFont = true
     end
@@ -792,17 +781,14 @@ local petFrames = {
 }
 
 local function SetUnitFramesValuesFont(font, size, outline, shadow)
+    size = tonumber(size)
     for _, textObject in ipairs(statusTexts) do
         if not textObject then
             BBF.Print("Nil statusText at index:", _)
         end
-        local ogFont, ogSize, ogOutline = textObject:GetFont()
+        local newSize = size
 
-        local newFont = font or ogFont
-        local newSize = tonumber(size or ogSize)
-        local newOutline = outline or ogOutline
-
-        if petFrames[textObject] then
+        if newSize and petFrames[textObject] then
             if newSize >= 12 then
                 if newSize > 13 then
                     newSize = newSize - 3
@@ -814,15 +800,13 @@ local function SetUnitFramesValuesFont(font, size, outline, shadow)
             end
         end
 
-
-        BBF.SetFontShadow(textObject, shadow)
-        textObject:SetFont(newFont, newSize, newOutline)
+        BBF.ApplyFont(textObject, font, newSize, outline, shadow)
     end
     -- Verify at least one representative text applied correctly
     BBF.SetSmallValueTextsFont(font, size, outline, shadow)
 
     local verifyFont = playerHealthBar.TextString:GetFont()
-    return verifyFont == font
+    return not font or verifyFont == font
 end
 
 
@@ -831,6 +815,25 @@ local function SetActionBarFonts(font, size, kbSize, outline, kbOutline, chargeS
     size = tonumber(size)
     kbSize = tonumber(kbSize)
     chargeSize = tonumber(chargeSize)
+
+    local function SetButtonFonts(button)
+        local hotKeyText = _G[button .. "HotKey"]
+        if hotKeyText then
+            local hotKeyFont = hotKeyText:GetText() == "●" and hotKeyText:GetFont() or font
+            BBF.ApplyFont(hotKeyText, hotKeyFont, kbSize, kbOutline, shadow)
+        end
+
+        local macroText = _G[button .. "Name"]
+        if macroText then
+            BBF.ApplyFont(macroText, font, size, outline, shadow)
+        end
+
+        local chargeText = _G[button .. "Count"]
+        if chargeText and BetterBlizzFramesDB.actionBarChangeCharge then
+            BBF.ApplyFont(chargeText, font, chargeSize, kbOutline, shadow)
+        end
+    end
+
     -- Blizzard action bars
     local blizzButtons = {
         "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
@@ -840,29 +843,7 @@ local function SetActionBarFonts(font, size, kbSize, outline, kbOutline, chargeS
 
     for _, buttonPrefix in ipairs(blizzButtons) do
         for i = 1, 12 do
-            local hotKeyText = _G[buttonPrefix .. i .. "HotKey"]
-            if hotKeyText then
-                local ogFont, ogSize, ogOutline = hotKeyText:GetFont()
-                local finalOutline = kbOutline or (ogOutline ~= "NONE" and ogOutline) or ""
-                BBF.SetFontShadow(hotKeyText, shadow)
-                hotKeyText:SetFont((hotKeyText:GetText() == "●" and ogFont) or font or ogFont, kbSize or ogSize, finalOutline)
-            end
-
-            local macroText = _G[buttonPrefix .. i .. "Name"]
-            if macroText then
-                local ogFont, ogSize, ogOutline = macroText:GetFont()
-                local finalOutline = outline or (ogOutline ~= "NONE" and ogOutline) or nil
-                BBF.SetFontShadow(macroText, shadow)
-                macroText:SetFont(font or ogFont, size or ogSize, finalOutline)
-            end
-
-            local chargeText = _G[buttonPrefix .. i .. "Count"]
-            if chargeText and BetterBlizzFramesDB.actionBarChangeCharge then
-                local ogFont, ogSize, ogOutline = chargeText:GetFont()
-                local finalOutline = kbOutline or (ogOutline ~= "NONE" and ogOutline) or ""
-                BBF.SetFontShadow(chargeText, shadow)
-                chargeText:SetFont(font or ogFont, chargeSize or ogSize, finalOutline)
-            end
+            SetButtonFonts(buttonPrefix .. i)
         end
     end
 
@@ -884,36 +865,14 @@ local function SetActionBarFonts(font, size, kbSize, outline, kbOutline, chargeS
 
     for _, bar in ipairs(dominosBars) do
         for i = 1, bar.count do
-            local hotKeyText = _G[bar.name .. i .. "HotKey"]
-            if hotKeyText then
-                local ogFont, ogSize, ogOutline = hotKeyText:GetFont()
-                local finalOutline = kbOutline or (ogOutline ~= "NONE" and ogOutline) or ""
-                BBF.SetFontShadow(hotKeyText, shadow)
-                hotKeyText:SetFont((hotKeyText:GetText() == "●" and ogFont) or font or ogFont, kbSize or ogSize, finalOutline)
-            end
-
-            local macroText = _G[bar.name .. i .. "Name"]
-            if macroText then
-                local ogFont, ogSize, ogOutline = macroText:GetFont()
-                local finalOutline = outline or (ogOutline ~= "NONE" and ogOutline) or nil
-                BBF.SetFontShadow(macroText, shadow)
-                macroText:SetFont(font or ogFont, size or ogSize, finalOutline)
-            end
-
-            local chargeText = _G[bar.name .. i .. "Count"]
-            if chargeText and BetterBlizzFramesDB.actionBarChangeCharge then
-                local ogFont, ogSize, ogOutline = chargeText:GetFont()
-                local finalOutline = kbOutline or (ogOutline ~= "NONE" and ogOutline) or ""
-                BBF.SetFontShadow(chargeText, shadow)
-                chargeText:SetFont(font or ogFont, chargeSize or ogSize, finalOutline)
-            end
+            SetButtonFonts(bar.name .. i)
         end
     end
 
     local verifyButton = _G["ActionButton1Name"]
     if verifyButton then
         local verifyFont = verifyButton:GetFont()
-        return verifyFont == font
+        return not font or verifyFont == font
     end
     return true
 end
@@ -1070,32 +1029,35 @@ function BBF.SetCustomFonts()
     end
 
     if db.changePartyFrameFont then
-        local fontName = db.partyFrameFont
-        local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
-        local fontSize = db.partyFrameFontSize or 10
-        local fontSize2 = db.partyFrameStatusFontSize or 10
-        local outline = BBF.FontFlags(db.partyFrameFontOutline or "OUTLINE")
+        local settings = {
+            font = BBF.FontPath(db.partyFrameFont),
+            size = tonumber(db.partyFrameFontSize),
+            statusSize = tonumber(db.partyFrameStatusFontSize),
+            outline = db.partyFrameFontOutline,
+        }
+        BBF.partyFontSettings = settings
 
-        SetPartyFont(fontPath, fontSize, outline, fontSize2, "partyFrameFontShadow")
+        SetPartyFont(settings.font, settings.size, settings.outline, settings.statusSize, "partyFrameFontShadow")
 
         if not BBF.hookedRaidFramesFont then
             local function SetRaidFrameFont(raidFrame)
-                --if raidFrame.bbfSetFont then return end
-                BBF.SetFontShadow(raidFrame.name, "partyFrameFontShadow")
-                BBF.SetNameFont(raidFrame.name, fontPath, fontSize, outline)
                 if raidFrame.statusText then
-                    BBF.SetFontShadow(raidFrame.statusText, "partyFrameFontShadow")
-                    raidFrame.statusText:SetFont(fontPath, fontSize2, outline)
+                    BBF.UpdateOriginalFontSize(raidFrame.statusText)
+                end
+                --if raidFrame.bbfSetFont then return end
+                local font = BBF.partyFontSettings
+                BBF.ApplyNameFont(raidFrame.name, font.font, font.size, font.outline, "partyFrameFontShadow")
+                if raidFrame.statusText then
+                    BBF.ApplyFont(raidFrame.statusText, font.font, font.statusSize, font.outline, "partyFrameFontShadow")
                 end
                 ---raidFrame.bbfSetFont = true
             end
             local function SetRaidFramePetFont(raidFrame)
                 --if raidFrame.bbfSetFont then return end
-                BBF.SetFontShadow(raidFrame.name, "partyFrameFontShadow")
-                BBF.SetNameFont(raidFrame.name, fontPath, fontSize, outline)
+                local font = BBF.partyFontSettings
+                BBF.ApplyNameFont(raidFrame.name, font.font, font.size, font.outline, "partyFrameFontShadow")
                 if raidFrame.statusText then
-                    BBF.SetFontShadow(raidFrame.statusText, "partyFrameFontShadow")
-                    raidFrame.statusText:SetFont(fontPath, fontSize2, outline)
+                    BBF.ApplyFont(raidFrame.statusText, font.font, font.statusSize, font.outline, "partyFrameFontShadow")
                 end
                 ---raidFrame.bbfSetFont = true
             end
@@ -1115,10 +1077,9 @@ function BBF.SetCustomFonts()
     local needsRetry = false
 
     if db.changeUnitFrameFont then
-        local fontName = db.unitFrameFont
-        local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
-        local fontSize = db.unitFrameFontSize or 10
-        local outline = BBF.FontFlags(db.unitFrameFontOutline or "OUTLINE")
+        local fontPath = BBF.FontPath(db.unitFrameFont)
+        local fontSize = db.unitFrameFontSize
+        local outline = db.unitFrameFontOutline
 
         if not SetUnitFramesFont(fontPath, fontSize, outline, "unitFrameFontShadow") then
             needsRetry = true
@@ -1126,13 +1087,12 @@ function BBF.SetCustomFonts()
     end
 
     if db.changeActionBarFont then
-        local fontName = db.actionBarFont
-        local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
-        local fontSize = db.actionBarFontSize or 10
-        local kbSize = db.actionBarKeyFontSize or 10
-        local outline = BBF.FontFlags(db.actionBarFontOutline or "OUTLINE")
-        local kbOutline = BBF.FontFlags(db.actionBarKeyFontOutline or "OUTLINE")
-        local chargeSize = db.actionBarChargeFontSize or 10
+        local fontPath = BBF.FontPath(db.actionBarFont)
+        local fontSize = db.actionBarFontSize
+        local kbSize = db.actionBarKeyFontSize
+        local outline = db.actionBarFontOutline
+        local kbOutline = db.actionBarKeyFontOutline
+        local chargeSize = db.actionBarChargeFontSize
 
         if not SetActionBarFonts(fontPath, fontSize, kbSize, outline, kbOutline, chargeSize, "actionBarFontShadow") then
             needsRetry = true
@@ -1140,10 +1100,9 @@ function BBF.SetCustomFonts()
     end
 
     if db.changeUnitFrameValueFont then
-        local fontName = db.unitFrameValueFont
-        local fontPath = LSM:Fetch(LSM.MediaType.FONT, fontName)
-        local fontSize = db.unitFrameValueFontSize or 10
-        local outline = BBF.FontFlags(db.unitFrameValueFontOutline or "OUTLINE")
+        local fontPath = BBF.FontPath(db.unitFrameValueFont)
+        local fontSize = db.unitFrameValueFontSize
+        local outline = db.unitFrameValueFontOutline
 
         if not SetUnitFramesValuesFont(fontPath, fontSize, outline, "unitFrameValueFontShadow") then
             needsRetry = true
@@ -1662,7 +1621,7 @@ function BBF.FontColors()
                     hooksecurefunc(frame, "SetVertexColor", function(self, r, g, b, a)
                         if frame.changing then return end
                         frame.changing = true
-                        if isBlizzardWhite(r) then
+                        if isBlizzardWhite(r) and not frame.bbfStackColored then
                             frame:SetVertexColor(unpack(BetterBlizzFramesDB.actionBarFontColorRGB))
                         end
                         frame.changing = false

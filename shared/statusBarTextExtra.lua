@@ -436,15 +436,13 @@ local function SmallValueSize(size)
 end
 
 function BBF.SetSmallValueTextsFont(font, size, outline, shadow)
-    if font then
+    if shadow then
         smallValueFont = { font, tonumber(size), outline, shadow }
     end
     if not smallValueFont or not BetterBlizzFramesDB.changeUnitFrameValueFont then return end
     font, size, outline, shadow = smallValueFont[1], smallValueFont[2], smallValueFont[3], smallValueFont[4]
     for _, text in ipairs(SmallValueTexts()) do
-        local ogFont, ogSize, ogOutline = text:GetFont()
-        BBF.SetFontShadow(text, shadow)
-        text:SetFont(font or ogFont, SmallValueSize(size or ogSize), outline or ogOutline)
+        BBF.ApplyFont(text, font, size and SmallValueSize(size), outline, shadow)
     end
 end
 

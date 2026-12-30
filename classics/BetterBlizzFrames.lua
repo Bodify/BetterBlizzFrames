@@ -474,6 +474,8 @@ local defaultSettings = {
     actionBarFontShadow = false,
     actionBarCDFontShadow = true,
     useSlugFonts = false,
+    actionBarStackTextColor = false,
+    actionBarStackTextColorRGB = {1, 0.82, 0, 1},
     actionBarCDTextColor = false,
     actionBarCDTextBaseColor = {1, 1, 0.1, 1},
     actionBarCDTextLowColor = {1, 0.1, 0.1, 1},
@@ -3394,6 +3396,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
                 end
                 BetterBlizzFramesDB.fontSizeNumFix = true
             end
+            BBF.MigrateFontDefaults(10)
             BBF.InitRacialIndicatorRaces()
             BBF.MigrateClassicIndicators(BetterBlizzFramesDB)
             TurnTestModesOff()
@@ -3408,6 +3411,7 @@ First:SetScript("OnEvent", function(_, event, addonName)
             BBF.FastLoot()
             BBF.ActionBarCooldownFont()
             BBF.ActionBarCooldownTextColor()
+            BBF.ActionBarStackTextColor()
             --TurnOnEnabledFeaturesOnLogin()
             BBF.RaiseTargetCastbarStratas()
             BBF.ReduceEditModeAlpha()
